@@ -9,6 +9,7 @@ strategy handling (regenerate/re_retrieve), and self-heal re-indexing.
 from __future__ import annotations
 
 import asyncio
+import weakref
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -28,6 +29,17 @@ from app.rag.ingestion.sparse_vector import generate_sparse_vector
 logger = get_logger(__name__)
 
 __all__ = ["retrieval_node"]
+
+_SELF_HEAL_LOCKS: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
+
+
+def _get_self_heal_lock(kb_id: str) -> asyncio.Lock:
+    """Return an active per-KB asyncio lock without retaining idle entries."""
+    lock = _SELF_HEAL_LOCKS.get(kb_id)
+    if lock is None:
+        lock = asyncio.Lock()
+        _SELF_HEAL_LOCKS[kb_id] = lock
+    return lock
 
 
 async def retrieval_node(state: AgentState) -> AgentState:
@@ -166,164 +178,171 @@ async def retrieval_node(state: AgentState) -> AgentState:
 
         if not candidates and state.get("attempts", 0) == 0:
             try:
-                q_client = await qdrant_db.get_qdrant_client()
-                col_name = qdrant_db.get_collection_name(state["kb_id"])
-                col_exists = await q_client.collection_exists(col_name)
-                col_info = await q_client.get_collection(col_name) if col_exists else None
-                points_count = col_info.points_count if col_info else 0
+                async with _get_self_heal_lock(state["kb_id"]):
+                    q_client = await qdrant_db.get_qdrant_client()
+                    col_name = qdrant_db.get_collection_name(state["kb_id"])
+                    col_exists = await q_client.collection_exists(col_name)
+                    col_info = await q_client.get_collection(col_name) if col_exists else None
+                    points_count = int(col_info.points_count or 0) if col_info else 0
 
-                # Check if MongoDB has chunks for this KB
-                chunks_coll = _graph_mod.get_collection(Collections.DOCUMENT_CHUNKS)
-                mongo_chunks_count = await chunks_coll.count_documents(
-                    {"knowledge_base_id": ObjectId(state["kb_id"])}
-                )
-
-                _healed_recently = False
-                try:
-                    _kb_doc = await _graph_mod.get_collection(Collections.KNOWLEDGE_BASES).find_one(
-                        {"_id": ObjectId(state["kb_id"])}
-                    )
-                    _healed_at = (_kb_doc or {}).get("self_healed_at")
-                    if _healed_at and getattr(_healed_at, "tzinfo", None) is None:
-                        _healed_at = _healed_at.replace(tzinfo=UTC)
-                    if _healed_at and (datetime.now(UTC) - _healed_at).total_seconds() < 3600:
-                        _healed_recently = True
-                        logger.info("Self-heal skipped: recently healed", kb_id=state["kb_id"])
-                except Exception:
-                    _healed_recently = False
-
-                if points_count == 0 and mongo_chunks_count > 0 and not _healed_recently:
-                    logger.info(
-                        "Self-healing: Re-indexing chunks from MongoDB into Qdrant",
-                        kb_id=state["kb_id"],
-                        chunks_count=mongo_chunks_count,
-                    )
-                    await qdrant_db.init_kb_collection(state["kb_id"])
-
-                    doc_coll = _graph_mod.get_collection(Collections.DOCUMENTS)
-                    embed_model = model_registry.get_embedding_model()
-
-                    # Stream the chunks instead of materialising them all. A
-                    # 10 k-chunk self-heal used to hold every chunk document in
-                    # RAM at once, on top of the vectors it then produced. The
-                    # batch size is the RAM bound: one batch of chunks and one
-                    # batch of vectors are live at any time.
-                    chunk_cursor = chunks_coll.find(
+                    # Check if MongoDB has chunks for this KB
+                    chunks_coll = _graph_mod.get_collection(Collections.DOCUMENT_CHUNKS)
+                    mongo_chunks_count = await chunks_coll.count_documents(
                         {"knowledge_base_id": ObjectId(state["kb_id"])}
-                    ).sort("chunk_index", 1)
-                    total_chunks = mongo_chunks_count
-                    healed_count = 0
+                    )
 
-                    async def _heal_batch(batch: list[dict[str, Any]]) -> None:
-                        """Embed and upsert one batch of chunks."""
-                        nonlocal healed_count
-                        if not batch:
-                            return
-                        # One batched lookup for the documents in this batch
-                        # (was N+1 find_one per distinct document).
-                        doc_ids = list({c["document_id"] for c in batch})
-                        doc_map: dict[str, str] = {}
-                        if doc_ids:
-                            async for d_obj in doc_coll.find(
-                                {"_id": {"$in": doc_ids}}, {"filename": 1}
-                            ):
-                                doc_map[str(d_obj["_id"])] = d_obj.get("filename", "document")
+                    _healed_recently = False
+                    try:
+                        _kb_doc = await _graph_mod.get_collection(
+                            Collections.KNOWLEDGE_BASES
+                        ).find_one({"_id": ObjectId(state["kb_id"])})
+                        _healed_at = (_kb_doc or {}).get("self_healed_at")
+                        if _healed_at and getattr(_healed_at, "tzinfo", None) is None:
+                            _healed_at = _healed_at.replace(tzinfo=UTC)
+                        if _healed_at and (datetime.now(UTC) - _healed_at).total_seconds() < 3600:
+                            _healed_recently = True
+                            logger.info("Self-heal skipped: recently healed", kb_id=state["kb_id"])
+                    except Exception:
+                        _healed_recently = False
 
-                        batch_texts = [
-                            f"[{doc_map.get(str(c['document_id']), 'document')} | "
-                            f"{c.get('zone', 'body').upper()}] {c['text']}"
-                            for c in batch
-                        ]
-                        batch_vectors = await asyncio.to_thread(
-                            embed_model.embed_documents, batch_texts
+                    if points_count == 0 and mongo_chunks_count > 0 and not _healed_recently:
+                        logger.info(
+                            "Self-healing: Re-indexing chunks from MongoDB into Qdrant",
+                            kb_id=state["kb_id"],
+                            chunks_count=mongo_chunks_count,
                         )
-                        sync_points = []
-                        for i, c in enumerate(batch):
-                            doc_id_str = str(c["document_id"])
-                            chunk_zone = c.get("zone", "body")
-                            sparse_vec = generate_sparse_vector(batch_texts[i], zone=chunk_zone)
-                            point_id = pipeline_mod.hashlib_qdrant_id(doc_id_str, c["chunk_index"])
-                            payload = {
-                                "document_id": doc_id_str,
-                                "knowledge_base_id": state["kb_id"],
-                                "user_id": str(c.get("user_id", "")),
-                                "chunk_index": c["chunk_index"],
-                                "page": c.get("page", 1),
-                                "character_offset": c.get("character_offset", 0),
-                                "zone": chunk_zone,
-                                "text": c["text"],
-                                # Self-heal must not strip OCR provenance.
-                                "ocr_used": bool(c.get("ocr_used", False)),
-                                "ocr_confidence": c.get("ocr_confidence"),
-                                "page_image_ref": c.get("page_image_ref"),
-                                "document_version": c.get("document_version", "1.0"),
-                                "is_snapshot": bool(c.get("is_snapshot", False)),
-                            }
-                            sync_points.append(
-                                qdrant_models.PointStruct(
-                                    id=point_id,
-                                    vector={
-                                        "": batch_vectors[i],
-                                        "sparse-text": qdrant_models.SparseVector(
-                                            indices=sparse_vec["indices"],
-                                            values=sparse_vec["values"],
-                                        ),
-                                    },
-                                    payload=payload,
-                                )
+                        await qdrant_db.init_kb_collection(state["kb_id"])
+
+                        doc_coll = _graph_mod.get_collection(Collections.DOCUMENTS)
+                        embed_model = model_registry.get_embedding_model()
+
+                        # Stream chunks in bounded batches to cap peak RAM.
+                        chunk_cursor = chunks_coll.find(
+                            {"knowledge_base_id": ObjectId(state["kb_id"])}
+                        ).sort("chunk_index", 1)
+                        total_chunks = mongo_chunks_count
+                        healed_count = 0
+
+                        async def _heal_batch(batch: list[dict[str, Any]]) -> None:
+                            """Embed and upsert one batch of chunks."""
+                            nonlocal healed_count
+                            if not batch:
+                                return
+                            doc_ids = list({c["document_id"] for c in batch})
+                            doc_map: dict[str, str] = {}
+                            if doc_ids:
+                                async for d_obj in doc_coll.find(
+                                    {"_id": {"$in": doc_ids}}, {"filename": 1}
+                                ):
+                                    doc_map[str(d_obj["_id"])] = d_obj.get(
+                                        "filename", "document"
+                                    )
+
+                            batch_texts = [
+                                f"[{doc_map.get(str(c['document_id']), 'document')} | "
+                                f"{c.get('zone', 'body').upper()}] {c['text']}"
+                                for c in batch
+                            ]
+                            batch_vectors = await asyncio.to_thread(
+                                embed_model.embed_documents, batch_texts
                             )
-                        await q_client.upsert(collection_name=col_name, points=sync_points)
-                        healed_count += len(batch)
-                        # Progress events keep the trace UI honest on long heals
-                        # (the feed compacts consecutive same-type events).
+                            sync_points = []
+                            for i, c in enumerate(batch):
+                                doc_id_str = str(c["document_id"])
+                                chunk_zone = c.get("zone", "body")
+                                sparse_vec = generate_sparse_vector(
+                                    batch_texts[i], zone=chunk_zone
+                                )
+                                point_id = pipeline_mod.hashlib_qdrant_id(
+                                    doc_id_str, c["chunk_index"]
+                                )
+                                payload = {
+                                    "document_id": doc_id_str,
+                                    "knowledge_base_id": state["kb_id"],
+                                    "user_id": str(c.get("user_id", "")),
+                                    "chunk_index": c["chunk_index"],
+                                    "page": c.get("page", 1),
+                                    "character_offset": c.get("character_offset", 0),
+                                    "zone": chunk_zone,
+                                    "text": c["text"],
+                                    "ocr_used": bool(c.get("ocr_used", False)),
+                                    "ocr_confidence": c.get("ocr_confidence"),
+                                    "page_image_ref": c.get("page_image_ref"),
+                                    "document_version": c.get("document_version", "1.0"),
+                                    "is_snapshot": bool(c.get("is_snapshot", False)),
+                                }
+                                sync_points.append(
+                                    qdrant_models.PointStruct(
+                                        id=point_id,
+                                        vector={
+                                            "": batch_vectors[i],
+                                            "sparse-text": qdrant_models.SparseVector(
+                                                indices=sparse_vec["indices"],
+                                                values=sparse_vec["values"],
+                                            ),
+                                        },
+                                        payload=payload,
+                                    )
+                                )
+                            await q_client.upsert(collection_name=col_name, points=sync_points)
+                            healed_count += len(batch)
+                            await _graph_mod.add_trace_event(
+                                state["analysis_id"],
+                                "retrieval.self_heal_batch",
+                                {
+                                    "message": (
+                                        f"Self-heal re-indexed {healed_count} of {total_chunks}"
+                                    ),
+                                    "completed": healed_count,
+                                    "total": total_chunks,
+                                },
+                            )
+
+                        batch: list[dict[str, Any]] = []
+                        async for chunk in chunk_cursor:
+                            batch.append(chunk)
+                            if len(batch) >= _graph_mod.SELF_HEAL_BATCH_SIZE:
+                                await _heal_batch(batch)
+                                batch = []
+                        await _heal_batch(batch)
+
+                        candidates = await _graph_mod.retrieve_hybrid_chunks(**retrieve_kwargs)
+                        try:
+                            await _graph_mod.get_collection(
+                                Collections.KNOWLEDGE_BASES
+                            ).update_one(
+                                {"_id": ObjectId(state["kb_id"])},
+                                {"$set": {"self_healed_at": datetime.now(UTC)}},
+                            )
+                        except Exception as exc:
+                            logger.debug("self_healed_at marker skipped", error=str(exc))
+                    elif points_count > 0:
+                        # Another concurrent request may have just healed this KB.
+                        candidates = await _graph_mod.retrieve_hybrid_chunks(**retrieve_kwargs)
+                    elif points_count == 0 and mongo_chunks_count == 0:
+                        logger.warning("Knowledge base collection is empty", kb_id=state["kb_id"])
                         await _graph_mod.add_trace_event(
                             state["analysis_id"],
-                            "retrieval.self_heal_batch",
+                            "retrieval.empty",
                             {
                                 "message": (
-                                    f"Self-heal re-indexed {healed_count} of {total_chunks}"
-                                ),
-                                "completed": healed_count,
-                                "total": total_chunks,
+                                    "Knowledge base has 0 indexed chunks. Upload documents first."
+                                )
                             },
                         )
-
-                    batch: list[dict[str, Any]] = []
-                    async for chunk in chunk_cursor:
-                        batch.append(chunk)
-                        if len(batch) >= _graph_mod.SELF_HEAL_BATCH_SIZE:
-                            await _heal_batch(batch)
-                            batch = []
-                    await _heal_batch(batch)
-
-                    candidates = await _graph_mod.retrieve_hybrid_chunks(**retrieve_kwargs)
-                    try:
-                        await _graph_mod.get_collection(Collections.KNOWLEDGE_BASES).update_one(
-                            {"_id": ObjectId(state["kb_id"])},
-                            {"$set": {"self_healed_at": datetime.now(UTC)}},
+                        state["answer"] = (
+                            "This knowledge base has no indexed document content. "
+                            "Please upload a document to this knowledge base on the "
+                            "Knowledge Bases page before running an analysis."
                         )
-                    except Exception as exc:
-                        logger.debug("self_healed_at marker skipped", error=str(exc))
-                elif points_count == 0 and mongo_chunks_count == 0:
-                    logger.warning("Knowledge base collection is empty", kb_id=state["kb_id"])
-                    await _graph_mod.add_trace_event(
-                        state["analysis_id"],
-                        "retrieval.empty",
-                        {"message": "Knowledge base has 0 indexed chunks. Upload documents first."},
-                    )
-                    state["answer"] = (
-                        "This knowledge base has no indexed document content. "
-                        "Please upload a document to this knowledge base on the "
-                        "Knowledge Bases page before running an analysis."
-                    )
-                    state["chunks"] = []
-                    state["evidence_ids"] = []
-                    state["claims"] = []
-                    state["verdict_status"] = "PASS"
-                    state["reliability_score"] = 0.0
-                    state["diagnosis_type"] = "RETRIEVAL_FAILURE"
-                    state["diagnosis_failures"] = ["Knowledge base contains 0 indexed chunks"]
-                    return state
+                        state["chunks"] = []
+                        state["evidence_ids"] = []
+                        state["claims"] = []
+                        state["verdict_status"] = "PASS"
+                        state["reliability_score"] = 0.0
+                        state["diagnosis_type"] = "RETRIEVAL_FAILURE"
+                        state["diagnosis_failures"] = ["Knowledge base contains 0 indexed chunks"]
+                        return state
             except Exception as exc:
                 # Self-heal is best-effort bookkeeping, so a failure here must not
                 # abort the analysis — we fall through and answer from whatever

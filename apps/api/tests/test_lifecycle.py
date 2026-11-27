@@ -391,3 +391,36 @@ async def test_delete_document_purges_page_images():
         await kb_service.delete_document(doc_id, USER_ID)
 
     mock_purge.assert_called_once_with(KB_ID, doc_id)
+
+
+@pytest.mark.asyncio
+async def test_rollback_purges_live_kb_page_images():
+    """Rollback discards the live KB's OCR page images from disk too."""
+    from app.services import kb_service
+
+    live_doc = _kb_doc(KB_ID)
+    snap_doc = _kb_doc(SNAP_ID, is_snapshot=True, parent_kb_id=ObjectId(KB_ID))
+    restored_doc = _kb_doc(SNAP_ID, is_snapshot=False, parent_kb_id=None)
+
+    mock_coll = MagicMock()
+    mock_coll.find_one = AsyncMock(side_effect=[live_doc, snap_doc, restored_doc])
+    mock_coll.count_documents = AsyncMock(return_value=1)
+    mock_coll.delete_many = AsyncMock()
+    mock_coll.delete_one = AsyncMock()
+    mock_coll.update_one = AsyncMock()
+
+    mock_qdrant = MagicMock()
+    mock_qdrant.count = AsyncMock(return_value=MagicMock(count=1))
+
+    with (
+        patch.object(kb_service, "get_collection", return_value=mock_coll),
+        patch.object(kb_service, "get_qdrant_client", return_value=mock_qdrant),
+        patch.object(kb_service, "delete_kb_collection", AsyncMock()),
+        patch(
+            "app.rag.ingestion.page_images.delete_kb_page_images", return_value=3
+        ) as mock_purge_kb,
+    ):
+        res = await kb_service.rollback_kb_to_snapshot(KB_ID, SNAP_ID, USER_ID)
+
+    assert res.id == SNAP_ID
+    mock_purge_kb.assert_called_once_with(KB_ID)

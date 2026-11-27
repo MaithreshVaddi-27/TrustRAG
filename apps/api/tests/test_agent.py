@@ -1256,3 +1256,152 @@ async def test_retrieval_node_aligns_evidence_ids_and_runs_web_search():
     mcp_mock.assert_awaited_once()
     assert [c["chunk_id"] for c in res["chunks"]] == ["c1", "web_0"]
     assert res["evidence_ids"] == [id_valid, id_web]
+
+
+@pytest.mark.asyncio
+async def test_concurrent_self_heal_runs_once_per_kb():
+    """Concurrent empty-Qdrant queries for one KB serialize and only self-heal once."""
+    import asyncio
+
+    from bson import ObjectId
+
+    from app.rag.agent.graph.nodes.retrieval import retrieval_node
+
+    kb_id = str(ObjectId())
+    doc_id = ObjectId()
+    healed_points = 0
+    upsert_calls = 0
+
+    class _Cursor:
+        def __init__(self, docs):
+            self._docs = list(docs)
+
+        def sort(self, *_a, **_k):
+            return self
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            if not self._docs:
+                raise StopAsyncIteration
+            return self._docs.pop(0)
+
+    chunk_doc = {
+        "_id": ObjectId(),
+        "document_id": doc_id,
+        "knowledge_base_id": ObjectId(kb_id),
+        "chunk_index": 0,
+        "page": 1,
+        "text": "healed evidence text",
+        "zone": "body",
+    }
+
+    chunks_coll = MagicMock()
+    chunks_coll.count_documents = AsyncMock(return_value=1)
+    chunks_coll.find = MagicMock(side_effect=lambda *_a, **_k: _Cursor([chunk_doc]))
+
+    docs_coll = MagicMock()
+    docs_coll.find = MagicMock(
+        side_effect=lambda *_a, **_k: _Cursor([{"_id": doc_id, "filename": "a.txt"}])
+    )
+
+    kb_coll = MagicMock()
+    kb_coll.find_one = AsyncMock(return_value={"_id": ObjectId(kb_id)})
+    kb_coll.update_one = AsyncMock()
+
+    evidence_coll = MagicMock()
+    evidence_coll.insert_many = AsyncMock(
+        side_effect=lambda docs: MagicMock(inserted_ids=[ObjectId() for _ in docs])
+    )
+
+    def fake_get_coll(name):
+        if name.endswith("document_chunks"):
+            return chunks_coll
+        if name.endswith("documents"):
+            return docs_coll
+        if name.endswith("knowledge_bases"):
+            return kb_coll
+        return evidence_coll
+
+    q_client = MagicMock()
+    q_client.collection_exists = AsyncMock(return_value=True)
+
+    async def fake_get_collection(_name):
+        return MagicMock(points_count=healed_points)
+
+    async def fake_upsert(**kwargs):
+        nonlocal healed_points, upsert_calls
+        await asyncio.sleep(0.03)
+        upsert_calls += 1
+        healed_points += len(kwargs.get("points", []))
+
+    q_client.get_collection = AsyncMock(side_effect=fake_get_collection)
+    q_client.upsert = AsyncMock(side_effect=fake_upsert)
+
+    healed_chunk = {
+        "chunk_id": "c_healed",
+        "text": "healed evidence text",
+        "score": 0.9,
+        "filename": "a.txt",
+        "page": 1,
+        "document_id": str(doc_id),
+        "integrity_status": "VERIFIED",
+    }
+
+    async def fake_retrieve(**_kwargs):
+        return [dict(healed_chunk)] if healed_points > 0 else []
+
+    emb_mock = MagicMock()
+    emb_mock.embed_documents = MagicMock(side_effect=lambda texts: [[0.1] * 4 for _ in texts])
+
+    def _state(aid: str):
+        return {
+            "analysis_id": aid,
+            "kb_id": kb_id,
+            "user_id": str(ObjectId()),
+            "query": "what is healed?",
+            "current_query": "what is healed?",
+            "answer": "",
+            "chunks": [],
+            "evidence_ids": [],
+            "claims": [],
+            "attempts": 0,
+            "verdict_status": "FAIL",
+            "recovery_strategy": None,
+            "reliability_score": None,
+            "diagnosis_type": None,
+            "diagnosis_failures": [],
+            "web_search_enabled": False,
+            "web_search_provider": "none",
+            "llm_provider": "ollama",
+            "llm_model": "gemma3:1b",
+            "node_errors": [],
+            "recovery_tokens_used": 0,
+            "recovery_latency_ms": 0,
+        }
+
+    with (
+        patch("app.rag.agent.graph.retrieve_hybrid_chunks", side_effect=fake_retrieve),
+        patch(
+            "app.rag.agent.graph.rerank_candidate_chunks",
+            AsyncMock(side_effect=lambda _q, c, **_kw: c),
+        ),
+        patch(
+            "app.rag.agent.graph.audit_evidence_integrity",
+            AsyncMock(side_effect=lambda c, **_kw: c),
+        ),
+        patch("app.rag.agent.graph.get_collection", side_effect=fake_get_coll),
+        patch("app.rag.agent.graph.add_trace_event", AsyncMock()),
+        patch("app.persistence.qdrant.get_qdrant_client", AsyncMock(return_value=q_client)),
+        patch("app.persistence.qdrant.init_kb_collection", AsyncMock()),
+        patch("app.llm.model_registry.get_embedding_model", return_value=emb_mock),
+    ):
+        res1, res2 = await asyncio.gather(
+            retrieval_node(_state(str(ObjectId()))),
+            retrieval_node(_state(str(ObjectId()))),
+        )
+
+    assert upsert_calls == 1
+    assert len(res1["chunks"]) == 1
+    assert len(res2["chunks"]) == 1

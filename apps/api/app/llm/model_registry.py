@@ -311,7 +311,7 @@ def get_verification_model(provider: str | None = None, model: str | None = None
 
 def get_embedding_model() -> Embeddings:
     """
-    Return the single ONNX embedding model wrapped with persistent disk cache.
+    Return the single ONNX embedding model wrapped with an in-memory LRU cache.
 
     The model id comes from models.yaml ``embedding.model`` (default
     ``BAAI/bge-small-en-v1.5``). There is no provider choice and no

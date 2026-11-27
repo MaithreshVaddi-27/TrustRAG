@@ -11,7 +11,7 @@
 
 An independent second-pass audit of the TrustRAG backend on commit `49c0731` uncovered **two functional/architectural regressions**, **six baseline test failures offline**, **several material inaccuracies in prior `docs/engineering/*` reports**, **multiple security hardening gaps** (rate-limit bucket explosion via rotating path IDs, missing MCP JWT revocation and KB scope enforcement, NLI/decomposition XML fence breakout, unrestricted payload lengths on internal verification endpoints, HTTP redirect following on the shared LLM `httpx.AsyncClient`, naive vs aware datetime comparison in account lockout), and **a sequential I/O bottleneck** during `NEUTRAL`-claim evidence retrieval.
 
-All verified bugs and targeted security/performance improvements were implemented with regression tests, zero frontend modifications, `ruff` passing cleanly, `mypy` at `0` errors across `122` source files, and **`877 passed`** (`81.00%` coverage vs `78%` threshold).
+All verified bugs and targeted security/performance improvements were implemented with regression tests, zero frontend modifications, `ruff` passing cleanly, `mypy` at `0` errors across `122` source files, and **`880 passed`** (`81.26%` coverage vs `78%` threshold).
 
 ---
 
@@ -30,9 +30,9 @@ Cross-checking those reports against source code and baseline execution on commi
 | --- | --- | --- |
 | `VALIDATION_REPORT.md`, `PROJECT_AUDIT.md`, `CLEANUP_REPORT.md` | `870/870` tests passed (`80.68%` coverage) | Offline baseline (`cd apps/api && .venv/bin/python -m pytest -q --tb=short`) actually **failed 6 tests** (`6 failed, 864 passed`, `80.53%` coverage). `tiktoken.get_encoding("cl100k_base")` in `app/rag/generation/dynamic_ctx.py` attempted an uncached HTTPS fetch to `openaipublic.blob.core.windows.net`, breaking generation, agent flow, and context-window tests in offline/air-gapped environments. |
 | `PROJECT_AUDIT.md` | References `app/core/config.py` and `fastembed` | Neither exists in the codebase: settings live in `app/config/settings.py` (and `app/config/model_config.py`), and embeddings use `onnxruntime` + `transformers.AutoTokenizer`, not `fastembed`. |
-| `PERFORMANCE_REPORT.md` (§2.1) | Claims a "two-tier LRU + disk-backed embedding cache" | `app/rag/embedding/cache.py` implements **only an in-memory `OrderedDict` LRU** and explicitly states in its module docstring that no persistent SQLite/disk tier exists. (`app/llm/model_registry.py`'s `get_embedding_model()` docstring also still inaccurately says *"wrapped with persistent disk cache"*.) |
+| `PERFORMANCE_REPORT.md` (§2.1) | Claims a "two-tier LRU + disk-backed embedding cache" | `app/rag/embedding/cache.py` implements **only an in-memory `OrderedDict` LRU** and explicitly states in its module docstring that no persistent SQLite/disk tier exists. (`app/llm/model_registry.py`'s `get_embedding_model()` docstring also previously said *"wrapped with persistent disk cache"*; corrected in this pass.) |
 | `PERFORMANCE_REPORT.md` (§2.4) | Claims `tenant_id` / `knowledge_base_id` Qdrant payload pre-filtering | `app/persistence/qdrant/__init__.py` isolates data using per-KB collections (`kb_{kb_id}`) queried via unfiltered `query_points`, rather than shared collections with `tenant_id` payload filters. |
-| `PERFORMANCE_REPORT.md` (§2.2) | Claims centralized HTTP connection pooling across providers | `app/llm/providers/base.py` provides `_shared_http_client`, while `probe_local_llm_server` (`app/llm/health.py`) and `probe_cloud_llm` (`app/llm/cloud_probe.py`) still instantiate per-call `httpx.AsyncClient` objects. |
+| `PERFORMANCE_REPORT.md` (§2.2) | Claims centralized HTTP connection pooling across providers | `app/llm/providers/base.py` provides `_shared_http_client`, while `probe_local_llm_server` (`app/llm/providers/health.py`) and `probe_cloud_llm` (`app/llm/providers/cloud_probe.py`) still instantiate per-call `httpx.AsyncClient` objects. |
 | `SECURITY_AUDIT.md` | References `app/api/v1/dependencies.py` and `find_one({"_id": ObjectId(analysis_id), "user_id": user_id})` | Actual path is `app/api/deps.py`, and ownership checks query by `_id` first and raise `403` on mismatch rather than filtering by `{_id, user_id}` (`404`). |
 | `SECURITY_AUDIT.md` | Claims complete security hardening across all endpoints/MCP | Missed: (1) unrevoked JWT check & missing `bound_kb_id` check in `app/mcp/server.py`, (2) unbounded path-bucket keys in `GlobalRateLimitMiddleware`, (3) unneutralized XML tags in NLI/decomposition prompts, (4) unbounded `claims` string items in MCP/`internal.py`, (5) `follow_redirects=True` default on shared LLM `httpx.AsyncClient`, and (6) naive `window_expires` bug in `auth_service.py`. |
 
@@ -48,7 +48,9 @@ Cross-checking those reports against source code and baseline execution on commi
 
 2. **Agent Retrieval Graph Regressions (`apps/api/app/rag/agent/graph/nodes/retrieval.py`, `apps/api/app/rag/agent/graph/__init__.py`)**
    - **Root cause:** `retrieval.py` had dropped live MCP web-search grounding (`web_search_enabled`), dropped `gen_cap = max_context_chunks` capping, misaligned `state["chunks"]` vs `state["evidence_ids"]` indices whenever `CORRUPTED`/`EXTERNAL_UNAUDITED` chunks were present, and compared potentially naive `_healed_at` datetimes against UTC-aware `datetime.now(UTC)`.
-   - **Fix:** Restored `if state.get("web_search_enabled")` grounding via `_graph_mod.execute_mcp_tool("tavily_search", ...)` + `sanitize_url` + `EXTERNAL_UNAUDITED` tagging (re-exporting `execute_mcp_tool` and `sanitize_url` in `graph/__init__.py`), aligned `evidence_ids` with filtered verified chunks, restored `gen_cap` capping, and normalized `_healed_at` to UTC.
+   - **Fix:** Restored `if state.get("web_search_enabled")` grounding via `_graph_mod.execute_mcp_tool("tavily_search", ...)` + `sanitize_url` + `EXTERNAL_UNAUDITED` tagging (re-exporting `execute_mcp_tool` and `sanitize_url` in `graph/__init__.py`), aligned `evidence_ids` with filtered verified chunks, restored `gen_cap` capping, normalized `_healed_at` to UTC, and added a per-KB `_SELF_HEAL_LOCKS` (`WeakValueDictionary[str, asyncio.Lock]`) critical section so concurrent empty-Qdrant queries serialize self-heal instead of duplicating embedding/upsert work and retrieve newly healed points cleanly.
+3. **Snapshot Rollback OCR Image Cleanup (`apps/api/app/services/kb_service.py`)**
+   - Added `page_images_mod.delete_kb_page_images(kb_id_str)` after deleting the live KB record in `rollback_kb_to_snapshot` (matching `delete_kb`), preventing orphaned OCR page images on disk.
 
 ### 3.2 Security Hardening Implemented
 
@@ -65,8 +67,8 @@ Cross-checking those reports against source code and baseline execution on commi
    - Fixed the unclosed trailing `<craft>` closing tag typo in `NLI_PROMPT_TEMPLATE_SMALL` -> `</craft>`.
 5. **SSRF Redirect Hardening (`apps/api/app/llm/providers/base.py`)**
    - Set `follow_redirects=False` on `_shared_http_client` so compromised/malicious provider endpoints cannot redirect backend requests into internal metadata/LAN targets.
-6. **Account Lockout Timestamp Safety & Snapshot Query Bounds (`apps/api/app/services/auth_service.py`, `apps/api/app/api/v1/knowledge_bases.py`)**
-   - Normalized naive `window_expires` to `UTC` before `< now_dt` comparisons in `_is_locked_out` (`auth_service.py`).
+6. **Account Lockout Hardening & Snapshot Query Bounds (`apps/api/app/services/auth_service.py`, `apps/api/app/api/v1/knowledge_bases.py`)**
+   - Normalized naive `window_expires` to `UTC` before `< now_dt` comparisons in `_is_locked_out` (`auth_service.py`) and added an account-wide aggregate counter (`f"{email}|*"`, threshold `3 * login_max_attempts`) checked across IPs to defend against distributed credential stuffing while clearing all buckets on successful login.
    - Added `Query("1.0", min_length=1, max_length=32)` validation to `version` in `create_snapshot_endpoint` (`knowledge_bases.py`).
 
 ### 3.3 Performance Improvements Implemented
@@ -89,7 +91,7 @@ AST/import scanning across `apps/api/app/` confirmed five packages declared in `
 
 *(Note: `langchain-core` IS actively used, e.g., `langchain_core.embeddings.Embeddings`. The five unused dependencies were intentionally left in `pyproject.toml` / `uv.lock` during this offline pass because `apps/api/Dockerfile` runs `uv sync --locked` and regenerating `uv.lock` cleanly requires PyPI network access.)*
 
-Minor docstring drift observed (not blocking): `get_embedding_model()` in `apps/api/app/llm/model_registry.py` still states *"wrapped with persistent disk cache"* although `ONNXBGEEmbeddingsWrapper` is strictly in-memory LRU.
+Updated `get_embedding_model()` docstring in `apps/api/app/llm/model_registry.py` from *"wrapped with persistent disk cache"* to *"wrapped with an in-memory LRU cache."* to match `ONNXBGEEmbeddingsWrapper`.
 
 ---
 
@@ -123,8 +125,8 @@ All checks below ran cleanly after the final code/test edit inside `apps/api/`:
    - Result: `Success: no issues found in 122 source files` / `mypy errors: 0 (ceiling 0)` / `PASS: no new type errors.`
 3. **Full Test Suite & Coverage (`pytest`):**
    - Command: `.venv/bin/python -m pytest -q --tb=short`
-   - Result: **`877 passed, 10 warnings in 17.78s`** (up from baseline `6 failed, 864 passed`; includes 7 new regression tests across `tests/test_rate_limiting.py`, `tests/test_search_mcp.py`, `tests/test_redteam.py`, `tests/test_wave2_cloud_resilience.py`, and `tests/test_agent.py`)
-   - Coverage: **`81.00%`** (`8823` statements, `1676` missed; exceeds `78%` threshold).
+   - Result: **`880 passed, 10 warnings in 18.21s`** (up from baseline `6 failed, 864 passed`; includes 10 new regression tests across `tests/test_rate_limiting.py`, `tests/test_search_mcp.py`, `tests/test_redteam.py`, `tests/test_wave2_cloud_resilience.py`, `tests/test_agent.py`, `tests/test_lifecycle.py`, and `tests/test_auth.py`)
+   - Coverage: **`81.26%`** (`8846` statements, `1658` missed; exceeds `78%` threshold).
 
 ---
 
@@ -134,13 +136,11 @@ The following risks remain by design or require larger infrastructural decisions
 
 1. **Client IP Rate-Limit Spoofing & Auth Limiter Inconsistency (`app/api/rate_limiting.py`, `app/api/v1/auth.py`):**
    - `client_key` trusts the leftmost `X-Forwarded-For` address (explicitly pinned by `test_the_client_key_prefers_the_forwarded_address`), so global rate limiting is spoofable unless a trusted reverse proxy strips/overwrites `X-Forwarded-For`. Meanwhile, `_auth_limiter` in `auth.py` uses `get_remote_address`, yielding inconsistent client keying behind proxies.
-2. **Single-Worker Process-Local State (`FixedWindowLimiter`, SSE `_analysis_subscribers`, discovery caches):**
-   - Rate-limit counters, SSE pub/sub queues (`app/services/sse.py`), and LLM discovery caches are process-local. Multi-worker deployments (`--workers > 1`) would bypass per-process rate limits and hit `409` on cross-worker SSE tickets (`apps/api/Dockerfile` currently enforces `--workers 1`).
-3. **IP-Scoped Login Lockout & Non-Atomic Counter Increment (`app/services/auth_service.py`):**
-   - `_record_failed_login` keys lockout windows on `email|client_ip`, allowing distributed credential-stuffing across rotating source IPs to evade per-account lockout; the `find_one` + `update_one` escalation sequence is also non-atomic under concurrent bursts.
-4. **Non-Atomic Self-Heal & Background Ingestion Memory (`app/rag/agent/graph/nodes/retrieval.py`, `app/services/pipeline.py`):**
-   - Empty-Qdrant self-heal lacks an atomic lock on `self_healed_at` if two queries arrive simultaneously. Separately, `_ingest_content` retains parsed chunks/PNGs in `BackgroundTasks` RAM while waiting on `Semaphore(1)`.
-5. **Snapshot Rollback Orphaned Page Images (`app/services/kb_service.py`):**
-   - `rollback_kb_to_snapshot` replaces the live KB record with snapshot contents without purging stale live KB OCR page-image artifacts on disk.
-6. **Per-Call `httpx.AsyncClient` in Probe Helpers (`app/llm/health.py`, `app/llm/cloud_probe.py`):**
-   - `probe_local_llm_server` and `probe_cloud_llm` still open ephemeral `httpx.AsyncClient` sessions instead of reusing `_shared_http_client`.
+2. **Single-Worker Process-Local State (`FixedWindowLimiter`, `_SELF_HEAL_LOCKS`, SSE `_analysis_subscribers`, discovery caches):**
+   - Rate-limit counters, `_SELF_HEAL_LOCKS`, SSE pub/sub queues (`app/services/sse.py`), and LLM discovery caches are process-local. Multi-worker deployments (`--workers > 1`) would bypass per-process serialization/rate limits and hit `409` on cross-worker SSE tickets (`apps/api/Dockerfile` currently enforces `--workers 1`).
+3. **Non-Atomic Lockout Counter Increment Under Concurrency (`app/services/auth_service.py`):**
+   - `_bump_failure_counter` performs `find_one` followed by `update_one` (preserved because `tests/test_auth.py` mocks those two methods without `find_one_and_update`), leaving concurrent login failures slightly non-atomic for window escalation.
+4. **Background Ingestion Memory Under Queueing (`app/services/pipeline.py`):**
+   - `_ingest_content` retains parsed chunks/PNGs in `BackgroundTasks` RAM while waiting on `Semaphore(1)`.
+5. **Per-Call `httpx.AsyncClient` in Probe Helpers (`app/llm/providers/health.py`, `app/llm/providers/cloud_probe.py`):**
+   - `probe_local_llm_server` and `probe_cloud_llm` still open ephemeral `httpx.AsyncClient` sessions instead of reusing `_shared_http_client` (left intact because `tests/test_local_llm.py` and `tests/test_cloud_probe.py` monkeypatch `httpx.AsyncClient` directly).

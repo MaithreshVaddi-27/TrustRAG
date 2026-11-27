@@ -78,17 +78,10 @@ def _get_failed_logins_coll():
     return get_collection(Collections.FAILED_LOGINS)
 
 
-async def _is_locked_out(email: str, client_ip: str | None = None) -> bool:
-    settings = get_settings()
-    now_dt = datetime.now(UTC)
-    coll = _get_failed_logins_coll()
-    key = f"{email}|{client_ip}" if client_ip else email
-    doc = await coll.find_one({"_id": key})
-    if not doc and client_ip:
-        doc = await coll.find_one({"_id": email})
+async def _is_doc_locked(coll: Any, doc_id: str, threshold: int, now_dt: datetime) -> bool:
+    doc = await coll.find_one({"_id": doc_id})
     if not doc:
         return False
-    # If window expired, TTL will clean it; but double-check
     window_expires = doc.get("window_expires")
     if window_expires:
         if getattr(window_expires, "tzinfo", None) is None:
@@ -96,23 +89,38 @@ async def _is_locked_out(email: str, client_ip: str | None = None) -> bool:
         if window_expires < now_dt:
             await coll.delete_one({"_id": doc["_id"]})
             return False
-    return bool(doc.get("count", 0) >= settings.login_max_attempts)
+    return bool(doc.get("count", 0) >= threshold)
 
 
-async def _record_failed_login(email: str, client_ip: str | None = None) -> None:
+async def _is_locked_out(email: str, client_ip: str | None = None) -> bool:
     settings = get_settings()
     now_dt = datetime.now(UTC)
-    base_window = settings.login_lockout_seconds
-    key = f"{email}|{client_ip}" if client_ip else email
     coll = _get_failed_logins_coll()
-    existing = await coll.find_one({"_id": key})
+    per_ip_limit = max(1, settings.login_max_attempts)
+    account_limit = max(per_ip_limit, per_ip_limit * 3)
+    if client_ip and await _is_doc_locked(coll, f"{email}|{client_ip}", per_ip_limit, now_dt):
+        return True
+    if await _is_doc_locked(coll, f"{email}|*", account_limit, now_dt):
+        return True
+    return await _is_doc_locked(coll, email, per_ip_limit, now_dt)
+
+
+async def _bump_failure_counter(
+    coll: Any,
+    doc_id: str,
+    base_window: int,
+    step: int,
+    now_dt: datetime,
+    client_ip: str | None,
+) -> None:
+    existing = await coll.find_one({"_id": doc_id})
     prior = int((existing or {}).get("count", 0))
     # Exponential escalation: each full window of failures doubles the lockout.
-    multiplier = 2 ** (prior // max(1, settings.login_max_attempts))
+    multiplier = 2 ** (prior // max(1, step))
     window = base_window * multiplier
     window_expires = datetime.fromtimestamp(now_dt.timestamp() + window, tz=UTC)
     await coll.update_one(
-        {"_id": key},
+        {"_id": doc_id},
         {
             "$inc": {"count": 1},
             "$set": {"window_expires": window_expires, "client_ip": client_ip},
@@ -121,10 +129,25 @@ async def _record_failed_login(email: str, client_ip: str | None = None) -> None
     )
 
 
+async def _record_failed_login(email: str, client_ip: str | None = None) -> None:
+    settings = get_settings()
+    now_dt = datetime.now(UTC)
+    base_window = settings.login_lockout_seconds
+    per_ip_limit = max(1, settings.login_max_attempts)
+    coll = _get_failed_logins_coll()
+    key = f"{email}|{client_ip}" if client_ip else email
+    await _bump_failure_counter(coll, key, base_window, per_ip_limit, now_dt, client_ip)
+    if client_ip:
+        await _bump_failure_counter(
+            coll, f"{email}|*", base_window, max(per_ip_limit, per_ip_limit * 3), now_dt, client_ip
+        )
+
+
 async def _clear_failed_logins(email: str, client_ip: str | None = None) -> None:
     coll = _get_failed_logins_coll()
     if client_ip:
         await coll.delete_one({"_id": f"{email}|{client_ip}"})
+    await coll.delete_one({"_id": f"{email}|*"})
     await coll.delete_one({"_id": email})
 
 

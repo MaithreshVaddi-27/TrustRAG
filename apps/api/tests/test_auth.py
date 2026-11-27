@@ -245,3 +245,43 @@ def test_register_rejects_password_over_bcrypt_limit():
     for pwd in (long_a, long_b):
         with pytest.raises(ValidationError):
             UserRegister(email="t@example.com", password=pwd, full_name="T")
+
+
+@pytest.mark.asyncio
+async def test_distributed_failed_logins_trigger_account_lockout():
+    """Rotating source IPs cannot bypass account-level lockout indefinitely."""
+    from types import SimpleNamespace
+
+    from app.services import auth_service
+
+    store: dict[str, dict] = {}
+    mock_coll = MagicMock()
+
+    async def fake_find_one(query):
+        return store.get(query["_id"])
+
+    async def fake_update_one(query, update, upsert=False):
+        doc_id = query["_id"]
+        doc = store.setdefault(doc_id, {"_id": doc_id, "count": 0})
+        doc["count"] += update.get("$inc", {}).get("count", 0)
+        doc.update(update.get("$set", {}))
+
+    async def fake_delete_one(query):
+        store.pop(query["_id"], None)
+
+    mock_coll.find_one = AsyncMock(side_effect=fake_find_one)
+    mock_coll.update_one = AsyncMock(side_effect=fake_update_one)
+    mock_coll.delete_one = AsyncMock(side_effect=fake_delete_one)
+
+    cfg = SimpleNamespace(login_max_attempts=2, login_lockout_seconds=900)
+    with (
+        patch.object(auth_service, "_get_failed_logins_coll", return_value=mock_coll),
+        patch.object(auth_service, "get_settings", return_value=cfg),
+    ):
+        # 2 attempts * 3 aggregate threshold = 6 failures across 6 distinct IPs.
+        for i in range(6):
+            await auth_service._record_failed_login("victim@example.com", f"10.0.0.{i}")
+        # Even a brand-new 7th IP must now see the account as locked out.
+        assert await auth_service._is_locked_out("victim@example.com", "10.0.0.99") is True
+        await auth_service._clear_failed_logins("victim@example.com", "10.0.0.99")
+        assert await auth_service._is_locked_out("victim@example.com", "10.0.0.99") is False

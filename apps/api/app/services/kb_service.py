@@ -528,6 +528,7 @@ async def rollback_kb_to_snapshot(
     await get_collection(Collections.DOCUMENT_CHUNKS).delete_many({"knowledge_base_id": kb_id})
     await delete_kb_collection(kb_id_str)
     await get_collection(Collections.KNOWLEDGE_BASES).delete_one({"_id": kb_id})
+    page_images_mod.delete_kb_page_images(kb_id_str)
 
     # 2. Promote the snapshot record to live, restoring the original name.
     snapshot_kb_coll = get_collection(Collections.KNOWLEDGE_BASES)
