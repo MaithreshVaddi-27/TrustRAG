@@ -67,7 +67,7 @@ def _shared_http_client(
             client = httpx.AsyncClient(
                 timeout=httpx.Timeout(timeout, connect=connect_timeout, pool=10.0),
                 limits=limits,
-                follow_redirects=True,
+                follow_redirects=False,
             )
             _HTTP_CLIENTS[key] = client
         return client

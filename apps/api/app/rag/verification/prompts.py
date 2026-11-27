@@ -48,7 +48,7 @@ supporting_segments must be numbers like [1, 3], never text.
 Use [] when NEUTRAL.</format>
 <tone>Strict.</tone>
 
-<craft>
+</craft>
 """
 
 DECOMPOSITION_PROMPT = """<craft method="CRAFT" encoding="XML" loop="decompose-verify">

@@ -89,9 +89,13 @@ async def _is_locked_out(email: str, client_ip: str | None = None) -> bool:
     if not doc:
         return False
     # If window expired, TTL will clean it; but double-check
-    if doc.get("window_expires") and doc["window_expires"] < now_dt:
-        await coll.delete_one({"_id": doc["_id"]})
-        return False
+    window_expires = doc.get("window_expires")
+    if window_expires:
+        if getattr(window_expires, "tzinfo", None) is None:
+            window_expires = window_expires.replace(tzinfo=UTC)
+        if window_expires < now_dt:
+            await coll.delete_one({"_id": doc["_id"]})
+            return False
     return bool(doc.get("count", 0) >= settings.login_max_attempts)
 
 

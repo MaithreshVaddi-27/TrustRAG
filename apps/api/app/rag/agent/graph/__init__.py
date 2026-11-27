@@ -18,6 +18,7 @@ from app.config import get_model_config
 from app.core.system import memory
 from app.llm.llm_ledger import begin_analysis, current_ledger, end_analysis, llm_budget_exhausted
 from app.llm.model_registry import get_embedding_model, get_verification_model
+from app.mcp.client import execute_mcp_tool
 from app.observability.logging import get_logger
 from app.persistence.mongodb import get_collection
 from app.rag.agent.graph.build import _execute_with_fallback, build_graph
@@ -43,6 +44,7 @@ from app.rag.verification.integrity import audit_evidence_integrity
 from app.rag.verification.verifier import execute_claim_verification  # noqa: F401
 from app.security.exceptions import RetrievalOutageError
 from app.services.analysis_service import add_trace_event
+from app.services.search_service import sanitize_url
 
 # Module-level compiled graph singleton — built once, reused per request.
 _compiled_graph: object = None
@@ -68,6 +70,7 @@ __all__ = [
     "current_ledger",
     "end_analysis",
     "execute_agentic_rag_flow",
+    "execute_mcp_tool",
     "fanout_retrieve",
     "generate_grounded_answer",
     "generation_node",
@@ -83,6 +86,7 @@ __all__ = [
     "retrieval_node",
     "retrieve_hybrid_chunks",
     "route_query",
+    "sanitize_url",
     "should_end",
     "should_recover",
     "should_verify",

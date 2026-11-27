@@ -143,3 +143,17 @@ def test_a_zero_limit_disables_the_budget():
     limiter = FixedWindowLimiter(per_minute=0)
     for _ in range(100):
         assert limiter.check("1.2.3.4", "/a")[0] is True
+
+
+def test_dynamic_object_ids_share_one_rate_limit_bucket(limited_client):
+    """Rotating ObjectIds in /analyses/<id> must not bypass the per-client limit."""
+    client, _limiter = limited_client
+    ids = [
+        "64ee39d09c6292376e191901",
+        "64ee39d09c6292376e191902",
+        "64ee39d09c6292376e191903",
+        "64ee39d09c6292376e191904",
+    ]
+    codes = [client.get(f"/api/v1/analyses/{oid}").status_code for oid in ids]
+    assert codes[:3] != [429] * 3
+    assert codes[3] == 429, f"path-ID rotation bypassed rate limit: {codes}"

@@ -184,8 +184,8 @@ async def internal_verify_claims(
 
     Requires verify:execute permission.
     """
-    # Cost-DoS guard: unbounded lists fan out to LLM calls.
-    claims = claims[:20]
+    # Cost-DoS guard: unbounded lists or multi-MB claims fan out to LLM calls.
+    claims = [str(c)[:2000] for c in claims[:20]]
     evidence_texts = [t[:4000] for t in evidence_texts[:20]]
     fake_chunks = [
         {"chunk_id": f"ev_{idx}", "text": text} for idx, text in enumerate(evidence_texts)

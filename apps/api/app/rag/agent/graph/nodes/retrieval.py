@@ -184,6 +184,8 @@ async def retrieval_node(state: AgentState) -> AgentState:
                         {"_id": ObjectId(state["kb_id"])}
                     )
                     _healed_at = (_kb_doc or {}).get("self_healed_at")
+                    if _healed_at and getattr(_healed_at, "tzinfo", None) is None:
+                        _healed_at = _healed_at.replace(tzinfo=UTC)
                     if _healed_at and (datetime.now(UTC) - _healed_at).total_seconds() < 3600:
                         _healed_recently = True
                         logger.info("Self-heal skipped: recently healed", kb_id=state["kb_id"])
@@ -355,8 +357,60 @@ async def retrieval_node(state: AgentState) -> AgentState:
         audited_chunks = await _graph_mod.audit_evidence_integrity(top_chunks)
         verified_chunks = [c for c in audited_chunks if c.get("integrity_status") == "VERIFIED"]
 
+        # 3b. Live Web Search Grounding via MCP (Tavily, the sole provider).
+        if state.get("web_search_enabled"):
+            await _graph_mod.add_trace_event(
+                state["analysis_id"],
+                "web_search.started",
+                {"message": "Executing live web search grounding via MCP (TAVILY)"},
+            )
+            try:
+                tool_args: dict[str, Any] = {"query": state["current_query"], "max_results": 5}
+                web_items = await _graph_mod.execute_mcp_tool("tavily_search", tool_args)
+                if web_items and isinstance(web_items, list):
+                    logger.info("Web search MCP returned results", count=len(web_items))
+                    for w_idx, w in enumerate(web_items):
+                        w_title = str(w.get("title") or "Web Source").strip()[:150]
+                        w_url = _graph_mod.sanitize_url(w.get("url"))
+                        w_content = str(w.get("content") or "").strip()
+                        if not w_content:
+                            continue
+                        w_chunk = {
+                            "chunk_id": f"web_{w_idx}",
+                            "document_id": None,
+                            "filename": w_title,
+                            "url": w_url,
+                            "text": f"[WEB CITATION: {w_title}] {w_content}",
+                            "dense_score": float(w.get("score", 0.8)),
+                            "rrf_score": float(w.get("score", 0.8)),
+                            "rerank_score": float(w.get("score", 0.8)),
+                            "method": f"mcp_{w.get('source', 'tavily')}",
+                            "integrity_status": "EXTERNAL_UNAUDITED",
+                            "page": 1,
+                        }
+                        # Web chunks stay EXTERNAL_UNAUDITED (never VERIFIED).
+                        audited_chunks.append(w_chunk)
+
+                    web_sources = [
+                        {"title": w.get("title"), "url": w.get("url")} for w in web_items
+                    ]
+                    await _graph_mod.add_trace_event(
+                        state["analysis_id"],
+                        "web_search.completed",
+                        {
+                            "message": f"Retrieved {len(web_items)} live citations via MCP",
+                            "sources": web_sources,
+                        },
+                    )
+            except Exception as web_exc:
+                logger.error("Web search MCP grounding failed", error=str(web_exc))
+
         # Trace log outcomes
-        corrupted_count = len(audited_chunks) - len(verified_chunks)
+        corrupted_count = sum(
+            1
+            for c in audited_chunks
+            if c.get("integrity_status") not in ("VERIFIED", "EXTERNAL_UNAUDITED")
+        )
         if corrupted_count > 0:
             await _graph_mod.add_trace_event(
                 state["analysis_id"],
@@ -382,12 +436,6 @@ async def retrieval_node(state: AgentState) -> AgentState:
         )
 
         # 4. Save evidence records in MongoDB
-        #
-        # The shape here has to be the shape the evidence vault reads. The
-        # claim-retrieval path writes these fields, the response model
-        # declares them, and the workbench shows them — writing a narrower
-        # document here left every agent-graph run with a null filename and
-        # null scores, because the reader had nothing to show.
         evidence_coll = _graph_mod.get_collection(Collections.EVIDENCE)
         evidence_ids: list[ObjectId] = []
         if audited_chunks:
@@ -424,8 +472,51 @@ async def retrieval_node(state: AgentState) -> AgentState:
                         single_result = await evidence_coll.insert_one(evt_doc)
                         evidence_ids.append(single_result.inserted_id)
 
+        # Keep evidence_ids positionally aligned with verified_chunks even when
+        # corrupted or external chunks are present in audited_chunks.
+        verified_evidence_ids = [
+            evidence_ids[i]
+            for i, c in enumerate(audited_chunks)
+            if c.get("integrity_status") == "VERIFIED" and i < len(evidence_ids)
+        ]
+
         state["chunks"] = verified_chunks
-        state["evidence_ids"] = evidence_ids
+        state["evidence_ids"] = verified_evidence_ids
+
+        # Cap generation context at tier-aware max_context_chunks.
+        gen_cap = max_context_chunks
+        if len(state["chunks"]) > gen_cap:
+            dropped = len(state["chunks"]) - gen_cap
+            state["chunks"] = state["chunks"][:gen_cap]
+            state["evidence_ids"] = state["evidence_ids"][:gen_cap]
+            await _graph_mod.add_trace_event(
+                state["analysis_id"],
+                "retrieval.capped",
+                {
+                    "message": f"Capped generation context at {gen_cap} chunks "
+                    f"({dropped} extra kept as evidence only)",
+                },
+            )
+
+        # Append up to 3 external web citations AFTER verified chunks so
+        # web_search_enabled actually reaches generation with aligned IDs.
+        web_positions = [
+            i
+            for i, c in enumerate(audited_chunks)
+            if c.get("integrity_status") == "EXTERNAL_UNAUDITED"
+        ][:3]
+        if web_positions and state.get("web_search_enabled"):
+            for pos in web_positions:
+                if pos < len(evidence_ids) and len(state["chunks"]) < gen_cap + 3:
+                    state["chunks"].append(audited_chunks[pos])
+                    state["evidence_ids"].append(evidence_ids[pos])
+            await _graph_mod.add_trace_event(
+                state["analysis_id"],
+                "retrieval.web_grounded",
+                {
+                    "message": f"Added {len(web_positions)} web citations to generation context",
+                },
+            )
         return state
 
     fallback_state: AgentState = cast(

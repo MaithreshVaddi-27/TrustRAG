@@ -12,6 +12,7 @@ from app.llm.local_llm import is_small_model
 from app.llm.model_registry import get_verification_model
 from app.llm.providers.capabilities import verification_cap_kwargs
 from app.observability.logging import get_logger
+from app.rag.generation.generator import neutralize_prompt_fences
 from app.rag.verification.pipeline.infra import _structured_verifier
 from app.rag.verification.prompts import DECOMPOSITION_PROMPT, DECOMPOSITION_PROMPT_SMALL
 from app.rag.verification.schemas import ClaimDecomposition
@@ -45,7 +46,10 @@ async def decompose_answer_to_claims(
         )
         response = await invoke_counted(
             structured_llm,
-            [("system", decomp_prompt), ("human", f"Text to decompose:\n{answer}")],
+            [
+                ("system", decomp_prompt),
+                ("human", f"Text to decompose:\n{neutralize_prompt_fences(answer)}"),
+            ],
         )
 
         claims = [c.strip() for c in response.claims if c.strip()]

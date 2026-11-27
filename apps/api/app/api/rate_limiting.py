@@ -32,6 +32,7 @@ Two decisions worth stating:
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 from collections.abc import Iterable
@@ -134,6 +135,18 @@ class FixedWindowLimiter:
             self._hits.clear()
 
 
+# Collapse dynamic ID path segments so /analyses/<oid1> and /analyses/<oid2>
+# share one rate-limit bucket per client instead of creating unbounded buckets.
+_OBJECTID_SEGMENT_RE = re.compile(r"/[0-9a-fA-F]{24}(?=/|$)")
+_INT_SEGMENT_RE = re.compile(r"/\d+(?=/|$)")
+
+
+def _normalize_rate_limit_path(path: str) -> str:
+    """Collapse resource IDs in URL paths into stable route buckets."""
+    normalized = _OBJECTID_SEGMENT_RE.sub("/:id", path)
+    return _INT_SEGMENT_RE.sub("/:id", normalized)
+
+
 class GlobalRateLimitMiddleware(BaseHTTPMiddleware):
     """Enforce the per-client request budget.
 
@@ -155,7 +168,8 @@ class GlobalRateLimitMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         limiter: FixedWindowLimiter = request.app.state.rate_limiter
-        allowed, remaining, retry_after = limiter.check(client_key(request), path)
+        bucket_path = _normalize_rate_limit_path(path)
+        allowed, remaining, retry_after = limiter.check(client_key(request), bucket_path)
         if not allowed:
             return JSONResponse(
                 status_code=429,

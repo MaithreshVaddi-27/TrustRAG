@@ -29,6 +29,7 @@ from app.llm.local_llm import (
     check_ollama_status,
 )
 from app.observability.logging import get_logger
+from app.persistence import mongodb as mongodb_mod
 from app.persistence.mongodb import Collections, connect_db, get_collection
 from app.rag.retrieval.retriever import retrieve_hybrid_chunks
 from app.rag.verification.verifier import batch_verify_claims_nli
@@ -38,7 +39,7 @@ from app.security.exceptions import (
     NotFoundError,
     RetrievalOutageError,
 )
-from app.security.security import decode_service_token
+from app.security.security import decode_service_token, jti_key
 from app.services import kb_service as kb_service_mod
 from app.services import search_service as search_service_mod
 
@@ -208,6 +209,19 @@ async def _enforce_kb_tenant(payload: dict[str, Any], kb_id: str) -> None:
             ) from exc
 
 
+async def _check_service_token_not_revoked(
+    payload: dict[str, Any], *, _internal: bool = False
+) -> None:
+    """Reject revoked service tokens when MongoDB is active."""
+    if _internal:
+        return
+    if mongodb_mod._database is None:
+        return
+    revoked = await get_collection(Collections.REVOKED_TOKENS).find_one({"_id": jti_key(payload)})
+    if revoked:
+        raise AuthenticationError("Service token has been revoked")
+
+
 async def handle_tool_call(
     tool_name: str, arguments: dict[str, Any], *, _internal: bool = False
 ) -> dict[str, Any]:
@@ -221,12 +235,14 @@ async def handle_tool_call(
     """
 
     if tool_name == "tavily_search":
-        _require_service_token(arguments, _internal=_internal)
+        payload = _require_service_token(arguments, _internal=_internal)
+        await _check_service_token_not_revoked(payload, _internal=_internal)
         count = _clamp_results(arguments.get("max_results", 5))
         res = await search_service_mod.tavily_search(arguments["query"], max_results=count)
         return {"content": [{"type": "text", "text": json.dumps(res, indent=2)}]}
     if tool_name == "trustrag_search":
         _payload = _require_service_token(arguments, _internal=_internal)
+        await _check_service_token_not_revoked(_payload, _internal=_internal)
         kb_id = arguments["kb_id"]
         await _enforce_kb_tenant(_payload, kb_id)
         query = arguments["query"]
@@ -264,8 +280,9 @@ async def handle_tool_call(
         return {"content": [{"type": "text", "text": json.dumps(results, indent=2)}]}
 
     elif tool_name == "trustrag_verify_claim":
-        _require_service_token(arguments, _internal=_internal)
-        claims = arguments["claims"][:20]
+        payload = _require_service_token(arguments, _internal=_internal)
+        await _check_service_token_not_revoked(payload, _internal=_internal)
+        claims = [str(c)[:2000] for c in arguments["claims"][:20]]
         evidence_texts = [t[:4000] for t in arguments["evidence_texts"][:20]]
         fake_chunks = [
             {"chunk_id": f"ev_{idx}", "text": text} for idx, text in enumerate(evidence_texts)
@@ -275,6 +292,7 @@ async def handle_tool_call(
 
     elif tool_name == "trustrag_list_kbs":
         _payload = _require_service_token(arguments, _internal=_internal)
+        await _check_service_token_not_revoked(_payload, _internal=_internal)
         coll = get_collection(Collections.KNOWLEDGE_BASES)
         # Bound tokens enumerate only their tenant's KBs; unbound service
         # tokens keep the full listing.
@@ -285,7 +303,14 @@ async def handle_tool_call(
                 raise AuthenticationError(
                     "Service token not authorized", detail="invalid bound user"
                 )
-            _filter = {"user_id": ObjectId(str(bound_user))}
+            _filter["user_id"] = ObjectId(str(bound_user))
+        bound_kb = _payload.get("bound_kb_id")
+        if bound_kb:
+            if not ObjectId.is_valid(str(bound_kb)):
+                raise AuthenticationError(
+                    "Service token not authorized", detail="invalid bound KB"
+                )
+            _filter["_id"] = ObjectId(str(bound_kb))
         cursor = coll.find(_filter, {"name": 1, "description": 1, "document_count": 1})
         kbs = []
         async for doc in cursor:
@@ -300,7 +325,8 @@ async def handle_tool_call(
         return {"content": [{"type": "text", "text": json.dumps(kbs, indent=2)}]}
 
     elif tool_name == "local_llm_chat":
-        _require_service_token(arguments, _internal=_internal)
+        payload = _require_service_token(arguments, _internal=_internal)
+        await _check_service_token_not_revoked(payload, _internal=_internal)
         # Local-only tool: never route a service-token call to metered cloud
         # providers (a leaked token must not become a spend vector).
         provider = str(arguments.get("provider", "ollama") or "ollama").strip().lower()
@@ -317,7 +343,8 @@ async def handle_tool_call(
         return {"content": [{"type": "text", "text": text}]}
 
     elif tool_name == "local_llm_status":
-        _require_service_token(arguments, _internal=_internal)
+        payload = _require_service_token(arguments, _internal=_internal)
+        await _check_service_token_not_revoked(payload, _internal=_internal)
         settings = get_settings()
         prov = arguments.get("provider", "both")
         status_res: dict[str, Any] = {}

@@ -1167,3 +1167,92 @@ def test_build_agent_graph_is_cached_singleton():
     second = graph_mod.build_agent_graph()
     assert first is second
     graph_mod._compiled_graph = None
+
+
+@pytest.mark.asyncio
+async def test_retrieval_node_aligns_evidence_ids_and_runs_web_search():
+    """Corrupted chunks must not shift evidence_ids, and web_search_enabled must invoke MCP."""
+    from types import SimpleNamespace
+
+    from bson import ObjectId
+
+    from app.rag.agent.graph.nodes.retrieval import retrieval_node
+
+    corrupted = {
+        "chunk_id": "c0",
+        "document_id": "64ee39d09c6292376e191990",
+        "chunk_index": 0,
+        "text": "tampered",
+        "integrity_status": "CORRUPTED",
+    }
+    verified = {
+        "chunk_id": "c1",
+        "document_id": "64ee39d09c6292376e191991",
+        "chunk_index": 1,
+        "text": "valid evidence",
+        "integrity_status": "VERIFIED",
+    }
+    id_corrupt, id_valid, id_web = ObjectId(), ObjectId(), ObjectId()
+
+    coll = MagicMock()
+    coll.insert_many = AsyncMock(
+        return_value=SimpleNamespace(inserted_ids=[id_corrupt, id_valid, id_web])
+    )
+    mcp_mock = AsyncMock(
+        return_value=[
+            {
+                "title": "Web",
+                "url": "https://example.org",
+                "content": "live fact",
+                "score": 0.9,
+            }
+        ]
+    )
+
+    state = {
+        "analysis_id": "64ee39d09c6292376e191983",
+        "kb_id": "64ee39d09c6292376e191982",
+        "user_id": "64ee39d09c6292376e191981",
+        "query": "What is the rule?",
+        "current_query": "What is the rule?",
+        "answer": None,
+        "chunks": [],
+        "evidence_ids": [],
+        "claims": [],
+        "attempts": 0,
+        "verdict_status": "FAIL",
+        "recovery_strategy": None,
+        "reliability_score": None,
+        "diagnosis_type": None,
+        "diagnosis_failures": [],
+        "web_search_enabled": True,
+        "web_search_provider": "both",
+        "llm_provider": "ollama",
+        "llm_model": "gemma3:1b",
+        "node_errors": [],
+        "recovery_tokens_used": 0,
+        "recovery_latency_ms": 0,
+    }
+
+    with (
+        patch(
+            "app.rag.agent.graph.retrieve_hybrid_chunks",
+            AsyncMock(return_value=[corrupted, verified]),
+        ),
+        patch(
+            "app.rag.agent.graph.rerank_candidate_chunks",
+            AsyncMock(return_value=[corrupted, verified]),
+        ),
+        patch(
+            "app.rag.agent.graph.audit_evidence_integrity",
+            AsyncMock(return_value=[corrupted, verified]),
+        ),
+        patch("app.rag.agent.graph.execute_mcp_tool", mcp_mock),
+        patch("app.rag.agent.graph.get_collection", return_value=coll),
+        patch("app.rag.agent.graph.add_trace_event", AsyncMock()),
+    ):
+        res = await retrieval_node(state)
+
+    mcp_mock.assert_awaited_once()
+    assert [c["chunk_id"] for c in res["chunks"]] == ["c1", "web_0"]
+    assert res["evidence_ids"] == [id_valid, id_web]

@@ -287,3 +287,74 @@ async def test_local_llm_mcp_tools():
         )
         assert "content" in chat_res
         assert chat_res["content"][0]["text"] == "Mocked response from local LLM"
+
+
+@pytest.mark.asyncio
+async def test_mcp_list_kbs_enforces_bound_kb_id():
+    """A service token bound to bound_kb_id must not list other KBs."""
+    from bson import ObjectId
+
+    from app.security.security import create_service_token
+
+    kb_id = "64ee39d09c6292376e191982"
+    token = create_service_token("worker", permissions=["search:read"], bound_kb_id=kb_id)
+
+    seen_filters = []
+
+    class _Coll:
+        def find(self, filt, *_a, **_k):
+            seen_filters.append(filt)
+
+            class _Cur:
+                def __aiter__(self):
+                    async def _gen():
+                        yield {"_id": ObjectId(kb_id), "name": "Scoped KB", "document_count": 1}
+
+                    return _gen()
+
+            return _Cur()
+
+    with patch("app.mcp.server.get_collection", return_value=_Coll()):
+        res = await handle_tool_call("trustrag_list_kbs", {"service_token": token})
+
+    assert seen_filters[0]["_id"] == ObjectId(kb_id)
+    parsed = json.loads(res["content"][0]["text"])
+    assert len(parsed) == 1 and parsed[0]["id"] == kb_id
+
+
+@pytest.mark.asyncio
+async def test_mcp_rejects_revoked_service_token():
+    """Revoked service tokens must be rejected by MCP when MongoDB is active."""
+    from app.security.exceptions import AuthenticationError
+    from app.security.security import create_service_token
+
+    token = create_service_token("worker", permissions=["search:read"])
+    revoked_coll = MagicMock()
+    revoked_coll.find_one = AsyncMock(return_value={"_id": "revoked"})
+
+    with (
+        patch("app.mcp.server.mongodb_mod._database", MagicMock()),
+        patch("app.mcp.server.get_collection", return_value=revoked_coll),
+    ):
+        with pytest.raises(AuthenticationError, match="revoked"):
+            await handle_tool_call("trustrag_list_kbs", {"service_token": token})
+
+
+@pytest.mark.asyncio
+async def test_mcp_verify_claim_truncates_oversized_claims():
+    """Claim strings in trustrag_verify_claim must be bounded against DoS."""
+    from app.security.security import create_service_token
+
+    token = create_service_token("worker", permissions=["verify:execute"])
+    captured = {}
+
+    async def _fake_batch(*, claims, chunks):
+        captured["claims"] = claims
+        return {}
+
+    with patch("app.mcp.server.batch_verify_claims_nli", side_effect=_fake_batch):
+        await handle_tool_call(
+            "trustrag_verify_claim",
+            {"claims": ["x" * 10000], "evidence_texts": ["ev"], "service_token": token},
+        )
+    assert len(captured["claims"][0]) == 2000

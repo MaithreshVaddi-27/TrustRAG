@@ -85,7 +85,7 @@ async def delete_kb_endpoint(
 )
 async def create_snapshot_endpoint(
     kb_id: str,
-    version: str = "1.0",
+    version: str = Query("1.0", min_length=1, max_length=32),
     current_user: Mapping[str, Any] = Depends(get_current_user),
 ) -> KBResponse:
     """Copy documents, chunks, and vectors into a versioned snapshot KB."""

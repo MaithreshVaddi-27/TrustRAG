@@ -68,7 +68,10 @@ async def verify_claim_nli(
 
         prompt_str = (
             NLI_PROMPT_TEMPLATE_SMALL if is_small_model(model, provider) else NLI_PROMPT_TEMPLATE
-        ).format(context_str=neutralize_prompt_fences(context_str), claim=claim)
+        ).format(
+            context_str=neutralize_prompt_fences(context_str),
+            claim=neutralize_prompt_fences(claim),
+        )
 
         logger.debug("Running NLI verification for claim", claim_len=len(claim))
         response = await invoke_counted(structured_nli, [("human", prompt_str)])
@@ -109,7 +112,8 @@ async def batch_verify_claims_nli(
         else BATCH_NLI_PROMPT_TEMPLATE
     )
     prompt_str = batch_prompt.format(
-        context_str=neutralize_prompt_fences(context_str), claims_list_str=claims_list_str
+        context_str=neutralize_prompt_fences(context_str),
+        claims_list_str=neutralize_prompt_fences(claims_list_str),
     )
 
     model_obj = get_verification_model(provider=provider, model=model)
@@ -159,7 +163,8 @@ async def fused_decompose_verify(
         context_str = format_context(chunks)
 
     prompt_str = FUSED_DECOMPOSE_VERIFY_PROMPT_TEMPLATE.format(
-        context_str=neutralize_prompt_fences(context_str), answer=answer
+        context_str=neutralize_prompt_fences(context_str),
+        answer=neutralize_prompt_fences(answer),
     )
 
     model_obj = get_verification_model(provider=provider, model=model)

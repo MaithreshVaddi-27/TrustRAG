@@ -601,3 +601,23 @@ def test_nli_timeout_never_goes_below_the_local_floor(monkeypatch):
     monkeypatch.setattr(verifier, "NLI_PER_CALL_TIMEOUT_SECONDS", 90)
     with patch("app.config.get_model_config", return_value=_ShortCfg()):
         assert verifier._nli_timeout_seconds() == 90
+
+
+def test_dynamic_num_ctx_clamps_local_and_survives_offline_tiktoken(monkeypatch):
+    """Local providers stay clamped to num_ctx_for while offline tiktoken falls back cleanly."""
+    from app.rag.generation import dynamic_ctx
+
+    monkeypatch.setattr(dynamic_ctx, "_TIKTOKEN_OFFLINE", False)
+    monkeypatch.setattr(dynamic_ctx, "_ENCODER_CACHE", {})
+    with patch.object(dynamic_ctx.tiktoken, "get_encoding", side_effect=OSError("offline")):
+        big = "word " * 4000
+        local_ctx = dynamic_ctx.calculate_dynamic_num_ctx(
+            big, "", "q", 512, "ollama", "gemma3:1b"
+        )
+        cloud_ctx = dynamic_ctx.calculate_dynamic_num_ctx(
+            big, "", "q", 512, "gemini", "gemini-2.5-flash"
+        )
+
+    assert local_ctx == 4096
+    assert cloud_ctx > 4096
+    monkeypatch.setattr(dynamic_ctx, "_TIKTOKEN_OFFLINE", False)

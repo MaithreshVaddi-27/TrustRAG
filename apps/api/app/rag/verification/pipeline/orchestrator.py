@@ -12,6 +12,7 @@ plus claim retrieval and persistence. Coordinates the pipeline sub-modules:
 
 from __future__ import annotations
 
+import asyncio
 import re
 from datetime import UTC, datetime
 from typing import Any
@@ -325,17 +326,26 @@ async def execute_claim_verification(
         if retrieval_budget:
             seen_keys = {_chunk_identity(c) for c in chunks}
             claim_top_k = int(cfg.claim_retrieval_top_k or 5)
-            for position in neutral_positions[:retrieval_budget]:
-                claim_text = claims_texts[position - 1]
+            target_positions = neutral_positions[:retrieval_budget]
+
+            async def _fetch_claim_chunks(pos: int) -> list[dict[str, Any]]:
                 try:
-                    fresh = await _await_nli_call(
+                    fetched: list[dict[str, Any]] = await _await_nli_call(
                         retrieve_evidence_for_claim(
-                            claim_text, kb_id_str, seen_keys, top_k=claim_top_k
+                            claims_texts[pos - 1], kb_id_str, seen_keys, top_k=claim_top_k
                         ),
                         what="retrieve_evidence_for_claim",
                     )
+                    return fetched
                 except TimeoutError:
-                    continue
+                    return []
+
+            fetched_lists = await asyncio.gather(
+                *(_fetch_claim_chunks(pos) for pos in target_positions)
+            )
+            for position, candidates in zip(target_positions, fetched_lists, strict=True):
+                claim_text = claims_texts[position - 1]
+                fresh = [c for c in candidates if _chunk_identity(c) not in seen_keys]
                 if not fresh:
                     continue
                 seen_keys.update(_chunk_identity(c) for c in fresh)
