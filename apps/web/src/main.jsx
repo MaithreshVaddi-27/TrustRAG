@@ -11,7 +11,11 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 2 * 60 * 1000,
-      retry: 2,
+      // The API layer (lib/apiResponse.js withRetryAndResponse) already owns
+      // retries and classifies errors by status. A second retry layer here
+      // multiplied a transient failure into up to 9 HTTP requests (3 x 3)
+      // and re-requested non-retryable 4xx responses three times.
+      retry: 0,
       refetchOnWindowFocus: false,
     },
     mutations: {

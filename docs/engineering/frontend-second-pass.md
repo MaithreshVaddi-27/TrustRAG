@@ -228,4 +228,31 @@ Network behaviour on the dev server: the app uses a single Axios client with a 1
 
 ---
 
+## 8. Continuation Pass (post-`c62643d`)
+
+A further sweep of the query layer, settings panels, auth forms and layout shell found four more issues. All were fixed and re-verified.
+
+### 8.1 Double retry multiplied failing requests (Network / Reliability — Medium)
+
+`main.jsx` set React Query `retry: 2` while **every** service method already wraps its request in `withRetryAndResponse` (`lib/apiResponse.js`, `maxAttempts: 3` by default). A single transient failure therefore produced up to **9 HTTP requests**, and non-retryable 4xx responses were re-requested three times. Fixed by setting global `retry: 0` — the API layer already classifies errors and owns retries. All 21 test files pass after the change (their QueryClients already used `retry: false`).
+
+### 8.2 Silent heap-compaction failure + false "0 MB" reading (UX / Design consistency — Low)
+
+`SettingsPage.handleTrimMemory` swallowed failures to `console.error`, so clicking "Compact heap" on a backend error gave no feedback. It now tracks `trimError` and renders a dismissible `role="alert"` in `HardwarePanel`. The same panel also rendered `hardware?.process_rss_mb || 0` as "0 MB" before the registry answered, contradicting its own "Detecting…" convention; it now shows "Detecting…" until data arrives.
+
+### 8.3 Shared password-visibility toggle (Broken interaction — Low)
+
+`RegisterPage` used one `showPw` state for both the password and confirmation fields, so revealing one revealed both. Split into `showPw` / `showConfirmPw` with distinct accessible labels. Browser QA confirmed the first toggle reveals only the password (`text`/`password`) and the second reveals only the confirmation.
+
+### 8.4 Closed mobile drawer remained keyboard-focusable (Accessibility — Low)
+
+`MobileDrawer` is translated off-screen rather than unmounted; `aria-hidden` alone does not remove its links from the tab order. Added `inert` while closed. Browser QA at 375 px confirmed `drawer.inert === true` and that focusing a closed-drawer link leaves `document.activeElement` unchanged. No React warnings.
+
+### 8.5 Continuation verification
+
+- `npm test`: 21 files / **95 tests** passing; `npm run lint`: exit 0.
+- Brave DevTools MCP: register-page toggle behaviour and mobile-drawer `inert` verified in a real session; 0 console errors.
+
+---
+
 *Report updated 2026-11-28 by the independent frontend second-pass audit on `feature/trustrag-refined`.*

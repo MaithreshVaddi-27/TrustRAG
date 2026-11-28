@@ -88,6 +88,10 @@ export function MobileDrawer({ isMobileOpen, setIsMobileOpen, isOnline, recheck 
         aria-modal="true"
         aria-label="Navigation"
         aria-hidden={!isMobileOpen}
+        // A translated-off drawer is still in the DOM. `inert` removes its
+        // controls from the tab order and the a11y tree while it is closed;
+        // aria-hidden alone cannot do that for keyboard users.
+        inert={isMobileOpen ? undefined : ''}
         style={{ width: DRAWER_WIDTH }}
         className={clsx(
           'lx-app-drawer transition-transform duration-300 ease-out md:hidden',

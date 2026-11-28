@@ -30,6 +30,7 @@ export default function SettingsPage() {
   const [copied, setCopied] = useState(false)
   const [trimming, setTrimming] = useState(false)
   const [trimResult, setTrimResult] = useState(null)
+  const [trimError, setTrimError] = useState('')
   const [confirmLogout, setConfirmLogout] = useState(false)
   const trimTimerRef = useRef(null)
   const copyTimerRef = useRef(null)
@@ -66,6 +67,7 @@ export default function SettingsPage() {
 
   const handleTrimMemory = async () => {
     setTrimming(true)
+    setTrimError('')
     try {
       const res = await modelService.trimMemory()
       window.clearTimeout(trimTimerRef.current)
@@ -73,6 +75,7 @@ export default function SettingsPage() {
       trimTimerRef.current = window.setTimeout(() => setTrimResult(null), 4000)
     } catch (err) {
       console.error('Failed to trim memory', err)
+      setTrimError(err?.message || 'Failed to compact the heap.')
     } finally {
       setTrimming(false)
     }
@@ -133,7 +136,9 @@ export default function SettingsPage() {
               isOptimal={providersData?.hardware?.health?.status === 'optimal'}
               trimming={trimming}
               trimResult={trimResult}
+              trimError={trimError}
               onTrim={handleTrimMemory}
+              onDismissTrimError={() => setTrimError('')}
             />
 
             <LocalLLMPanel

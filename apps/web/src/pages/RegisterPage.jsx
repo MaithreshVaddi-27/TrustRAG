@@ -14,6 +14,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPw, setShowPw] = useState(false)
+  const [showConfirmPw, setShowConfirmPw] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const passwordRef = useRef(null)
@@ -149,7 +150,7 @@ export default function RegisterPage() {
               id="reg-confirm"
               name="confirmPassword"
               ref={confirmRef}
-              type={showPw ? 'text' : 'password'}
+              type={showConfirmPw ? 'text' : 'password'}
               autoComplete="new-password"
               required
               value={confirmPassword}
@@ -159,12 +160,12 @@ export default function RegisterPage() {
             />
             <button
               type="button"
-              onClick={() => setShowPw((v) => !v)}
+              onClick={() => setShowConfirmPw((v) => !v)}
               className="lx-field__affix"
-              aria-label={showPw ? 'Hide password' : 'Show password'}
-              aria-pressed={showPw}
+              aria-label={showConfirmPw ? 'Hide confirmation' : 'Show confirmation'}
+              aria-pressed={showConfirmPw}
             >
-              {showPw ? (
+              {showConfirmPw ? (
                 <EyeOff size={15} strokeWidth={1.5} aria-hidden="true" />
               ) : (
                 <Eye size={15} strokeWidth={1.5} aria-hidden="true" />

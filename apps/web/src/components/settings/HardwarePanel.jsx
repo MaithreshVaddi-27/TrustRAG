@@ -1,4 +1,4 @@
-import { Zap, Activity } from 'lucide-react'
+import { Zap, Activity, AlertTriangle, X } from 'lucide-react'
 import { ThinkingOrbs } from '@/components/workbench/ThinkingOrbs'
 
 /**
@@ -13,7 +13,9 @@ export default function HardwarePanel({
   isOptimal,
   trimming,
   trimResult,
+  trimError = '',
   onTrim,
+  onDismissTrimError,
 }) {
   const memory = hardware?.memory ?? {}
   const usage = memory.usage_pct ?? 0
@@ -51,13 +53,28 @@ export default function HardwarePanel({
         </div>
       </div>
 
-      {trimResult && (
-        <div className="border-b border-[color:var(--rule-faint)] px-5 py-2.5">
-          <p className="lx-micro">
-            Heap compacted. Process RSS is now {trimResult.after_mb} MB, freed{' '}
-            {trimResult.freed_mb} MB.
-          </p>
+      {trimError ? (
+        <div className="lx-message lx-message--alarm mx-5 mt-3" role="alert">
+          <AlertTriangle size={14} strokeWidth={1.75} className="lx-message__icon" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{trimError}</span>
+          <button
+            type="button"
+            onClick={onDismissTrimError}
+            className="lx-icon-btn h-8 w-8 shrink-0"
+            aria-label="Dismiss compaction error"
+          >
+            <X size={13} strokeWidth={1.75} aria-hidden="true" />
+          </button>
         </div>
+      ) : (
+        trimResult && (
+          <div className="border-b border-[color:var(--rule-faint)] px-5 py-2.5">
+            <p className="lx-micro">
+              Heap compacted. Process RSS is now {trimResult.after_mb} MB, freed{' '}
+              {trimResult.freed_mb} MB.
+            </p>
+          </div>
+        )
       )}
 
       <div className="lx-panel-block__body">
@@ -92,7 +109,9 @@ export default function HardwarePanel({
 
           <div className="lx-deflist__row">
             <dt className="lx-deflist__key">Process RSS</dt>
-            <dd className="lx-deflist__value">{hardware?.process_rss_mb || 0} MB</dd>
+            <dd className="lx-deflist__value">
+              {known ? `${hardware.process_rss_mb ?? '—'} MB` : 'Detecting…'}
+            </dd>
           </div>
 
           <div className="lx-deflist__row">
