@@ -25,6 +25,7 @@ export default function useBackendHealth(intervalMs = POLL_MS) {
   const [lastChecked, setLastChecked] = useState(null)
   const timerRef = useRef(null)
   const abortRef = useRef(null)
+  const mountedRef = useRef(true)
 
   const probe = useCallback(async () => {
     // Cancel any in-flight probe
@@ -36,23 +37,34 @@ export default function useBackendHealth(intervalMs = POLL_MS) {
     const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS)
     try {
       await api.get('/api/v1/health', { signal: controller.signal })
-      setIsOnline(true)
+      if (mountedRef.current && abortRef.current === controller) {
+        setIsOnline(true)
+      }
     } catch (err) {
-      if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED') {
+      if (
+        mountedRef.current &&
+        abortRef.current === controller &&
+        err.name !== 'CanceledError' &&
+        err.code !== 'ERR_CANCELED'
+      ) {
         setIsOnline(false)
       }
     } finally {
       clearTimeout(timeoutId)
-      setIsChecking(false)
-      setLastChecked(Date.now())
+      if (mountedRef.current && abortRef.current === controller) {
+        setIsChecking(false)
+        setLastChecked(Date.now())
+      }
     }
   }, [])
 
   // Probe immediately on mount, then poll periodically
   useEffect(() => {
+    mountedRef.current = true
     probe()
     timerRef.current = setInterval(probe, intervalMs)
     return () => {
+      mountedRef.current = false
       clearInterval(timerRef.current)
       if (abortRef.current) abortRef.current.abort()
     }

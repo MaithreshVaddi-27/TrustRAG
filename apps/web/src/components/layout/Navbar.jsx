@@ -1,20 +1,9 @@
-import { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Zap, Menu, Cpu, Layers, RefreshCw } from 'lucide-react'
 import { TrustRagEmblem } from '@/components/common/TrustRagLogo'
-import { modelService } from '@/services/api'
 import { shortModelId, providerShortLabel } from '@/lib/modelLabels'
-import { useQuery } from '@tanstack/react-query'
+import { usePlaygroundEngine } from '@/hooks/usePlaygroundEngine'
 import { AccountMenu } from './AccountMenu'
-
-function readPlaygroundEngine() {
-  try {
-    const raw = localStorage.getItem('trustrag.playground.engine')
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
-}
 
 /**
  * Navbar — the application top bar.
@@ -31,39 +20,14 @@ export function Navbar({ isOnline, recheck, setIsMobileOpen }) {
   const isPlayground = location.pathname === '/playground'
   const isDashboard = location.pathname === '/dashboard'
 
-  const [playgroundEngine, setPlaygroundEngine] = useState(readPlaygroundEngine)
-  useEffect(() => {
-    const sync = () => setPlaygroundEngine(readPlaygroundEngine())
-    window.addEventListener('trustrag:engine-change', sync)
-    window.addEventListener('storage', sync)
-    return () => {
-      window.removeEventListener('trustrag:engine-change', sync)
-      window.removeEventListener('storage', sync)
-    }
-  }, [])
-
-  const { data: providersData } = useQuery({
-    queryKey: ['model-providers'],
-    queryFn: modelService.getProviders,
-    staleTime: 30000,
-  })
-
-  const serverProvider = providersData?.active_provider
-  const serverModel = providersData?.active_model
-  const effProvider = playgroundEngine?.provider || serverProvider
-  const effModel = playgroundEngine?.model || serverModel
-  const isEngineOverride = Boolean(
-    playgroundEngine?.model && playgroundEngine.model !== serverModel,
-  )
-  const effEmbeddingModel = providersData?.active_embedding_model || null
-  const accelerator = providersData?.hardware?.accelerator
-
-  const acceleratorLabel =
-    accelerator === 'mps'
-      ? 'Metal (MPS)'
-      : accelerator === 'cuda'
-        ? 'CUDA GPU'
-        : 'Multi-thread CPU'
+  const {
+    providersData,
+    effProvider,
+    effModel,
+    isEngineOverride,
+    effEmbeddingModel,
+    acceleratorLabel,
+  } = usePlaygroundEngine()
 
   return (
     <header className="lx-topbar">

@@ -33,6 +33,7 @@ export default function DocumentTable({ kb, pollIntervalMs = 2000 }) {
   const fileInputRef = useRef(null)
   const [uploadStatus, setUploadStatus] = useState(null)
   const [uploadError, setUploadError] = useState(null)
+  const [deleteError, setDeleteError] = useState(null)
   const [pendingDelete, setPendingDelete] = useState(null)
 
   const { data: documents = [], isLoading: docsLoading } = useQuery({
@@ -46,9 +47,13 @@ export default function DocumentTable({ kb, pollIntervalMs = 2000 }) {
 
   const deleteDocMutation = useMutation({
     mutationFn: (docId) => kbService.deleteDocument(docId),
+    onMutate: () => setDeleteError(null),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['documents', kb.id] })
       queryClient.invalidateQueries({ queryKey: ['knowledgeBases'] })
+    },
+    onError: (err) => {
+      setDeleteError(err?.message || 'Failed to remove the document.')
     },
   })
 
@@ -134,9 +139,16 @@ export default function DocumentTable({ kb, pollIntervalMs = 2000 }) {
         )}
 
         {uploadStatus === 'error' && (
-          <p className="lx-micro mb-3 flex items-center gap-2">
+          <p className="lx-micro mb-3 flex items-center gap-2" role="alert">
             <AlertTriangle size={12} strokeWidth={2} className="text-crimson-400" aria-hidden="true" />
             <span style={{ color: 'var(--color-crimson-300)' }}>{uploadError}</span>
+          </p>
+        )}
+
+        {deleteError && (
+          <p className="lx-micro mb-3 flex items-center gap-2" role="alert">
+            <AlertTriangle size={12} strokeWidth={2} className="text-crimson-400" aria-hidden="true" />
+            <span style={{ color: 'var(--color-crimson-300)' }}>{deleteError}</span>
           </p>
         )}
       </div>

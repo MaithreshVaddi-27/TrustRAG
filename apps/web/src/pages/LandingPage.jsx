@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import {
   LandingNavbar,
   HeroSection,
@@ -22,10 +21,6 @@ import useScrollReveal from '@/hooks/useScrollReveal'
  */
 export default function LandingPage() {
   useScrollReveal('[data-lx-reveal]')
-
-  useEffect(() => {
-    document.title = 'TrustRAG — Claim-level verification for retrieval-augmented generation'
-  }, [])
 
   return (
     <div className="min-h-screen bg-surface-950 text-slate-100">

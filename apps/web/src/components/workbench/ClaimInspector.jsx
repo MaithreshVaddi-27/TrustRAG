@@ -1,7 +1,8 @@
-import { memo, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { FileText, Search, Check, ChevronDown, ChevronUp } from 'lucide-react'
 import ClaimRow from './ClaimRow'
 import { copyToClipboard } from '@/lib/clipboard'
+import { normalizeClaimState } from '@/lib/claimState'
 
 /**
  * ClaimInspector — the proposition ledger.
@@ -25,16 +26,16 @@ export const ClaimInspector = memo(function ClaimInspector({ claims = [] }) {
   const [searchTerm, setSearchTerm] = useState('')
   const [allExpanded, setAllExpanded] = useState(false)
   const [copiedId, setCopiedId] = useState(null)
+  const copyTimerRef = useRef(null)
 
-  const stateOf = (claim) =>
-    (claim.state || claim.status || claim.verification_status || '').toUpperCase()
+  useEffect(() => () => window.clearTimeout(copyTimerRef.current), [])
 
   const counts = useMemo(() => {
     let supported = 0
     let contradicted = 0
     let neutral = 0
     claims.forEach((claim) => {
-      const state = stateOf(claim)
+      const state = normalizeClaimState(claim)
       if (state === 'SUPPORTED') supported += 1
       else if (state === 'CONTRADICTED') contradicted += 1
       else neutral += 1
@@ -45,7 +46,7 @@ export const ClaimInspector = memo(function ClaimInspector({ claims = [] }) {
   const filteredClaims = useMemo(
     () =>
       claims.filter((claim) => {
-        const state = stateOf(claim)
+        const state = normalizeClaimState(claim)
         if (filter !== 'ALL' && state !== filter) return false
         if (!searchTerm.trim()) return true
         const term = searchTerm.toLowerCase()
@@ -61,8 +62,9 @@ export const ClaimInspector = memo(function ClaimInspector({ claims = [] }) {
   const handleCopy = async (claimText, id) => {
     const ok = await copyToClipboard(claimText)
     if (!ok) return
+    window.clearTimeout(copyTimerRef.current)
     setCopiedId(id)
-    setTimeout(() => setCopiedId(null), 1800)
+    copyTimerRef.current = window.setTimeout(() => setCopiedId(null), 1800)
   }
 
   if (claims.length === 0) {

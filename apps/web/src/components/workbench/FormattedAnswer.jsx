@@ -1,6 +1,7 @@
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { clsx } from 'clsx'
+import { isSafeHttpUrl } from '@/lib/url'
 
 /**
  * FormattedAnswer — renders the model's Markdown output as a document.
@@ -33,11 +34,14 @@ export function FormattedAnswer({ content, className = '' }) {
           li: ({ children }) => <li>{children}</li>,
           blockquote: ({ children }) => <blockquote>{children}</blockquote>,
           hr: () => <hr />,
-          a: ({ children, ...props }) => (
-            <a {...props} rel="noopener noreferrer" target="_blank">
-              {children}
-            </a>
-          ),
+          a: ({ href, title, children }) =>
+            isSafeHttpUrl(href, { allowRelative: true }) ? (
+              <a href={href} title={title} rel="noopener noreferrer" target="_blank">
+                {children}
+              </a>
+            ) : (
+              <span>{children}</span>
+            ),
           code: ({ className: codeClass, children, ...props }) => {
             const isBlock = codeClass?.includes('language-')
             if (!isBlock) {

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Check, AlertTriangle, Copy } from 'lucide-react'
@@ -39,6 +39,9 @@ const DESCRIPTION =
 export default function DocumentPage() {
   const { id } = useParams()
   const [copied, setCopied] = useState(false)
+  const copyTimerRef = useRef(null)
+
+  useEffect(() => () => window.clearTimeout(copyTimerRef.current), [])
 
   const {
     data: doc,
@@ -63,8 +66,9 @@ export default function DocumentPage() {
   const handleCopy = async () => {
     const ok = await copyToClipboard(doc?.content_hash)
     if (!ok) return
+    window.clearTimeout(copyTimerRef.current)
     setCopied(true)
-    window.setTimeout(() => setCopied(false), 1600)
+    copyTimerRef.current = window.setTimeout(() => setCopied(false), 1600)
   }
 
   return (

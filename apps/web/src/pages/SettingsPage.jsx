@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle } from 'lucide-react'
@@ -31,6 +31,16 @@ export default function SettingsPage() {
   const [trimming, setTrimming] = useState(false)
   const [trimResult, setTrimResult] = useState(null)
   const [confirmLogout, setConfirmLogout] = useState(false)
+  const trimTimerRef = useRef(null)
+  const copyTimerRef = useRef(null)
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(trimTimerRef.current)
+      window.clearTimeout(copyTimerRef.current)
+    },
+    [],
+  )
 
   const {
     data: health,
@@ -58,8 +68,9 @@ export default function SettingsPage() {
     setTrimming(true)
     try {
       const res = await modelService.trimMemory()
+      window.clearTimeout(trimTimerRef.current)
       setTrimResult(res)
-      setTimeout(() => setTrimResult(null), 4000)
+      trimTimerRef.current = window.setTimeout(() => setTrimResult(null), 4000)
     } catch (err) {
       console.error('Failed to trim memory', err)
     } finally {
@@ -71,8 +82,9 @@ export default function SettingsPage() {
     if (!user?.id) return
     const ok = await copyToClipboard(user.id)
     if (!ok) return
+    window.clearTimeout(copyTimerRef.current)
     setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000)
   }
 
   const doLogout = async () => {

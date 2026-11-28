@@ -56,9 +56,11 @@ export function useAnalysisStream() {
   const streamRef = useRef(null)
   const pollTimerRef = useRef(null)
   const finalizedRef = useRef(false)
+  const cancelledRef = useRef(false)
   const traceEventsRef = useRef([])
 
   const cleanup = useCallback(() => {
+    cancelledRef.current = true
     if (streamRef.current) {
       try {
         streamRef.current.close()
@@ -74,21 +76,23 @@ export function useAnalysisStream() {
   }, [])
 
   const fetchFinalAnalysis = useCallback(async (analysisId, onTraceUpdate, onComplete, onError) => {
-    if (finalizedRef.current) return
+    if (finalizedRef.current || cancelledRef.current) return
     finalizedRef.current = true
     let attempts = 0
     let lastFetched = null
 
     try {
-      while (attempts < MAX_POLL_ATTEMPTS) {
+      while (attempts < MAX_POLL_ATTEMPTS && !cancelledRef.current) {
         attempts++
         try {
           const finalAnalysis = await analysisService.get(analysisId)
+          if (cancelledRef.current) return
           lastFetched = finalAnalysis
 
           if (finalAnalysis.status === 'pending' || finalAnalysis.status === 'processing') {
             try {
               const traceList = await analysisService.trace(analysisId)
+              if (cancelledRef.current) return
               if (traceList && traceList.length > 0) {
                 traceEventsRef.current = traceList
                 onTraceUpdate?.(traceList)
@@ -135,20 +139,24 @@ export function useAnalysisStream() {
             evidenceUnavailable,
           }
 
+          if (cancelledRef.current) return
           onComplete?.(fullAnalysis)
           return
         } catch (err) {
+          if (cancelledRef.current) return
           console.error('Polling error fetching analysis status:', err)
           await new Promise((r) => setTimeout(r, 2000))
         }
       }
 
+      if (cancelledRef.current) return
       if (lastFetched) {
         onComplete?.(lastFetched)
       } else {
         onError?.(new Error('Analysis execution timed out. Please check again in a few moments.'))
       }
     } catch (err) {
+      if (cancelledRef.current) return
       console.error('Failed to fetch final analysis data:', err)
       const detail = err.response?.data?.error?.message || err.response?.data?.detail || err.message || 'Failed to fetch analysis'
       onError?.(new Error(typeof detail === 'string' ? detail : JSON.stringify(detail)))
@@ -161,12 +169,13 @@ export function useAnalysisStream() {
     if (pollTimerRef.current) clearInterval(pollTimerRef.current)
 
     pollTimerRef.current = setInterval(async () => {
+      if (cancelledRef.current) return
       try {
         const snap = await analysisService.get(analysisId)
-        if (snap && ['completed', 'abstained', 'failed'].includes(snap.status)) {
+        if (snap && ['completed', 'abstained', 'failed', 'outage'].includes(snap.status)) {
           clearInterval(pollTimerRef.current)
           pollTimerRef.current = null
-          if (!finalizedRef.current) {
+          if (!finalizedRef.current && !cancelledRef.current) {
             await fetchFinalAnalysis(analysisId, onTraceUpdate, onComplete, onError)
           }
         }
@@ -179,6 +188,7 @@ export function useAnalysisStream() {
   const startAnalysis = useCallback(async (params, { onEvent, onComplete, onError }) => {
     const { kbId, query, enableWebSearch, webSearchProvider, llmProvider, llmModel } = params
 
+    cancelledRef.current = false
     finalizedRef.current = false
     traceEventsRef.current = []
 

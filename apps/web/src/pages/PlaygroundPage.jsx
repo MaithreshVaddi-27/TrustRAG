@@ -85,12 +85,16 @@ export default function PlaygroundPage() {
   }, [cleanup])
 
   const handleReset = useCallback(() => {
+    // Stop the in-flight stream/poll too — otherwise a completed run can
+    // repopulate the UI the user just cleared.
+    cleanup()
+    finalizedRef.current = false
     setQuery('')
     setAnalysis(null)
     setTraceEvents([])
     setErrorMsg('')
     setActiveTab('answer')
-  }, [])
+  }, [cleanup])
 
   const handlePresetSelect = useCallback((presetText) => {
     setQuery(presetText)

@@ -10,6 +10,7 @@ import {
   Check,
 } from 'lucide-react'
 import { isWebSource } from '@/lib/claimState'
+import { isSafeHttpUrl } from '@/lib/url'
 
 /**
  * EvidenceChunk — one retrieved passage and its provenance.
@@ -37,7 +38,11 @@ export default function EvidenceChunk({ chunk, rank, onCopy, isCopied }) {
   const integrityOk = chunk.integrity_status === 'VERIFIED'
   const integrityLabel = chunk.integrity_status || 'UNVERIFIED'
   const isWeb = isWebSource(chunk)
-  const isLong = chunk.text && chunk.text.length > 260
+  const chunkText = chunk.text || ''
+  const isLong = chunkText.length > 260
+  const displayedText =
+    isLong && !expanded ? `${chunkText.slice(0, 260).trimEnd()}…` : chunkText
+  const safeCitationUrl = isSafeHttpUrl(chunk.url) ? chunk.url : null
 
   return (
     <article className="lx-panel-block">
@@ -101,7 +106,7 @@ export default function EvidenceChunk({ chunk, rank, onCopy, isCopied }) {
               : 'border-[color:var(--rule-strong)] text-silver-300',
           )}
         >
-          {chunk.text}
+          {displayedText}
         </div>
 
         {isLong && (
@@ -111,7 +116,7 @@ export default function EvidenceChunk({ chunk, rank, onCopy, isCopied }) {
             className="lx-btn lx-btn--quiet"
             aria-expanded={expanded}
           >
-            {expanded ? 'Show less' : `Show the full segment (${chunk.text.length} characters)`}
+            {expanded ? 'Show less' : `Show the full segment (${chunkText.length} characters)`}
           </button>
         )}
 
@@ -147,10 +152,10 @@ export default function EvidenceChunk({ chunk, rank, onCopy, isCopied }) {
         </dl>
       </div>
 
-      {chunk.url && (
+      {safeCitationUrl && (
         <div className="lx-panel-block__foot">
           <a
-            href={chunk.url}
+            href={safeCitationUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="lx-btn lx-btn--quiet"

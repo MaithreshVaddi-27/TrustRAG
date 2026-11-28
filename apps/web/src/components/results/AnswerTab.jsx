@@ -1,7 +1,8 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Sparkles, Clock, Copy, Check, Download, AlertTriangle } from 'lucide-react'
 import { RecoveryTimeline } from '@/components/workbench/ExecutionTrace'
 import { copyToClipboard } from '@/lib/clipboard'
+import { normalizeClaimState } from '@/lib/claimState'
 
 // The Markdown renderer and its parser stack are the heaviest dependency in
 // the app, and the answer is the only thing that needs them. Loading it on
@@ -25,6 +26,9 @@ const FormattedAnswer = lazy(() =>
  */
 export function AnswerTab({ analysis, selectedProvider, recoveryRuns, onExportDossier }) {
   const [copied, setCopied] = useState(false)
+  const copyTimerRef = useRef(null)
+
+  useEffect(() => () => window.clearTimeout(copyTimerRef.current), [])
 
   if (!analysis) return null
 
@@ -37,8 +41,9 @@ export function AnswerTab({ analysis, selectedProvider, recoveryRuns, onExportDo
     if (!analysis?.answer) return
     const ok = await copyToClipboard(analysis.answer)
     if (!ok) return
+    window.clearTimeout(copyTimerRef.current)
     setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000)
   }
 
   const failed =
@@ -140,9 +145,10 @@ export function AnswerTab({ analysis, selectedProvider, recoveryRuns, onExportDo
         </section>
       )}
 
-      {analysis.claims?.some(
-        (claim) => claim.state === 'NEUTRAL' || claim.state === 'CONTRADICTED',
-      ) && (
+      {analysis.claims?.some((claim) => {
+        const state = normalizeClaimState(claim)
+        return state === 'NEUTRAL' || state === 'CONTRADICTED'
+      }) && (
         <div className="lx-message lx-message--alarm" role="alert">
           <AlertTriangle size={15} strokeWidth={1.75} className="lx-message__icon" aria-hidden="true" />
           <span>

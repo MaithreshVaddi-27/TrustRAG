@@ -2,6 +2,7 @@ import { clsx } from 'clsx'
 import { ChevronDown, ChevronRight, Quote, Check, Copy } from 'lucide-react'
 import { useState } from 'react'
 import { VerdictBadge } from './ReliabilityBadge'
+import { normalizeClaimState } from '@/lib/claimState'
 
 /**
  * ClaimRow — one atomic proposition and its verdict.
@@ -14,12 +15,7 @@ import { VerdictBadge } from './ReliabilityBadge'
 export default function ClaimRow({ claim, index, isForceExpanded, onCopy, isCopied }) {
   const [open, setOpen] = useState(false)
   const isExpanded = isForceExpanded || open
-  const claimState = (
-    claim.state ||
-    claim.status ||
-    claim.verification_status ||
-    ''
-  ).toUpperCase()
+  const claimState = normalizeClaimState(claim)
 
   const isContradicted = claimState === 'CONTRADICTED'
 

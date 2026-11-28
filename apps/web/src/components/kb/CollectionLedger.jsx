@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react'
-import { ChevronDown, ChevronRight, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Trash2, AlertTriangle, X } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import DocumentTable from './DocumentTable'
 import ConfirmDialog from '@/components/kb/ConfirmDialog'
@@ -22,14 +22,32 @@ export default function CollectionLedger({ collections }) {
   const queryClient = useQueryClient()
   const [expandedId, setExpandedId] = useState(null)
   const [pendingDelete, setPendingDelete] = useState(null)
+  const [deleteError, setDeleteError] = useState(null)
 
   const deleteMutation = useMutation({
     mutationFn: kbService.delete,
+    onMutate: () => setDeleteError(null),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['knowledgeBases'] }),
+    onError: (err) => setDeleteError(err?.message || 'Failed to delete the collection.'),
   })
 
   return (
     <>
+      {deleteError && (
+        <div className="lx-message lx-message--alarm mb-4" role="alert">
+          <AlertTriangle size={14} strokeWidth={1.75} className="lx-message__icon" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{deleteError}</span>
+          <button
+            type="button"
+            onClick={() => setDeleteError(null)}
+            className="lx-icon-btn h-8 w-8 shrink-0"
+            aria-label="Dismiss delete error"
+          >
+            <X size={13} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       <div className="lx-panel-block">
         <div className="overflow-x-auto">
           <table className="lx-table lx-table--stack">

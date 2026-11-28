@@ -61,19 +61,24 @@ function RedirectIfAuth({ children }) {
 }
 
 /**
- * Wraps a route element in an ErrorBoundary + per-route Suspense so a lazy
- * chunk load replaces only its route — never the whole sidebar/navbar tree.
+ * Wraps a route element in a location-keyed ErrorBoundary + per-route Suspense
+ * so a chunk load or render crash replaces only its route and resets on navigation.
  */
-function guarded(element) {
+function RouteBoundary({ children }) {
+  const { pathname } = useLocation()
   return (
-    <ErrorBoundary>
-      <Suspense fallback={<PageLoading />}>{element}</Suspense>
+    <ErrorBoundary key={pathname}>
+      <Suspense fallback={<PageLoading />}>{children}</Suspense>
     </ErrorBoundary>
   )
 }
 
+function guarded(element) {
+  return <RouteBoundary>{element}</RouteBoundary>
+}
+
 const PATH_TITLES = {
-  '/': 'TRUSTRAG — AI Reliability & Hallucination Audit Workbench',
+  '/': 'TrustRAG — Claim-level verification for retrieval-augmented generation',
   '/login': 'Sign In — TRUSTRAG',
   '/register': 'Create Account — TRUSTRAG',
   '/dashboard': 'Dashboard — TRUSTRAG',

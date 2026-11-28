@@ -93,4 +93,17 @@ describe('FormattedAnswer rendering', () => {
     expect(root.className).toContain('lx-prose')
     expect(root.className).toContain('max-h-40')
   })
+
+  it('neutralizes unsafe link schemes while preserving safe https links', () => {
+    const { container } = render(
+      <FormattedAnswer
+        content={'[Safe](https://example.com) and [Bad](javascript:alert(1))'}
+      />,
+    )
+    const anchors = container.querySelectorAll('a')
+    expect(anchors).toHaveLength(1)
+    expect(anchors[0].getAttribute('href')).toBe('https://example.com')
+    expect(anchors[0].getAttribute('rel')).toBe('noopener noreferrer')
+    expect(screen.getByText('Bad').tagName).toBe('SPAN')
+  })
 })
