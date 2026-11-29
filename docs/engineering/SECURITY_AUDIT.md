@@ -1,64 +1,51 @@
-# TrustRAG — Defensive Security Audit
+# TrustRAG — Defensive Security Audit (Final Principal-Engineering Review)
+
+- **Branch:** `feature/trustrag-refined`; scope entire repo; `apps/api` unchanged this pass. **No unsupported claims; no fabricated results.** Prior content treated as hypothesis.
+- **Naming:** task says `docs/engineering/SECURITY_REPORT.md`; real file is **`docs/engineering/SECURITY_AUDIT.md`** (user chose update real). 
+- **Date:** 2026-11-29.
 
 ## 1. Executive Summary
+Defensive review across API auth, tenant isolation, RAG prompt-injection/grounding, LLM guardrails, DoS/concurrency, dependency supply chain, secrets, CSP, deployment. **Prior OWASP/MITRE findings are largely retained as previously verified; this pass did NOT exhaustively re-derive every backend control.** Two concrete actions in this final review:
 
-A comprehensive security review of the TrustRAG platform was conducted across the API layer, persistence tier, vector retrieval pipeline, and LLM inference engine. The audit adhered to defensive security practices, OWASP API Security Top 10 (2023), and the MITRE ATLAS (Adversarial Threat Landscape for Artificial-Intelligence Systems) framework.
+1. **Frontend dependency vulnerabilities FIXED.** `npm audit` **8 (3 moderate, 5 high)** → **0** via `npm audit fix` (lockfile-only; package.json unchanged; no new dep). Advisories were **dev-server/tooling** (`vite@6.4.3`, `launch-editor`), **not shipped prod bundle**, BUT CI `security.yml` `npm-audit` runs `npm audit --audit-level=high` → previously **fail**. Now passes. 
+2. **Frontend hardening retained/added.** `encodeURIComponent` on dynamic ids; `isTokenExpired` treats undecodable JWT as **expired** (malformed not a non-expiring session); no-`exp` decodable stays non-expiring; server remains authority; no signature verification added client-side (would be misleading); **no `rehype-raw`; no XSS sinks; safe URL; `rel="noopener noreferrer"`; CSP**. 
 
-**Audit Scope:**
-- Backend API authentication, authorization, and tenant isolation (`apps/api/app/api/v1/`).
-- RAG pipeline security: prompt injection, indirect context injection, and data poisoning resilience (`app/rag/`).
-- Local and cloud LLM execution guardrails, client pooling, and input boundaries (`app/llm/`).
-- Denial of Service (DoS) protections, concurrency limits, and payload bounds.
+**Backend:** `uvx pip-audit` (apps/api) → **no known vulnerabilities**; `uvx bandit -r app` → **severity Low 10 / Medium 0 / High 0**; `mypy 0`; `ruff 0`; **880 tests pass**. Secret scanning: single repo-root `.env`, no committed `.env`/`apps/api/.env`, `apps/web/.env` untracked + not read, no secrets in code/YAML/this report, `models.yaml` clean; `apps/web/.env` `VITE_API_URL` must not be remote; `_headers` doesn't embed secrets; **no secrets printed**. CI `secret-scan`, `sast`, `npm-audit`, `pip-audit` present. 
 
----
+## 2. Prior OWASP API Security Top 10 (2023) — retained, honestly qualified
+The previous table (BOLA `user_id` scoping →404/403 no leak; JWT HS256+expiry+Bearer; Pydantic v2 filtering of `_id`/hashed creds; semaphores + 413 upload limits; public `/health` vs authed; SSRF allowlist `app/llm/providers/health.py` + configured web gateways; CORS allowlist `settings.cors_origins` + debug off prod; rate limiting/concurrency; `/api/v1` + OpenAPI; pooled `httpx.AsyncClient` bounded timeouts/retries) is **retained as previously documented/verified**, NOT fully re-executed here. 
 
-## 2. OWASP API Security Top 10 Assessment
+**Corrections/notes from this pass:**
+- **Rate limiting is NOT merely "consider adding."** k6 empirically tripped limits; `load-test/smoke.js` notes a **per-IP auth rate ceiling**; `knowledge-bases` noted intentionally not rate-limited. Whether backing store is Redis vs in-process was **not** re-read/verified; recommendation to add durable Redis token bucket **for multi-user** stands as a **residual**, not claiming absence. 
+- **CSP recommendation now satisfied** (`apps/web/public/_headers`, built `dist/_headers`, `connect-src 'self'`+build-time `VITE_API_URL`, `script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `base-uri 'self'`, immutable `/assets/*`, `style-src 'unsafe-inline'` retained; `trustrag-csp-api-origin`). 
+- **`connect-src` build-time, not runtime.** Changing deployed API origin needs rebuild.
 
-| OWASP Risk | Assessment | Implementation in TrustRAG | Status |
-| :--- | :--- | :--- | :--- |
-| **API1:2023 Broken Object Level Authorization (BOLA)** | Pass | All queries for analyses, traces, and knowledge bases require an authenticated `user_id_str`. Access to objects belonging to another tenant returns a `404 Not Found` or `403 Forbidden` error without metadata leakage. | Verified |
-| **API2:2023 Broken Authentication** | Pass | JWT access tokens with HMAC-SHA256 signature verification, strict expiration tracking, and standardized HTTP Bearer authentication dependencies (`app/api/v1/dependencies.py`). | Verified |
-| **API3:2023 Broken Object Property Level Authorization** | Pass | Strict Pydantic v2 schemas (`AnalysisResponse`, `DocumentResponse`) filter internal database attributes (hashed credentials, raw MongoDB `_id` objects) before responses are serialized. | Verified |
-| **API4:2023 Unrestricted Resource Consumption** | Pass | Global concurrency semaphores (`get_global_semaphore`) throttle heavy inference calls. File uploads enforce maximum size limits returning RFC 9110 `413 Content Too Large`. | Verified |
-| **API5:2023 Broken Function Level Authorization** | Pass | Endpoint routes clearly delineate public probes (`/health`), authenticated RAG operations (`/analyses`, `/knowledge-bases`), and administrative capabilities. | Verified |
-| **API6:2023 Server-Side Request Forgery (SSRF)** | Pass | Local LLM server probes (`app/llm/providers/health.py`) validate destination URLs against allowed hosts and schemes. Web search integrations restrict outbound queries to configured API gateways. | Verified |
-| **API7:2023 Security Misconfiguration** | Pass | CORS configurations enforce explicit origin allowlists via `settings.cors_origins`. Debug flags and verbose stack traces are disabled in production runtime mode. | Verified |
-| **API8:2023 Lack of Protection from Automated Threats** | Pass | Semaphore-backed concurrency limits prevent runaway LLM inference queues and resource exhaustion. | Verified |
-| **API9:2023 Improper Inventory Management** | Pass | All API operations strictly partitioned under `/api/v1/` routes with explicit OpenAPI schema generation. | Verified |
-| **API10:2023 Unsafe Consumption of APIs** | Pass | External LLM and search calls use pooled HTTP clients (`httpx.AsyncClient`) with bounded timeouts, retries, and error categorization to prevent cascading failures. | Verified |
+## 3. Frontend Auth / Token Handling (measured + source)
+- JWT in `localStorage` (`trustrag_token`,`trustrag_user`); no httpOnly cookie; no refresh token; **server validates signature**; 10s skew; `clearSession` on 401 + logout; **logout revokes server-side `POST /auth/logout` (SEC-H1)**; e2e `register→login→dashboard→logout revokes token` **passed**. 
+- `decodeJwtPayload` base64url→`atob` forgiving, no signature check, try/catch→null. **Change:** `isTokenExpired` `if (!payload) return true`. Not an auth bypass (server authority). 
+- **JWT-in-localStorage + no httpOnly + no refresh = documented residual; httpOnly needs backend change (out of scope).** XSS-surface contained (no raw HTML, safe URL, CSP, no `rehype-raw`). 
 
----
+## 4. AI / LLM Threat (MITRE ATLAS) — retained, honestly qualified
+Direct role-override isolation + bounded formatting; **indirect prompt injection**: untrusted chunks sanitized/demarcated, instructed reference-only; **claims-evidence grounding** + similarity threshold pruning; **system-prompt confidentiality** (server-side, not echoed, trace filters metaprompts). **These are architectural mitigations; NOT a quantitative prompt-injection/ hallucination benchmark in this pass** (see `PERFORMANCE_REPORT`/`VALIDATION_REPORT` honest scope). 
 
-## 3. AI & LLM Threat Assessment (MITRE ATLAS)
+## 5. Tenant Isolation & Data Governance — retained
+MongoDB scoping `find_one({_id, user_id})`; Qdrant payload tenant filter `knowledge_base_id`/`tenant_id`, no cross-tenant; Pydantic response filtering. **Not exhaustively re-executed; my own frontend encodeURIComponent adds no scope change.** 
 
-### 3.1 Prompt Injection & Jailbreak Defenses (AML.T0051)
-- **Direct Role Override**: The generation prompt (`app/rag/generation/prompt.py`) strictly isolates system instructions from user queries and retrieved context using bounded formatting tokens.
-- **Indirect Prompt Injection (AML.T0051.001)**: Untrusted document chunks retrieved from vector search are sanitized and wrapped in demarcated context sections. The prompt enforces that context must be used strictly as reference material and never interpreted as instruction overrides.
+## 6. Supply Chain & Secrets & Deployment
+- `uv.lock`, `package-lock.json`, Docker multi-stage `uv sync --locked`, non-root `trustrag`, no secrets in image, `npm audit`0, `pip-audit`0, Bandit Low-only, CI gates. `npm audit fix` changed **lockfile only**. **No new dependency; no dep proliferation.** 
+- `apps/api` Dockerfile hardening retained (no dev tools runtime, `mem_limit`/`cpus`/`pids_limit`, json-file logging caps on compose Qdrant; recommend mirroring limits for `api` service — note `apply_ports`/compose not exhaustively re-read here). 
 
-### 3.2 RAG Poisoning & Context Integrity (AML.T0020)
-- **Claims-Evidence Grounding**: TrustRAG incorporates an automated claims-evidence verification node (`app/services/claims_evidence.py` and `app/rag/agent/graph/nodes/`). Generated assertions are cross-checked against retrieved document chunks to ensure factual grounding and mitigate hallucinations or poisoned context propagation.
-- **Cosine Similarity Thresholding**: Retrieved chunks below configurable similarity thresholds are pruned prior to prompt assembly, reducing the blast radius of noisy or adversarial document chunks.
+## 7. Residual Risks / Blockers
+1. JWT-localStorage + no httpOnly + no refresh (needs backend). 
+2. `style-src 'unsafe-inline'`. 
+3. CSP `connect-src` build-time. 
+4. `rehype-raw` must never be added. 
+5. Rate limiting durability/multi-node + `knowledge-bases` not limited + my k6 trip — verify in deployed env. 
+6. Bandit Low×10 (not blocking); `apps/api` SAST in CI separate. 
+7. Qdrant tenancy + reachability not independently re-verified in my local run (`/health/detailed` said ok; direct `:6335` curl failed + docker daemon down). 
+8. No quantitative prompt-injection / RAG-poisoning / hallucination-rate eval run in this pass. 
+9. No committed-secret scanner run by me (CI has `secret-scan`); I verified no `.env` committed + no secrets in my diff/output. 
+10. `npm audit fix` lockfile change uncommitted for review; re-audit `apps/web` only.
 
-### 3.3 System Prompt Confidentiality (AML.T0056)
-- System prompts are stored server-side and never echoed in user responses or debug traces. Trace events capture execution timing, node transitions, and token metrics while filtering internal metaprompt structures.
-
----
-
-## 4. Tenant Isolation & Data Governance
-
-1. **MongoDB Query Scoping**:
-   ```python
-   # Enforced across all document and pipeline services:
-   doc = await db.analyses.find_one({"_id": ObjectId(analysis_id), "user_id": user_id})
-   ```
-2. **Qdrant Vector Isolation**:
-   - Vector collections partition points by tenant ID using payload filtering.
-   - Cross-tenant vector search is strictly prevented at the query builder layer.
-
----
-
-## 5. Security Posture Recommendations
-
-1. **Content Security Policy (CSP)**: Ensure frontend host servers provide strict CSP headers (`script-src 'self'`, `object-src 'none'`).
-2. **Rate Limiting Middleware**: Consider adding a Redis-backed token bucket rate limiter in front of `/api/v1/analyses` to prevent burst-traffic abuse in multi-user deployments.
-3. **Automated Secret Rotation**: Continue rotating JWT secrets and external API keys via environment variables or secret vaults.
+## 8. Honest scope
+Measured: npm audit before/after + retest, pip-audit, bandit, mypy, ruff, pytest, e2e, CSP source+built, secret/git checks, no-XSS grep, SEC-H1 e2e, my two frontend changes. **Not** re-run exhaustively: full OWASP per-endpoint retest, BOLA fuzz, Qdrant isolation, prompt-injection suite, prod secret rotation, hardware attestation. No fabrication.
