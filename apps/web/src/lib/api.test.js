@@ -8,9 +8,12 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openAnalysisStream } from '@/lib/api'
+import { authStore } from '@/store/authStore'
 
 const mocks = vi.hoisted(() => ({
   post: vi.fn(),
+  attachSession: null,
+  rejectResponse: null,
 }))
 
 vi.mock('axios', () => ({
@@ -18,8 +21,8 @@ vi.mock('axios', () => ({
     create: () => ({
       defaults: {},
       interceptors: {
-        request: { use: vi.fn() },
-        response: { use: vi.fn() },
+        request: { use: (handler) => { mocks.attachSession = handler } },
+        response: { use: (_, handler) => { mocks.rejectResponse = handler } },
       },
       post: (...args) => mocks.post(...args),
     }),
@@ -59,7 +62,24 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  authStore.clearSession()
   vi.unstubAllGlobals()
+})
+
+it('only ends the active session on a 401 for that session', async () => {
+  const payload = btoa(JSON.stringify({ exp: Date.now() / 1000 + 3600 }))
+  const { attachSession, rejectResponse } = mocks
+  authStore.setSession(`first.${payload}.signature`, { id: 'first' })
+  const oldRequest = attachSession({ headers: {} })
+  authStore.setSession(`second.${payload}.signature`, { id: 'second' })
+
+  const staleError = { response: { status: 401 }, config: oldRequest }
+  await expect(rejectResponse(staleError)).rejects.toBe(staleError)
+  expect(authStore.getState().user.id).toBe('second')
+
+  const currentError = { response: { status: 401 }, config: attachSession({ headers: {} }) }
+  await expect(rejectResponse(currentError)).rejects.toBe(currentError)
+  expect(authStore.getState().isAuthenticated).toBe(false)
 })
 
 describe('openAnalysisStream — recovery on failure (TEST-M4)', () => {

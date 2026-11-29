@@ -64,8 +64,12 @@ if (isTokenExpired(_token)) {
 }
 
 const _subscribers = new Set()
+let sessionVersion = 0
+// Stay active until subscribers have been told, even after lazy expiry.
+let sessionActive = !!_token
 
 function notify() {
+  sessionVersion++
   _subscribers.forEach((fn) => fn())
 }
 
@@ -84,12 +88,13 @@ export const authStore = {
       localStorage.removeItem(TOKEN_KEY)
       localStorage.removeItem(USER_KEY)
     }
-    return { user: _user, token: _token, isAuthenticated: !!_token }
+    return { user: _user, token: _token, isAuthenticated: !!_token, sessionVersion }
   },
 
   setSession(token, user) {
     _token = token
     _user  = user
+    sessionActive = true
     localStorage.setItem(TOKEN_KEY, token)
     localStorage.setItem(USER_KEY, JSON.stringify(user))
     notify()
@@ -100,7 +105,10 @@ export const authStore = {
     _user  = null
     localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem(USER_KEY)
-    notify()
+    if (sessionActive) {
+      sessionActive = false
+      notify()
+    }
   },
 
   subscribe(fn) {

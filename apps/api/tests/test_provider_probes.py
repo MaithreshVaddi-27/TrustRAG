@@ -108,6 +108,27 @@ async def test_a_timeout_is_retried_once():
     assert sleeps == [0.5]
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("suffix", ["", "/v1", "/v1/"])
+async def test_llamacpp_status_reports_models_at_the_configured_origin(suffix):
+    origin = "http://127.0.0.1:9931"
+
+    async def respond(url):
+        if url == f"{origin}/v1/models":
+            return httpx.Response(200, json={"data": [{"id": "fixture-model"}]})
+        return httpx.Response(404)
+
+    with (
+        patch.object(health, "_shared_http_client", return_value=_FakeClient(respond)),
+        patch.object(health, "discover_llamacpp_cache_models", _async_value([])),
+        patch.object(health, "merge_discovered_llms"),
+    ):
+        status = await health.check_llamacpp_status(f"{origin}{suffix}")
+
+    assert status["connected"] is True
+    assert status["models"] == ["fixture-model"]
+
+
 # ─── The MLX probe ───────────────────────────────────────────────────────────
 
 

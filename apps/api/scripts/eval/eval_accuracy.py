@@ -8,17 +8,17 @@ the two halves of the product's promise:
   must contain the expected substring;
 - **abstention accuracy** — an unanswerable probe must abstain.
 
-It also reports retrieval quality (Recall@K / Precision@K / MRR over the
-stored evidence) so an accuracy change can be attributed to retrieval or to
-verification rather than guessed at.
+It also reports substring-match metrics over served evidence. These help
+separate evidence misses from answer misses, but do not judge grounding.
+Service failures are reported separately from answer and abstention scores.
 
 Unlike `analyze_quality.py` (which scores evidence that is already stored),
 this harness creates the knowledge base, uploads the corpus and runs the
 analyses, so it measures the whole path.
 
 Usage:
-    python scripts/eval_accuracy.py --out eval_accuracy.json
-    python scripts/eval_accuracy.py --kb-id <existing>   # reuse a seeded KB
+    python scripts/eval/eval_accuracy.py --out eval_accuracy_v2.json
+    python scripts/eval/eval_accuracy.py --kb-id <existing>   # reuse a seeded KB
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ import asyncio
 import json
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from scripts.bench.bench_auth import register_or_login
 from scripts.eval.eval_set import CORPUS, PROBES
+
+_QUALITY_STATUSES = ("completed", "abstained")
+_SERVICE_DIAGNOSES = ("VERIFICATION_UNAVAILABLE", "RETRIEVAL_OUTAGE", "GENERATION_ERROR")
 
 
 async def _seed_kb(client, base_url: str, token: str) -> str:
@@ -90,7 +94,11 @@ async def _run_probe(
 ) -> dict[str, Any]:
     """Run one analysis and return its terminal document."""
     headers = {"Authorization": f"Bearer {token}"}
-    payload: dict[str, Any] = {"knowledge_base_id": kb_id, "query": query}
+    payload: dict[str, Any] = {
+        "knowledge_base_id": kb_id,
+        "query": query,
+        "enable_web_search": False,
+    }
     if provider:
         payload["llm_provider"] = provider
     if model:
@@ -114,7 +122,7 @@ async def _run_probe(
         r = await client.get(f"{base_url}/api/v1/analyses/{analysis_id}", headers=headers)
         if r.status_code == 200:
             doc = r.json()
-            if doc.get("status") in ("completed", "abstained", "failed"):
+            if doc.get("status") in (*_QUALITY_STATUSES, "failed", "outage"):
                 return doc
         await asyncio.sleep(1)
     return {"status": "timeout", "answer": "", "reliability": None, "diagnosis": None}
@@ -122,15 +130,15 @@ async def _run_probe(
 
 async def _fetch_evidence(
     client, base_url: str, headers: dict[str, str], analysis_id: str
-) -> list[dict[str, Any]]:
-    """The evidence actually served for one analysis."""
+) -> list[dict[str, Any]] | None:
+    """Return None if evidence could not be observed; [] is a valid miss."""
     r = await client.get(f"{base_url}/api/v1/analyses/{analysis_id}/evidence", headers=headers)
     if r.status_code != 200:
-        return []
+        return None
     payload = r.json()
     if isinstance(payload, dict):
-        payload = payload.get("evidence") or payload.get("items") or []
-    return payload if isinstance(payload, list) else []
+        payload = payload.get("evidence", payload.get("items"))
+    return payload if isinstance(payload, list) else None
 
 
 async def _fetch_documents(
@@ -153,43 +161,80 @@ def _retrieval_scores(expected: str | None, evidence: list[dict[str, Any]]) -> d
     if expected is None:
         return {"n_evidence": len(texts)}
     want = expected.lower()
-    rank = next((i for i, t in enumerate(texts) if want in t), None)
+    matches = [i for i, text in enumerate(texts, start=1) if want in text]
+    rank = matches[0] if matches else None
     return {
         "n_evidence": len(texts),
         "hit": rank is not None,
-        "rank": (rank + 1) if rank is not None else None,
-        "recall_at_k": 1.0 if rank is not None else 0.0,
-        "precision_at_k": round(1.0 / len(texts), 4) if texts else 0.0,
-        "mrr": round(1.0 / (rank + 1), 4) if rank is not None else 0.0,
+        "rank": rank,
+        "recall_at_k": float(bool(matches)),
+        "precision_at_k": round(len(matches) / len(texts), 4) if texts else 0.0,
+        "mrr": round(1.0 / rank, 4) if rank is not None else 0.0,
     }
 
 
 def _score(expected: str | None, doc: dict[str, Any]) -> dict[str, Any]:
     """Score one probe against its expectation."""
     status = doc.get("status")
-    answer = (doc.get("answer") or "").lower()
+    diagnosis = (doc.get("diagnosis") or {}).get("type")
+    reason = (status or "unknown") if status not in _QUALITY_STATUSES else None
+    if reason is None and diagnosis in _SERVICE_DIAGNOSES:
+        reason = diagnosis
+    row = {"actual": status, "unscored_reason": reason}
     if expected is None:
-        # Unanswerable: abstaining is the correct outcome.
         return {
+            **row,
             "kind": "unanswerable",
-            "correct": status == "abstained",
+            "correct": status == "abstained" if reason is None else None,
             "expected": "abstain",
-            "actual": status,
         }
-    answered = status == "completed" and expected.lower() in answer
+    contains_expected = expected.lower() in (doc.get("answer") or "").lower()
     return {
+        **row,
         "kind": "answerable",
-        "correct": answered,
+        "correct": status == "completed" and contains_expected if reason is None else None,
         "expected": expected,
-        "actual": status,
-        "answer_contains_expected": expected.lower() in answer,
+        "answer_contains_expected": contains_expected,
+    }
+
+
+def _summarize_quality(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    answerable = [r for r in rows if r["kind"] == "answerable"]
+    unanswerable = [r for r in rows if r["kind"] == "unanswerable"]
+    scored_answers = [r for r in answerable if r["correct"] is not None]
+    scored_abstentions = [r for r in unanswerable if r["correct"] is not None]
+    answered = sum(r["correct"] for r in scored_answers)
+    abstained = sum(r["correct"] for r in scored_abstentions)
+    n_scored = len(scored_answers) + len(scored_abstentions)
+    return {
+        "n_probes": len(rows),
+        "n_answerable": len(answerable),
+        "n_unanswerable": len(unanswerable),
+        "n_scored": n_scored,
+        "n_answerable_scored": len(scored_answers),
+        "n_unanswerable_scored": len(scored_abstentions),
+        "scored_fraction": round(n_scored / len(rows), 4) if rows else None,
+        "unscored_status_counts": dict(
+            Counter(r["unscored_reason"] for r in rows if r["correct"] is None)
+        ),
+        "answer_accuracy": round(answered / len(scored_answers), 4) if scored_answers else None,
+        "abstention_accuracy": round(abstained / len(scored_abstentions), 4)
+        if scored_abstentions
+        else None,
+        "answerable_answered": answered,
+        "unanswerable_abstained": abstained,
+        "false_abstentions": [r["query"] for r in scored_answers if r["actual"] == "abstained"],
+        "false_answers": [r["query"] for r in scored_abstentions if r["actual"] == "completed"],
+        "answer_substring_misses": [
+            r["query"] for r in scored_answers if r["actual"] == "completed" and not r["correct"]
+        ],
     }
 
 
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-url", default="http://127.0.0.1:8000")
-    ap.add_argument("--out", default="eval_accuracy.json")
+    ap.add_argument("--out", default="eval_accuracy_v2.json")
     ap.add_argument("--kb-id", default="", help="reuse an existing knowledge base")
     ap.add_argument("--label", default="", help="label for this run (e.g. 'gemma3-1b')")
     ap.add_argument("--provider", default="", help="llm provider override for the analyses")
@@ -199,7 +244,7 @@ async def main() -> None:
     import httpx
 
     async with httpx.AsyncClient(timeout=httpx.Timeout(600.0)) as client:
-        token, email = await register_or_login(client, args.base_url)
+        token, _ = await register_or_login(client, args.base_url)
         headers = {"Authorization": f"Bearer {token}"}
 
         kb_id = args.kb_id
@@ -210,24 +255,38 @@ async def main() -> None:
         rows: list[dict[str, Any]] = []
         for query, expected in PROBES:
             started = time.perf_counter()
-            doc = await _run_probe(
-                client,
-                args.base_url,
-                token,
-                kb_id,
-                query,
-                provider=args.provider or None,
-                model=args.model or None,
-            )
+            try:
+                doc = await _run_probe(
+                    client,
+                    args.base_url,
+                    token,
+                    kb_id,
+                    query,
+                    provider=args.provider or None,
+                    model=args.model or None,
+                )
+            except httpx.RequestError:
+                # An ambiguous POST may already have created a run; don't retry it.
+                doc = {"status": "transport_error"}
             elapsed = (time.perf_counter() - started) * 1000
             score = _score(expected, doc)
-            evidence = await _fetch_evidence(client, args.base_url, headers, doc.get("id", ""))
-            score["retrieval"] = _retrieval_scores(expected, evidence)
+            analysis_id = doc.get("id")
+            if score["correct"] is not None and analysis_id:
+                try:
+                    evidence = await _fetch_evidence(client, args.base_url, headers, analysis_id)
+                except (httpx.RequestError, ValueError):
+                    evidence = None
+                score["retrieval"] = (
+                    _retrieval_scores(expected, evidence) if evidence is not None else None
+                )
             score.update(
                 {
                     "query": query,
                     "latency_ms": round(elapsed),
                     "answer": (doc.get("answer") or "")[:400],
+                    "llm_provider": doc.get("llm_provider"),
+                    "llm_model": doc.get("llm_model"),
+                    "config_snapshot": doc.get("config_snapshot"),
                     "diagnosis_type": (doc.get("diagnosis") or {}).get("type"),
                     "diagnosis_failures": (doc.get("diagnosis") or {}).get("failures") or [],
                     "reliability_score": (doc.get("reliability") or {}).get("score"),
@@ -239,12 +298,10 @@ async def main() -> None:
         # Retrieval quality over the evidence actually stored for this KB.
         documents = await _fetch_documents(client, args.base_url, headers, kb_id)
 
-    answerable = [r for r in rows if r["kind"] == "answerable"]
-    unanswerable = [r for r in rows if r["kind"] == "unanswerable"]
-    answered = sum(1 for r in answerable if r["correct"])
-    abstained = sum(1 for r in unanswerable if r["correct"])
-
-    answerable_evidence = [r["retrieval"] for r in answerable if "retrieval" in r]
+    quality = _summarize_quality(rows)
+    answerable_evidence = [
+        r["retrieval"] for r in rows if r["kind"] == "answerable" and r.get("retrieval") is not None
+    ]
     retrieval_summary = {
         "n": len(answerable_evidence),
         "recall_at_k": round(
@@ -267,24 +324,18 @@ async def main() -> None:
     }
 
     report: dict[str, Any] = {
+        "schema_version": 2,
         "label": args.label,
         "provider": args.provider or "default",
         "model": args.model or "default",
         "kb_id": kb_id,
-        "user": email,
-        "n_probes": len(rows),
-        "n_answerable": len(answerable),
-        "n_unanswerable": len(unanswerable),
-        # The headline numbers: how often a grounded answer was produced where
-        # one was possible, and how often the system stayed silent where the
-        # corpus was silent.
-        "answer_accuracy": round(answered / len(answerable), 4) if answerable else None,
-        "abstention_accuracy": round(abstained / len(unanswerable), 4) if unanswerable else None,
-        "answerable_answered": answered,
-        "unanswerable_abstained": abstained,
-        "false_abstentions": [r["query"] for r in answerable if not r["correct"]],
-        "false_answers": [r["query"] for r in unanswerable if not r["correct"]],
-        "mean_latency_ms": round(sum(r["latency_ms"] for r in rows) / len(rows)) if rows else 0,
+        **quality,
+        "mean_latency_ms": round(sum(r["latency_ms"] for r in rows) / len(rows)) if rows else None,
+        "mean_scored_latency_ms": round(
+            sum(r["latency_ms"] for r in rows if r["correct"] is not None) / quality["n_scored"]
+        )
+        if quality["n_scored"]
+        else None,
         "retrieval_quality": retrieval_summary,
         "documents": documents,
         "rows": rows,

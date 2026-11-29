@@ -60,6 +60,11 @@ __all__ = [
 ]
 
 
+def _openai_models_url(base_url: str) -> str:
+    base = base_url.rstrip("/")
+    return f"{base}/models" if base.endswith("/v1") else f"{base}/v1/models"
+
+
 async def _fetch_json_with_retry(
     endpoint: str,
     client: httpx.AsyncClient,
@@ -153,7 +158,7 @@ async def check_llamacpp_status(
         try:
             # Pooled client, used as a plain object: `async with` would close it.
             client = _shared_http_client(base_url, 10.0)
-            res = await client.get(f"{base_url.rstrip('/')}/v1/models")
+            res = await client.get(_openai_models_url(base_url))
             if res.status_code == 200:
                 connected = True
                 data = res.json()
@@ -284,14 +289,14 @@ async def probe_local_llm_server(provider: str, base_url: str, timeout: float = 
         probe_url = f"{base}/api/tags"
         start_hint = "Start it with 'ollama serve' (then 'ollama pull <model>' if needed)."
     elif norm == "mlx":
-        probe_url = f"{base}/models" if base.endswith("/v1") else f"{base}/v1/models"
+        probe_url = _openai_models_url(base)
         start_hint = (
             "Start it with './scripts/servers/start_mlx_server.sh' or "
             "'mlx_lm.server --model <mlx-community/...-4bit> --port 8080' "
             "(Apple Silicon only; pip install mlx-lm)."
         )
     else:
-        probe_url = f"{base}/models" if base.endswith("/v1") else f"{base}/v1/models"
+        probe_url = _openai_models_url(base)
         start_hint = "Start it with './scripts/servers/start_local_llm.sh' (llama-server on :9931)."
     last_exc: Exception | None = None
     for _ in range(max(1, PROBE_ATTEMPTS)):

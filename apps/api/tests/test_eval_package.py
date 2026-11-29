@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from scripts.eval import eval_accuracy
 from scripts.eval.eval_set import (
     CORPUS,
     PROBES,
@@ -25,6 +26,64 @@ from scripts.eval.eval_set import (
 )
 
 _EVAL_DIR = Path(__file__).resolve().parent.parent / "scripts" / "eval"
+
+
+def test_nonmatching_evidence_has_zero_substring_precision():
+    assert eval_accuracy._retrieval_scores("Friday", [{"text": "Monday"}])["precision_at_k"] == 0
+    evidence = [{"text": "Friday"}, {"text": "Every Friday"}, {"text": "Monday"}]
+    assert eval_accuracy._retrieval_scores("Friday", evidence)["precision_at_k"] == 0.6667
+
+
+def test_probe_errors_do_not_count_as_unsupported_answers_or_abstentions():
+    probes = [
+        ("Friday", "completed"),
+        ("Friday", "abstained"),
+        ("Friday", "failed"),
+        (None, "completed"),
+        (None, "abstained"),
+        (None, "outage"),
+        (None, "http_422"),
+    ]
+    rows = [
+        {**eval_accuracy._score(expected, {"status": status, "answer": "Friday"}), "query": str(i)}
+        for i, (expected, status) in enumerate(probes)
+    ]
+    assert [rows[i]["correct"] for i in (2, 5, 6)] == [None, None, None]
+    summary = eval_accuracy._summarize_quality(rows)
+    assert summary["answer_accuracy"] == 0.5
+    assert summary["abstention_accuracy"] == 0.5
+    assert summary["n_scored"] == 4
+    assert summary["unscored_status_counts"] == {"failed": 1, "outage": 1, "http_422": 1}
+    assert summary["false_abstentions"] == ["1"]
+    assert summary["false_answers"] == ["3"]
+
+
+@pytest.mark.parametrize(
+    "diagnosis", ["VERIFICATION_UNAVAILABLE", "RETRIEVAL_OUTAGE", "GENERATION_ERROR"]
+)
+def test_service_diagnosis_does_not_earn_abstention_credit(diagnosis):
+    score = eval_accuracy._score(None, {"status": "abstained", "diagnosis": {"type": diagnosis}})
+    assert score["correct"] is None
+    assert score["actual"] == "abstained"
+    assert eval_accuracy._summarize_quality([score])["unscored_status_counts"] == {diagnosis: 1}
+
+
+async def test_probe_returns_persisted_outage_without_waiting_for_timeout():
+    import httpx
+
+    calls = []
+
+    def respond(request):
+        calls.append(request.method)
+        doc = {"id": "a1"} if request.method == "POST" else {"id": "a1", "status": "outage"}
+        return httpx.Response(201 if request.method == "POST" else 200, json=doc)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        doc = await eval_accuracy._run_probe(
+            client, "http://test", "synthetic", "kb1", "query", timeout=0.05
+        )
+    assert doc["status"] == "outage"
+    assert calls == ["POST", "GET"]
 
 
 def test_the_corpus_is_the_four_document_set():

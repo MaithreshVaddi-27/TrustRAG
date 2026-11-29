@@ -28,9 +28,10 @@ const api = axios.create({
 // Attach the JWT (if present) to every outgoing request.
 // Strip Content-Type for FormData so Axios/browser computes multipart boundary.
 api.interceptors.request.use((config) => {
-  const { token } = authStore.getState()
+  const { token, sessionVersion } = authStore.getState()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
+    config.sessionVersion = sessionVersion
   }
   if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
     delete config.headers['Content-Type']
@@ -39,7 +40,7 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-// On 401, the session is no longer valid — clear it so the UI redirects to login.
+// A 401 invalidates only the session that sent the authenticated request.
 // Also normalize the error message: axios's default err.message is a generic
 // "Request failed with status code NNN", not the backend's actual message. Pages
 // like LoginPage/RegisterPage display err.message directly, so without this they
@@ -48,7 +49,11 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      authStore.clearSession()
+      const { token, sessionVersion } = authStore.getState()
+      // Also notify mounted consumers if getState() just evicted an expired token.
+      if (!token || error.config?.sessionVersion === sessionVersion) {
+        authStore.clearSession()
+      }
     }
     const resData = error.response?.data
     let rawMsg = resData?.error?.message || resData?.detail || error.message

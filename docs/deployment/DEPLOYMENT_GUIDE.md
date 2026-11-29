@@ -1,4 +1,6 @@
-# TRUSTRAG — Master Production Deployment Runbook
+# TRUSTRAG — Deployment Runbook
+
+> **Staging reference only.** See [production readiness](../engineering/PRODUCTION_READINESS.md) before serving real traffic. Analysis dispatch and live SSE delivery are process-local. Startup cleanup can mark work owned by another active process as failed. Use one active API process per staging database, stop admission and drain in-flight work before shutdown, and verify that old and new revisions do not overlap. A one-replica setting alone does not guarantee either non-overlap or recovery of accepted work.
 
 > **Target Architecture**:
 > - **Frontend**: Cloudflare Pages (React 18 / Vite SPA)
@@ -38,11 +40,10 @@ graph TD
    - Go to **Security** → **Database Access** → **Add New Database User**.
    - Select **Password Authentication**.
    - Create user (e.g., `trustrag_admin`) with a strong password.
-   - Assign Role: **Read and write to any database** (or `readWrite@trustrag_db`).
+   - Assign `readWrite` on the TrustRAG database only (for example, `trustrag_db`).
 4. **Configure Network Access**:
-   - Go to **Security** → **Network Access** → **Add IP Address**.
-   - Click **Allow Access from Anywhere** (`0.0.0.0/0`).
-   - *(Required because cloud container PaaS platforms use dynamic egress IP addresses).*
+   - Use private connectivity or allowlist the API's approved egress addresses.
+   - If the hosting plan cannot provide either, use a different plan or topology. Do not open database access to the internet to accommodate dynamic egress.
 5. **Obtain Connection String**:
    - Go to **Database** → **Clusters** → **Connect** → **Drivers** → **Python**.
    - Copy connection URI. It has the structure:
@@ -130,7 +131,7 @@ If you prefer not linking your GitHub account to Render:
    - `QDRANT_URL` = *(your Qdrant cloud URL)*
    - `QDRANT_API_KEY` = *(your Qdrant API key)*
     - `CORS_ORIGINS` = `https://trustrag.pages.dev` *(your live frontend URL from Step 3; comma-separate to allow more)*
-7. Under **Health Check Path**, enter: `/api/v1/health`.
+7. Under **Health Check Path**, enter `/api/v1/health/ready` for storage readiness. `/api/v1/health` can return HTTP 200 even when its JSON reports degraded storage.
 8. Click **Create Web Service**.
 
 ---
@@ -156,7 +157,7 @@ Railway provides frictionless GitHub deployments with automatic Dockerfile detec
 2. Click **Create App** → **GitHub** → select `TrustRAG` (branch: `ui-redesign`).
 3. Set **Builder** to **Dockerfile** (path: `apps/api/Dockerfile`).
 4. Set **Environment Variables** (same as above).
-5. Set Health Check: HTTP on path `/api/v1/health` and port `8000`.
+5. For storage readiness, use HTTP path `/api/v1/health/ready` and the configured API port (default `8000`).
 6. Click **Deploy**. Koyeb provisions `https://trustrag-api-<username>.koyeb.app`.
 
 ---
@@ -174,7 +175,7 @@ gcloud run deploy trustrag-api \
   --cpu 2 \
   --timeout 300 \
   --min-instances 0 \
-  --max-instances 10 \
+  --max-instances 1 \
   --set-env-vars "\
 APP_ENV=production,\
 MONGODB_DATABASE=trustrag_db,\
@@ -260,7 +261,7 @@ https://trustrag.pages.dev
 ## 🔗 Step 4: Link CORS & Verify Production
 
 ### 4.1 Update Cloud Run CORS Origins
-The backend automatically accepts `allow_origin_regex=r"^https:\/\/([a-zA-Z0-9_\-]+\.)*pages\.dev$"` out of the box.
+With `APP_ENV=production`, set `CORS_ORIGINS` to the exact frontend origins you operate. The Pages/other hosting-platform regex is only enabled outside production. Do not assume preview deployments share the production origin.
 
 If you attach a custom domain (e.g., `https://trustrag.yourdomain.com`), update Cloud Run:
 ```bash

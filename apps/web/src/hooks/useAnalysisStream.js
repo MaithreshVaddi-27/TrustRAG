@@ -2,198 +2,47 @@ import { useRef, useCallback } from 'react'
 import { analysisService } from '@/services/api'
 import { openAnalysisStream } from '@/lib/api'
 
-const TERMINAL_EVENTS = new Set([
-  'analysis.completed',
-  'analysis.abstained',
-  'analysis.failed',
-  'analysis.outage',
-])
-
-const MAX_POLL_ATTEMPTS = 45
-
-// How long the run waits for the detail bundle before it finishes without
-// it. The answer, the claims and the evidence are worth having, but a run
-// that has already completed must not sit on "Pipeline running…" because
-// one of those endpoints is slow.
+const TERMINAL_STATUSES = new Set(['completed', 'abstained', 'failed', 'outage'])
+const POLL_INTERVAL_MS = 2000
+const OBSERVATION_LIMIT_MS = 300_000
 const DETAIL_WAIT_MS = 10_000
 
-/**
- * Race a promise against a deadline.
- *
- * Rejects with a timeout when the deadline passes first, so a caller can
- * treat "too slow" the same way it treats "failed". The loser is
- * abandoned, not cancelled — the caller has already moved on.
- */
-function withDeadline(promise, ms) {
-  return new Promise((resolve, reject) => {
-    let settled = false
-    const timer = setTimeout(() => {
-      if (!settled) {
-        settled = true
-        reject(new Error(`Timed out after ${ms}ms`))
-      }
-    }, ms)
-    promise.then(
-      (value) => {
-        if (!settled) {
-          settled = true
-          clearTimeout(timer)
-          resolve(value)
-        }
-      },
-      (error) => {
-        if (!settled) {
-          settled = true
-          clearTimeout(timer)
-          reject(error)
-        }
-      },
-    )
-  })
+async function withDeadline(promise, ms) {
+  let timer
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`Timed out after ${ms}ms`)), ms)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export function useAnalysisStream() {
-  const streamRef = useRef(null)
-  const pollTimerRef = useRef(null)
-  const finalizedRef = useRef(false)
-  const cancelledRef = useRef(false)
-  const traceEventsRef = useRef([])
+  const current = useRef(null)
 
   const cleanup = useCallback(() => {
-    cancelledRef.current = true
-    if (streamRef.current) {
-      try {
-        streamRef.current.close()
-      } catch {
-        // ignore
-      }
-      streamRef.current = null
-    }
-    if (pollTimerRef.current) {
-      clearInterval(pollTimerRef.current)
-      pollTimerRef.current = null
-    }
+    const run = current.current
+    if (!run) return
+    current.current = null
+    clearTimeout(run.pollTimer)
+    clearTimeout(run.deadline)
+    run.stream?.close()
   }, [])
 
-  const fetchFinalAnalysis = useCallback(async (analysisId, onTraceUpdate, onComplete, onError) => {
-    if (finalizedRef.current || cancelledRef.current) return
-    finalizedRef.current = true
-    let attempts = 0
-    let lastFetched = null
-
-    try {
-      while (attempts < MAX_POLL_ATTEMPTS && !cancelledRef.current) {
-        attempts++
-        try {
-          const finalAnalysis = await analysisService.get(analysisId)
-          if (cancelledRef.current) return
-          lastFetched = finalAnalysis
-
-          if (finalAnalysis.status === 'pending' || finalAnalysis.status === 'processing') {
-            try {
-              const traceList = await analysisService.trace(analysisId)
-              if (cancelledRef.current) return
-              if (traceList && traceList.length > 0) {
-                traceEventsRef.current = traceList
-                onTraceUpdate?.(traceList)
-              }
-            } catch {
-              // trace endpoint may 404 while still processing
-            }
-            await new Promise((r) => setTimeout(r, 1500))
-            continue
-          }
-
-          let claims = []
-          let evidence = []
-          let trace = []
-          // Whether the evidence list is genuinely empty or simply could not
-          // be read. The two are different answers, and only the request
-          // knows which one it is.
-          let evidenceUnavailable = false
-          try {
-            const detail = await withDeadline(
-              analysisService.detail(analysisId),
-              DETAIL_WAIT_MS,
-            )
-            claims = detail?.claims || []
-            evidence = detail?.evidence || []
-            trace = detail?.trace || []
-          } catch {
-            const [claimsRes, evidenceRes, traceRes] = await Promise.allSettled([
-              withDeadline(analysisService.claims(analysisId), DETAIL_WAIT_MS),
-              withDeadline(analysisService.evidence(analysisId), DETAIL_WAIT_MS),
-              withDeadline(analysisService.trace(analysisId), DETAIL_WAIT_MS),
-            ])
-            claims = claimsRes.status === 'fulfilled' ? claimsRes.value || [] : []
-            evidence = evidenceRes.status === 'fulfilled' ? evidenceRes.value || [] : []
-            trace = traceRes.status === 'fulfilled' ? traceRes.value || [] : []
-            evidenceUnavailable = evidenceRes.status !== 'fulfilled'
-          }
-
-          const fullAnalysis = {
-            ...finalAnalysis,
-            claims: claims || [],
-            evidence: evidence || [],
-            trace: (trace && trace.length > 0) ? trace : traceEventsRef.current,
-            evidenceUnavailable,
-          }
-
-          if (cancelledRef.current) return
-          onComplete?.(fullAnalysis)
-          return
-        } catch (err) {
-          if (cancelledRef.current) return
-          console.error('Polling error fetching analysis status:', err)
-          await new Promise((r) => setTimeout(r, 2000))
-        }
-      }
-
-      if (cancelledRef.current) return
-      if (lastFetched) {
-        onComplete?.(lastFetched)
-      } else {
-        onError?.(new Error('Analysis execution timed out. Please check again in a few moments.'))
-      }
-    } catch (err) {
-      if (cancelledRef.current) return
-      console.error('Failed to fetch final analysis data:', err)
-      const detail = err.response?.data?.error?.message || err.response?.data?.detail || err.message || 'Failed to fetch analysis'
-      onError?.(new Error(typeof detail === 'string' ? detail : JSON.stringify(detail)))
-    } finally {
-      cleanup()
-    }
-  }, [cleanup])
-
-  const startFallbackPolling = useCallback((analysisId, onTraceUpdate, onComplete, onError) => {
-    if (pollTimerRef.current) clearInterval(pollTimerRef.current)
-
-    pollTimerRef.current = setInterval(async () => {
-      if (cancelledRef.current) return
-      try {
-        const snap = await analysisService.get(analysisId)
-        if (snap && ['completed', 'abstained', 'failed', 'outage'].includes(snap.status)) {
-          clearInterval(pollTimerRef.current)
-          pollTimerRef.current = null
-          if (!finalizedRef.current && !cancelledRef.current) {
-            await fetchFinalAnalysis(analysisId, onTraceUpdate, onComplete, onError)
-          }
-        }
-      } catch {
-        // ignore background polling errors
-      }
-    }, 2000)
-  }, [fetchFinalAnalysis])
-
-  const startAnalysis = useCallback(async (params, { onEvent, onComplete, onError }) => {
+  const startAnalysis = useCallback(async (params, { onEvent, onTraceUpdate, onComplete, onError }) => {
     const { kbId, query, enableWebSearch, webSearchProvider, llmProvider, llmModel } = params
+    cleanup()
+    const run = { events: [] }
+    current.current = run
+    const isCurrent = () => current.current === run
 
-    cancelledRef.current = false
-    finalizedRef.current = false
-    traceEventsRef.current = []
-
+    let created
     try {
-      const analysisCreated = await analysisService.create({
+      created = await analysisService.create({
         knowledge_base_id: kbId,
         query: query.trim(),
         enable_web_search: enableWebSearch,
@@ -201,44 +50,105 @@ export function useAnalysisStream() {
         llm_provider: llmProvider,
         llm_model: llmModel,
       })
-
-      streamRef.current = await openAnalysisStream(analysisCreated.id, {
-        onEvent: (eventData) => {
-          traceEventsRef.current = [...traceEventsRef.current, eventData]
-          onEvent?.(eventData)
-
-          if (TERMINAL_EVENTS.has(eventData.event)) {
-            if (!finalizedRef.current) {
-              fetchFinalAnalysis(analysisCreated.id, onEvent, onComplete, onError)
-            }
-          }
-        },
-        onError: () => {
-          if (!finalizedRef.current) {
-            fetchFinalAnalysis(analysisCreated.id, onEvent, onComplete, onError)
-          }
-        },
-        onComplete: () => {
-          if (!finalizedRef.current) {
-            fetchFinalAnalysis(analysisCreated.id, onEvent, onComplete, onError)
-          }
-        },
-      })
-
-      startFallbackPolling(analysisCreated.id, onEvent, onComplete, onError)
-
-      return analysisCreated
     } catch (err) {
-      console.error('Failed to start analysis:', err)
-      const detail = err.response?.data?.error?.message || err.response?.data?.detail || err.message || 'Failed to start analysis'
-      onError?.(new Error(typeof detail === 'string' ? detail : JSON.stringify(detail)))
-      throw err
+      if (isCurrent()) {
+        cleanup()
+        onError?.(new Error(err.message || 'Failed to start analysis'))
+      }
+      return
     }
-  }, [fetchFinalAnalysis, startFallbackPolling])
+    if (!isCurrent()) return
+    const id = created.id
 
-  return {
-    startAnalysis,
-    cleanup,
-    getTraceEvents: () => traceEventsRef.current,
-  }
+    async function reconcile() {
+      if (!isCurrent() || run.reading) return
+      clearTimeout(run.pollTimer)
+      run.reading = true
+      let snapshot
+      try {
+        snapshot = await analysisService.get(id)
+      } catch {
+        // A failed status read is not a failed run. Retry within the observation window.
+      }
+      if (!isCurrent()) return
+
+      if (!TERMINAL_STATUSES.has(snapshot?.status)) {
+        if (run.disconnected && onTraceUpdate && snapshot) {
+          try {
+            const trace = await withDeadline(analysisService.trace(id), POLL_INTERVAL_MS)
+            if (isCurrent() && trace?.length) {
+              run.events = trace
+              onTraceUpdate(trace)
+            }
+          } catch {
+            // The trace may not exist yet. Keep the last events we have.
+          }
+        }
+        if (!isCurrent()) return
+        run.reading = false
+        run.pollTimer = setTimeout(reconcile, POLL_INTERVAL_MS)
+        return
+      }
+
+      clearTimeout(run.deadline)
+      let claims, evidence, trace
+      let evidenceUnavailable = false
+      try {
+        ({ claims, evidence, trace } = await withDeadline(analysisService.detail(id), DETAIL_WAIT_MS))
+      } catch {
+        if (!isCurrent()) return
+        const [claimsRes, evidenceRes, traceRes] = await Promise.allSettled([
+          withDeadline(analysisService.claims(id), DETAIL_WAIT_MS),
+          withDeadline(analysisService.evidence(id), DETAIL_WAIT_MS),
+          withDeadline(analysisService.trace(id), DETAIL_WAIT_MS),
+        ])
+        claims = claimsRes.value
+        evidence = evidenceRes.value
+        trace = traceRes.value
+        evidenceUnavailable = evidenceRes.status !== 'fulfilled'
+      }
+      if (!isCurrent()) return
+      cleanup()
+      onComplete?.({
+        ...snapshot,
+        claims: claims || [],
+        evidence: evidence || [],
+        trace: trace?.length ? trace : run.events,
+        evidenceUnavailable,
+      })
+    }
+
+    run.deadline = setTimeout(() => {
+      if (!isCurrent()) return
+      cleanup()
+      const error = new Error('Could not confirm the result. The analysis may still be running; check Activity before submitting again.')
+      error.code = 'OBSERVATION_TIMEOUT'
+      onError?.(error)
+    }, OBSERVATION_LIMIT_MS)
+    run.pollTimer = setTimeout(reconcile, POLL_INTERVAL_MS)
+    const disconnect = () => {
+      run.disconnected = true
+      void reconcile()
+    }
+
+    try {
+      const stream = await openAnalysisStream(id, {
+        onEvent: (event) => {
+          if (!isCurrent()) return
+          run.events = [...run.events, event]
+          onEvent?.(event)
+        },
+        onError: disconnect,
+        onComplete: reconcile,
+      })
+      if (isCurrent()) run.stream = stream
+      else stream?.close()
+    } catch {
+      // The analysis was already accepted. Keep observing it through REST.
+      disconnect()
+    }
+    return created
+  }, [cleanup])
+
+  return { startAnalysis, cleanup }
 }

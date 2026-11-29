@@ -28,8 +28,7 @@ export function AttentionPanel({ conflicts = [], contradictedClaims = 0, failedR
         </div>
         <div className="lx-panel-block__body">
           <p className="lx-body-sm">
-            No contradicted claims, no source conflicts, and every run produced
-            a verified answer.
+            No contradicted claims, source conflicts, or failed runs to review.
           </p>
         </div>
       </section>

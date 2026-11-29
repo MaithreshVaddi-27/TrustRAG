@@ -19,11 +19,11 @@
 export const HERO = {
   headline: ['Every claim,', 'checked against', 'its evidence.'],
   lede:
-    'TrustRAG splits an answer into atomic claims, verifies each one against the cited corpus with natural-language inference, and re-runs the retrieval when confidence falls short — before a hallucination reaches the user.',
+    'TrustRAG splits a draft answer into claims and checks them against retrieved evidence. It can search again or withhold the answer when support falls short.',
   note: {
-    text: 'Retrieval recall@K of 0.963, measured on the current 33-probe ground truth (27 answerable + 6 unanswerable).',
-    href: 'https://github.com/MaithreshVaddi-27/TrustRAG/blob/main/docs/evaluation/methodology.md',
-    linkText: 'Read the methodology',
+    text: 'Served evidence contained the expected text for 26 of 27 answerable questions in a historical 33-question evaluation.',
+    href: 'https://github.com/MaithreshVaddi-27/TrustRAG/blob/main/docs/backend/eval_accuracy_gemma3_1b.json',
+    linkText: 'View the evaluation results',
   },
 }
 

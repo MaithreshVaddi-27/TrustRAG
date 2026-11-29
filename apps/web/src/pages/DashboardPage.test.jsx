@@ -144,16 +144,15 @@ describe('DashboardPage metrics', () => {
     })
   })
 
-  it('says so plainly when there is nothing to attend to', async () => {
-    analysisService.list.mockResolvedValue([analysis()])
+  it('does not imply that an empty workspace has verified answers', async () => {
+    analysisService.list.mockResolvedValue([])
 
     renderPage()
 
-    await waitFor(() => {
-      expect(
-        screen.getByText(/No contradicted claims, no source conflicts/),
-      ).toBeInTheDocument()
-    })
+    expect(
+      await screen.findByText('No contradicted claims, source conflicts, or failed runs to review.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('No verified answers yet')).toBeInTheDocument()
   })
 
   it('lists contradicted claims and conflicts under needs attention', async () => {

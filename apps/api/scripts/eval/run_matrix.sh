@@ -12,7 +12,7 @@
 #   bash scripts/eval/run_matrix.sh            # all six configurations
 #   bash scripts/eval/run_matrix.sh gemma3     # only the gemma3 runs
 #
-# Artifacts: eval_accuracy_<label>.json, one per configuration.
+# Artifacts: eval_accuracy_v2_<label>.json, one per configuration.
 
 set -uo pipefail
 
@@ -124,10 +124,10 @@ run() {
   local model="$1"; shift
   echo "── $label"
   ( cd "$API_DIR" && "$PY" scripts/eval/eval_accuracy.py \
-      --out "eval_accuracy_${label}.json" \
+      --out "eval_accuracy_v2_${label}.json" \
       --label "$label" \
       --provider "$provider" \
-      --model "$model" ) 2>&1 | grep -E '"(label|answer_accuracy|abstention_accuracy|answerable_answered|unanswerable_abstained|recall_at_k|precision_at_k|mrr|mean_latency_ms)"' || echo "  RUN FAILED: $label"
+      --model "$model" ) 2>&1 | grep -E '"(label|n_probes|n_scored|scored_fraction|answer_accuracy|abstention_accuracy|answerable_answered|unanswerable_abstained|recall_at_k|precision_at_k|mrr|mean_scored_latency_ms)"' || echo "  RUN FAILED: $label"
 }
 
 want() {
@@ -175,4 +175,4 @@ fi
 cp "$MODELS_YAML_BACKUP" "$MODELS_YAML"
 start_api DEEP_REASONING_MODE=true LLM_VERIFICATION_THINKING=false
 echo
-echo "artifacts: $API_DIR/eval_accuracy_*.json"
+echo "artifacts: $API_DIR/eval_accuracy_v2_*.json"

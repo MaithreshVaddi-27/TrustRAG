@@ -27,6 +27,7 @@ export const authService = {
   },
 
   async logout() {
+    const { sessionVersion } = authStore.getState()
     // P0-SEC FIX (2026-09-06 audit): previously only cleared local state,
     // leaving the JWT valid server-side until expiry (SEC-H1 bypass).
     // Now revokes via POST /auth/logout so the denylist blocks reuse.
@@ -35,7 +36,9 @@ export const authService = {
     } catch {
       // ignore — still clear local session even if revoke fails/offline
     } finally {
-      authStore.clearSession()
+      if (authStore.getState().sessionVersion === sessionVersion) {
+        authStore.clearSession()
+      }
     }
   },
 }

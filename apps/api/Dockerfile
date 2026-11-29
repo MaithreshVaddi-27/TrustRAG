@@ -83,16 +83,13 @@ ENV MALLOC_ARENA_MAX=1
 # Drop to non-root
 USER trustrag
 
-# Health check — Docker will mark container unhealthy if this fails
-# Use wget since it's available in python:slim and avoids curl dependency issues
-# start_period is generous because startup now retries the MongoDB Atlas
-# connection with backoff (up to ~2.5 min) to ride out M0 cluster auto-resume
-# instead of crashing on the first slow handshake — see app/db/mongodb.py.
+# Probe storage readiness, not the always-200 liveness endpoint.
+# Allow for MongoDB startup retries (app/persistence/mongodb).
 ENV PORT=8000
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=180s --retries=3 \
-    CMD sh -c 'wget -qO- "http://localhost:${PORT:-8000}/api/v1/health" || exit 1'
+    CMD curl -fsS -o /dev/null "http://127.0.0.1:${PORT:-8000}/api/v1/health/ready"
 
 # Use exec in shell form so $PORT provided by Render/Cloud Run is dynamically respected
 # Use uvloop + httptools for 10-15% latency improvement (requires uvicorn[standard])
