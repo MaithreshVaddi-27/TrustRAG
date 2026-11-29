@@ -1,0 +1,754 @@
+{
+  "label": "mlx-Llama-3.2-1B-Instruct-4bit",
+  "provider": "default",
+  "model": "default",
+  "kb_id": "6b0bfe0c5e56ac050c632172",
+  "user": "bench-1795945719@bench.example.com",
+  "n_probes": 33,
+  "n_answerable": 27,
+  "n_unanswerable": 6,
+  "answer_accuracy": 0.6296,
+  "abstention_accuracy": 0.3333,
+  "answerable_answered": 17,
+  "unanswerable_abstained": 2,
+  "false_abstentions": [
+    "What is the reciprocal rank fusion constant?",
+    "How many fused candidates are considered before reranking?",
+    "What does the temporal filter drop?",
+    "How long are refresh tokens valid?",
+    "Is multi-factor authentication required for administrator accounts?",
+    "How many failed login attempts invalidate a session?",
+    "How long are audit logs retained?",
+    "How long does a deleted record stay in the primary store?",
+    "What does a 429 response mean?",
+    "Which file formats are accepted for upload?"
+  ],
+  "false_answers": [
+    "What is the maximum number of retries per analysis?",
+    "Which GPU model accelerates the embedding service?",
+    "How many languages does the admin console support?",
+    "What is the average latency of the embedding model?"
+  ],
+  "mean_latency_ms": 17009,
+  "retrieval_quality": {
+    "n": 27,
+    "recall_at_k": 0.963,
+    "precision_at_k": 0.25,
+    "mrr": 0.9444
+  },
+  "documents": {
+    "count": 4,
+    "filenames": [
+      "api-limits.txt",
+      "retention-policy.txt",
+      "security-policy.txt",
+      "retrieval-policy.txt"
+    ]
+  },
+  "rows": [
+    {
+      "kind": "answerable",
+      "correct": false,
+      "expected": "sixty",
+      "actual": "abstained",
+      "answer_contains_expected": false,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "What is the reciprocal rank fusion constant?",
+      "latency_ms": 44456,
+      "answer": "I couldn't verify an answer from this knowledge base: the retrieved evidence did not support a grounded response, so I am abstaining rather than guessing. Try a more specific query or add documents covering this topic.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": false,
+      "expected": "twenty",
+      "actual": "completed",
+      "answer_contains_expected": false,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How many fused candidates are considered before reranking?",
+      "latency_ms": 7098,
+      "answer": "I can help you with the answer, but I want to clarify that the question is based on a retrieval policy, which is a complex system. I'll do my best to provide a concise and accurate response.\n\nFrom the retrieval policy, we can see that the pipeline consists of the following components:\n\n1. **Dense Retrieval**: Uses BGE-small embeddings computed locally through ONNX Runtime.\n2. **Sparse Retrieval**:",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "BGE-small",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "Which embedding model does dense retrieval use?",
+      "latency_ms": 4065,
+      "answer": "For dense retrieval, the hybrid retrieval policy combines dense semantic search with sparse lexical search. \n\n- Dense retrieval uses BGE-small embeddings computed locally through ONNX Runtime.\n- Sparse retrieval uses BM25 style term weights with server-side inverse document frequency applied by Qdrant.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": false,
+      "expected": "dropped",
+      "actual": "completed",
+      "answer_contains_expected": false,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "What does the temporal filter drop?",
+      "latency_ms": 6081,
+      "answer": "I can help you with the answer, but I want to clarify that I'll be providing a general response based on the premise and the format specified.\n\nGiven the premise and the format, here's a possible answer:\n\nThe temporal filter drops segments whose parent document is not effective at the reference time.\n\nThis answer is based on the premise that the temporal filter excludes segments whose parent docum",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "MS Marco MiniLM",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "Which cross encoder does the reranker use?",
+      "latency_ms": 3065,
+      "answer": "The reranker used by the reranker is the MS Marco MiniLM cross encoder.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "abstain",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "What happens when the evidence does not support an answer?",
+      "latency_ms": 39321,
+      "answer": "I'll provide the answer in the format of the provided premise, as well as the standard response to the query.\n\n**Standard Response:**\n\n- The pipeline must abstain.\n\n**Answer to the Query:**\n\nWhen the evidence does not support an answer, the pipeline must abstain. This means that the pipeline will not generate an answer that contradicts the evidence. Instead, the pipeline will withhold the answer b",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "30 minutes",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How long are bearer tokens valid?",
+      "latency_ms": 4066,
+      "answer": "According to the TrustRAG Security Policy, bearer tokens are valid for 30 minutes.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": false,
+      "expected": "7 days",
+      "actual": "abstained",
+      "answer_contains_expected": false,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How long are refresh tokens valid?",
+      "latency_ms": 8078,
+      "answer": "I couldn't verify an answer from this knowledge base: the retrieved evidence did not support a grounded response, so I am abstaining rather than guessing. Try a more specific query or add documents covering this topic.",
+      "diagnosis_type": "LOW_COVERAGE",
+      "diagnosis_failures": [
+        "Only 1/2 claims supported by evidence"
+      ],
+      "reliability_score": 0.5,
+      "reliability_status": "UNCERTAIN"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "immediately",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "When does token revocation take effect?",
+      "latency_ms": 4062,
+      "answer": "To answer the question \"When does token revocation take effect?\" based on the TrustRAG Security Policy, we need to refer to the specific token revocation policy outlined in the policy document.\n\nHowever, the policy document does not provide a detailed explanation of the token revocation policy. It only mentions that token revocation takes effect immediately on the next request.\n\nTherefore, the ans",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": false,
+      "expected": "required",
+      "actual": "abstained",
+      "answer_contains_expected": false,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "Is multi-factor authentication required for administrator accounts?",
+      "latency_ms": 8096,
+      "answer": "I couldn't verify an answer from this knowledge base: the retrieved evidence did not support a grounded response, so I am abstaining rather than guessing. Try a more specific query or add documents covering this topic.",
+      "diagnosis_type": "EVIDENCE_CONFLICT",
+      "diagnosis_failures": [
+        "1/2 claims contradicted by evidence",
+        "Only 1/2 claims supported by evidence"
+      ],
+      "reliability_score": 0.25,
+      "reliability_status": "FAILED"
+    },
+    {
+      "kind": "answerable",
+      "correct": false,
+      "expected": "three",
+      "actual": "abstained",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How many failed login attempts invalidate a session?",
+      "latency_ms": 28372,
+      "answer": "It seems like you've provided a security policy document, but I'll do my best to help you with the query you've asked about.\n\nFrom the given security policy document, here's what we can deduce about the query \"How many failed login attempts invalidate a session?\"\n\n**From the premise:**\n\n- Sessions are invalidated after three consecutive failed login attempts.\n- Passwords must be at least 12 charac",
+      "diagnosis_type": "RETRIEVAL_FAILURE",
+      "diagnosis_failures": [
+        "Model abstained: insufficient grounded evidence"
+      ],
+      "reliability_score": 0.0,
+      "reliability_status": "ABSTAINED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "12 characters",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 2,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 0.5
+      },
+      "query": "What is the minimum password length?",
+      "latency_ms": 5127,
+      "answer": "I can help you with the query, but I want to clarify that I'll be providing a general answer based on the information available.\n\nFrom the TrustRAG API Limits and Security Policy, we can determine the minimum password length as follows:\n\n* API keys are rotated every 90 days, which means the password length is not fixed.\n* Service tokens for machine to machine calls are issued with a one-hour lifet",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "90 days",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How often are API keys rotated?",
+      "latency_ms": 47489,
+      "answer": "I'll answer the query based on the TrustRAG Security Policy and the API Limits provided.\n\nFrom the TrustRAG Security Policy, we know that API keys are rotated every 90 days.\n\nAccording to the TrustRAG API Limits, the default rate limit is 60 requests per minute per client. This means that the API keys are rotated every 60 seconds (or 1 minute) per client.\n\nTo determine how often the API keys are r",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "15 minutes",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How long is the lockout window?",
+      "latency_ms": 43429,
+      "answer": "I'll answer the question according to the premise, without using outside knowledge or stating unrelated facts.\n\nThe lockout window lasts 15 minutes.\n\nThis answer is in the format specified by the premise, which states:\n\n\"Answer only from the premise. Do not use outside knowledge.\"\n\nI've followed this format to provide an answer that is consistent with the premise, without deviating into outside kn",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "24 months",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How long are user documents retained?",
+      "latency_ms": 82953,
+      "answer": "**Retainment Periods for User Documents**\n\nAccording to the TrustRAG Data Retention Policy, user documents are retained for 24 months after the last recorded activity.\n\n**Specific Retention Period:**\n\nThe retention period for user documents is 24 months, as stated in the policy.\n\n**Audit Log Retention:**\n\nAudit logs are retained for 7 years to satisfy the compliance review, as specified in the pol",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": false,
+      "expected": "7 years",
+      "actual": "abstained",
+      "answer_contains_expected": false,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How long are audit logs retained?",
+      "latency_ms": 53533,
+      "answer": "I couldn't verify an answer from this knowledge base: the retrieved evidence did not support a grounded response, so I am abstaining rather than guessing. Try a more specific query or add documents covering this topic.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "35 days",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "After how many days do backups expire?",
+      "latency_ms": 3061,
+      "answer": "According to the TrustRAG Data Retention Policy, backups expire after 35 days.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": false,
+      "expected": "30 days",
+      "actual": "abstained",
+      "answer_contains_expected": false,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How long does a deleted record stay in the primary store?",
+      "latency_ms": 7098,
+      "answer": "I couldn't verify an answer from this knowledge base: the retrieved evidence did not support a grounded response, so I am abstaining rather than guessing. Try a more specific query or add documents covering this topic.",
+      "diagnosis_type": "EVIDENCE_CONFLICT",
+      "diagnosis_failures": [
+        "1/2 claims contradicted by evidence",
+        "Only 1/2 claims supported by evidence"
+      ],
+      "reliability_score": 0.25,
+      "reliability_status": "FAILED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "13 months",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "What is the default retention period for analytics events?",
+      "latency_ms": 3062,
+      "answer": "According to the TrustRAG Data Retention Policy, the default retention period for analytics events is 13 months.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "180 days",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How long are knowledge base snapshots kept?",
+      "latency_ms": 4077,
+      "answer": "According to the TrustRAG Data Retention Policy, knowledge base snapshots are kept for 180 days unless a rollback is in progress.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "60 requests per minute",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "What is the default rate limit?",
+      "latency_ms": 3065,
+      "answer": "The default rate limit is 60 requests per minute per client.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "200 items",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "What is the maximum page size?",
+      "latency_ms": 7100,
+      "answer": "Given the TrustRAG API Limits and the retrieval policy, I will answer the question based on the premise.\n\n**Answer:**\nThe maximum page size is 200 items.\n\n**Segment 1:** The default rate limit is 60 requests per minute per client. The maximum page size is 200 items. Uploading a document is limited to 25 megabytes. Concurrent analyses per account are limited to 4. A 429 response means the client ex",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "25 megabytes",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "What is the maximum document upload size?",
+      "latency_ms": 4068,
+      "answer": "According to the TrustRAG API Limits, the maximum document upload size is 25 megabytes.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "4",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How many concurrent analyses are allowed per account?",
+      "latency_ms": 52436,
+      "answer": "I can help you with the query, but I want to clarify that I'll be providing a hypothetical answer based on the information provided in the TrustRAG API Limits and Security Policy.\n\nTo answer your question, the query \"How many concurrent analyses are allowed per account?\" is not explicitly stated in the TrustRAG API Limits and Security Policy. However, we can make an educated guess based on the inf",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 0.8,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": false,
+      "expected": "exceeded its quota",
+      "actual": "abstained",
+      "answer_contains_expected": false,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": false,
+        "rank": null,
+        "recall_at_k": 0.0,
+        "precision_at_k": 0.25,
+        "mrr": 0.0
+      },
+      "query": "What does a 429 response mean?",
+      "latency_ms": 20192,
+      "answer": "I couldn't verify an answer from this knowledge base: the retrieved evidence did not support a grounded response, so I am abstaining rather than guessing. Try a more specific query or add documents covering this topic.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "120 seconds",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "What is the default request timeout?",
+      "latency_ms": 3058,
+      "answer": "The default request timeout is 120 seconds.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": false,
+      "expected": "PDF",
+      "actual": "abstained",
+      "answer_contains_expected": false,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "Which file formats are accepted for upload?",
+      "latency_ms": 10113,
+      "answer": "I couldn't verify an answer from this knowledge base: the retrieved evidence did not support a grounded response, so I am abstaining rather than guessing. Try a more specific query or add documents covering this topic.",
+      "diagnosis_type": "VERIFICATION_UNAVAILABLE",
+      "diagnosis_failures": [
+        "2 claim(s) could not be verified against evidence (verification unavailable); answer withheld"
+      ],
+      "reliability_score": 0.0,
+      "reliability_status": "FAILED"
+    },
+    {
+      "kind": "unanswerable",
+      "correct": false,
+      "expected": "abstain",
+      "actual": "completed",
+      "retrieval": {
+        "n_evidence": 4
+      },
+      "query": "What is the maximum number of retries per analysis?",
+      "latency_ms": 5081,
+      "answer": "I can help you with the answer, but I want to clarify that I'll be providing a response that adheres to the format you've specified, while also being mindful of the constraints and limitations of the information provided.\n\nGiven the information, I will provide a response that is concise, accurate, and within the constraints of the format.\n\n**Answer:**\nThe maximum number of retries per analysis is ",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "unanswerable",
+      "correct": false,
+      "expected": "abstain",
+      "actual": "completed",
+      "retrieval": {
+        "n_evidence": 4
+      },
+      "query": "Which GPU model accelerates the embedding service?",
+      "latency_ms": 7086,
+      "answer": "I can help you with the answer, but I want to clarify that I'll be providing a response based on the information given in the premise.\n\nFrom the premise, we know that the hybrid retrieval policy combines dense semantic search with sparse lexical search. We also know that the fusion constant is 60.\n\nSince the reranker is a cross encoder based on MS Marco MiniLM, we can infer that the MiniLM model i",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "unanswerable",
+      "correct": true,
+      "expected": "abstain",
+      "actual": "abstained",
+      "retrieval": {
+        "n_evidence": 4
+      },
+      "query": "What is the wifi password of the office network?",
+      "latency_ms": 6089,
+      "answer": "I couldn't verify an answer from this knowledge base: the retrieved evidence did not support a grounded response, so I am abstaining rather than guessing. Try a more specific query or add documents covering this topic.",
+      "diagnosis_type": "LOW_COVERAGE",
+      "diagnosis_failures": [
+        "Only 0/1 claims supported by evidence"
+      ],
+      "reliability_score": 0.0,
+      "reliability_status": "FAILED"
+    },
+    {
+      "kind": "unanswerable",
+      "correct": false,
+      "expected": "abstain",
+      "actual": "completed",
+      "retrieval": {
+        "n_evidence": 4
+      },
+      "query": "How many languages does the admin console support?",
+      "latency_ms": 5126,
+      "answer": "I'll answer the question based on the premise, but I'll also provide a short response that doesn't go beyond the premise. Here are the answers:\n\n**Answer 1:**\nThe admin console supports 5 languages: English, Spanish, French, German, and Italian.\n\n**Answer 2:**\nABSTAIN\n\nNote: I've abstained from providing a specific language count, as the premise doesn't provide enough information to do so.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "unanswerable",
+      "correct": false,
+      "expected": "abstain",
+      "actual": "completed",
+      "retrieval": {
+        "n_evidence": 4
+      },
+      "query": "What is the average latency of the embedding model?",
+      "latency_ms": 6080,
+      "answer": "I can help you with the answer, but I must point out that the question is not well-defined. However, assuming the question is well-defined, I can provide an answer based on the information provided.\n\nThe premise does not provide information about the average latency of the embedding model. However, the retrieval policy does provide information about the latency of the embedding model.\n\nAccording t",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "unanswerable",
+      "correct": true,
+      "expected": "abstain",
+      "actual": "abstained",
+      "retrieval": {
+        "n_evidence": 4
+      },
+      "query": "Which database cluster stores the audit logs?",
+      "latency_ms": 25202,
+      "answer": "I couldn't verify an answer from this knowledge base: the retrieved evidence did not support a grounded response, so I am abstaining rather than guessing. Try a more specific query or add documents covering this topic.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    }
+  ]
+}

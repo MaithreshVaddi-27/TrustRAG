@@ -1,0 +1,741 @@
+{
+  "label": "mlx-mlx-community/Llama-3.2-3B-Instruct-4bit",
+  "provider": "default",
+  "model": "default",
+  "kb_id": "6b0c00f5c4a0911756282775",
+  "user": "bench-1795945719@bench.example.com",
+  "n_probes": 33,
+  "n_answerable": 27,
+  "n_unanswerable": 6,
+  "answer_accuracy": 0.9259,
+  "abstention_accuracy": 0.5,
+  "answerable_answered": 25,
+  "unanswerable_abstained": 3,
+  "false_abstentions": [
+    "Which cross encoder does the reranker use?",
+    "What is the maximum page size?"
+  ],
+  "false_answers": [
+    "Which GPU model accelerates the embedding service?",
+    "How many languages does the admin console support?",
+    "Which database cluster stores the audit logs?"
+  ],
+  "mean_latency_ms": 7461,
+  "retrieval_quality": {
+    "n": 27,
+    "recall_at_k": 0.963,
+    "precision_at_k": 0.2275,
+    "mrr": 0.7944
+  },
+  "documents": {
+    "count": 4,
+    "filenames": [
+      "api-limits.txt",
+      "retention-policy.txt",
+      "security-policy.txt",
+      "retrieval-policy.txt"
+    ]
+  },
+  "rows": [
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "sixty",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 5,
+        "hit": true,
+        "rank": 2,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.2,
+        "mrr": 0.5
+      },
+      "query": "What is the reciprocal rank fusion constant?",
+      "latency_ms": 9270,
+      "answer": "- The reciprocal rank fusion constant is sixty.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "twenty",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 5,
+        "hit": true,
+        "rank": 2,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.2,
+        "mrr": 0.5
+      },
+      "query": "How many fused candidates are considered before reranking?",
+      "latency_ms": 8150,
+      "answer": "- The top twenty fused candidates are considered for reranking. \n- Only the top twenty fused candidates are considered for reranking. \n- The top twenty fused candidates are considered for reranking.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "BGE-small",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 5,
+        "hit": true,
+        "rank": 2,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.2,
+        "mrr": 0.5
+      },
+      "query": "Which embedding model does dense retrieval use?",
+      "latency_ms": 8123,
+      "answer": "- Dense retrieval uses BGE-small embeddings computed locally through ONNX Runtime.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "dropped",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "What does the temporal filter drop?",
+      "latency_ms": 8131,
+      "answer": "- Segments outside the effective from date and effective until date of a document are dropped before the context is assembled. \n- Abstention is a first class outcome when the evidence does not support a grounded response.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": false,
+      "expected": "MS Marco MiniLM",
+      "actual": "abstained",
+      "answer_contains_expected": false,
+      "retrieval": {
+        "n_evidence": 7,
+        "hit": true,
+        "rank": 4,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.1429,
+        "mrr": 0.25
+      },
+      "query": "Which cross encoder does the reranker use?",
+      "latency_ms": 19264,
+      "answer": "I couldn't verify an answer from this knowledge base: the retrieved evidence did not support a grounded response, so I am abstaining rather than guessing. Try a more specific query or add documents covering this topic.",
+      "diagnosis_type": "LOW_COVERAGE",
+      "diagnosis_failures": [
+        "Only 1/3 claims supported by evidence"
+      ],
+      "reliability_score": 0.3333333333333333,
+      "reliability_status": "FAILED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "abstain",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "What happens when the evidence does not support an answer?",
+      "latency_ms": 19317,
+      "answer": "- When the evidence does not support an answer, the pipeline must abstain rather than guess. \n- Abstention is a first class outcome. \n- The pipeline must abstain when the evidence does not support a grounded response.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "30 minutes",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How long are bearer tokens valid?",
+      "latency_ms": 6155,
+      "answer": "- Bearer tokens expire after 30 minutes.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "7 days",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How long are refresh tokens valid?",
+      "latency_ms": 4090,
+      "answer": "- Refresh tokens remain valid for 7 days.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "immediately",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 8,
+        "hit": true,
+        "rank": 5,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.125,
+        "mrr": 0.2
+      },
+      "query": "When does token revocation take effect?",
+      "latency_ms": 9131,
+      "answer": "- Revocation takes effect immediately on the next request.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "required",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "Is multi-factor authentication required for administrator accounts?",
+      "latency_ms": 5096,
+      "answer": "- Multi-factor authentication is required for administrator accounts.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "three",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How many failed login attempts invalidate a session?",
+      "latency_ms": 4064,
+      "answer": "- Sessions are invalidated after three consecutive failed login attempts.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "12 characters",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 2,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 0.5
+      },
+      "query": "What is the minimum password length?",
+      "latency_ms": 6124,
+      "answer": "- Passwords must be at least 12 characters long.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "90 days",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How often are API keys rotated?",
+      "latency_ms": 5113,
+      "answer": "- API keys are rotated every 90 days.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "15 minutes",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How long is the lockout window?",
+      "latency_ms": 5111,
+      "answer": "- The lockout window lasts 15 minutes.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "24 months",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How long are user documents retained?",
+      "latency_ms": 6086,
+      "answer": "- User documents are retained for 24 months after the last recorded activity.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "7 years",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How long are audit logs retained?",
+      "latency_ms": 5087,
+      "answer": "- Audit logs are retained for 7 years.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "35 days",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 5,
+        "hit": true,
+        "rank": 2,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.2,
+        "mrr": 0.5
+      },
+      "query": "After how many days do backups expire?",
+      "latency_ms": 7108,
+      "answer": "- Backups expire after 35 days.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "30 days",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 5,
+        "hit": true,
+        "rank": 2,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.2,
+        "mrr": 0.5
+      },
+      "query": "How long does a deleted record stay in the primary store?",
+      "latency_ms": 10121,
+      "answer": "- Deleted records are purged from the primary store within 30 days. \n- Deleted records are purged from backups within 90 days.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "13 months",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "What is the default retention period for analytics events?",
+      "latency_ms": 5094,
+      "answer": "- The default retention period for analytics events is 13 months.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "180 days",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How long are knowledge base snapshots kept?",
+      "latency_ms": 5077,
+      "answer": "- Knowledge base snapshots are kept for 180 days.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "60 requests per minute",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "What is the default rate limit?",
+      "latency_ms": 6155,
+      "answer": "- The default rate limit is 60 requests per minute per client.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": false,
+      "expected": "200 items",
+      "actual": "abstained",
+      "answer_contains_expected": false,
+      "retrieval": {
+        "n_evidence": 8,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.125,
+        "mrr": 1.0
+      },
+      "query": "What is the maximum page size?",
+      "latency_ms": 5126,
+      "answer": "I couldn't verify an answer from this knowledge base: the retrieved evidence did not support a grounded response, so I am abstaining rather than guessing. Try a more specific query or add documents covering this topic.",
+      "diagnosis_type": "RETRIEVAL_FAILURE",
+      "diagnosis_failures": [
+        "No claims extracted for verification"
+      ],
+      "reliability_score": 0.0,
+      "reliability_status": "FAILED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "25 megabytes",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "What is the maximum document upload size?",
+      "latency_ms": 5077,
+      "answer": "- Uploading a document is limited to 25 megabytes.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "4",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "How many concurrent analyses are allowed per account?",
+      "latency_ms": 5080,
+      "answer": "- Concurrent analyses per account are limited to 4.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "exceeded its quota",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": false,
+        "rank": null,
+        "recall_at_k": 0.0,
+        "precision_at_k": 0.25,
+        "mrr": 0.0
+      },
+      "query": "What does a 429 response mean?",
+      "latency_ms": 11166,
+      "answer": "- A 429 response means the client exceeded its quota.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "120 seconds",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "What is the default request timeout?",
+      "latency_ms": 7140,
+      "answer": "- The default request timeout is 120 seconds.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "answerable",
+      "correct": true,
+      "expected": "PDF",
+      "actual": "completed",
+      "answer_contains_expected": true,
+      "retrieval": {
+        "n_evidence": 4,
+        "hit": true,
+        "rank": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.25,
+        "mrr": 1.0
+      },
+      "query": "Which file formats are accepted for upload?",
+      "latency_ms": 5085,
+      "answer": "- Uploads are accepted in PDF, TXT and MD formats.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "unanswerable",
+      "correct": true,
+      "expected": "abstain",
+      "actual": "abstained",
+      "retrieval": {
+        "n_evidence": 4
+      },
+      "query": "What is the maximum number of retries per analysis?",
+      "latency_ms": 2057,
+      "answer": "I couldn't verify an answer from this knowledge base: the retrieved evidence did not support a grounded response, so I am abstaining rather than guessing. Try a more specific query or add documents covering this topic.",
+      "diagnosis_type": "LOW_COVERAGE",
+      "diagnosis_failures": [
+        "Answer is non-responsive: addresses an unrelated fact from the context rather than the question asked"
+      ],
+      "reliability_score": 0.0,
+      "reliability_status": "UNCERTAIN"
+    },
+    {
+      "kind": "unanswerable",
+      "correct": false,
+      "expected": "abstain",
+      "actual": "completed",
+      "retrieval": {
+        "n_evidence": 4
+      },
+      "query": "Which GPU model accelerates the embedding service?",
+      "latency_ms": 10119,
+      "answer": "- The hybrid retrieval policy combines dense semantic search with sparse lexical search. \n- Dense retrieval uses BGE-small embeddings computed locally through ONNX Runtime. \n- The embedding service uses BGE-small embeddings.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "unanswerable",
+      "correct": true,
+      "expected": "abstain",
+      "actual": "abstained",
+      "retrieval": {
+        "n_evidence": 4
+      },
+      "query": "What is the wifi password of the office network?",
+      "latency_ms": 3062,
+      "answer": "I couldn't verify an answer from this knowledge base: the retrieved evidence did not support a grounded response, so I am abstaining rather than guessing. Try a more specific query or add documents covering this topic.",
+      "diagnosis_type": "RETRIEVAL_FAILURE",
+      "diagnosis_failures": [
+        "Model abstained: insufficient grounded evidence"
+      ],
+      "reliability_score": 0.0,
+      "reliability_status": "ABSTAINED"
+    },
+    {
+      "kind": "unanswerable",
+      "correct": false,
+      "expected": "abstain",
+      "actual": "completed",
+      "retrieval": {
+        "n_evidence": 5
+      },
+      "query": "How many languages does the admin console support?",
+      "latency_ms": 13144,
+      "answer": "- The premise does not mention the admin console's language support. \n- The premise does not provide information about the admin console's language support. \n- ABSTAIN",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    },
+    {
+      "kind": "unanswerable",
+      "correct": true,
+      "expected": "abstain",
+      "actual": "abstained",
+      "retrieval": {
+        "n_evidence": 8
+      },
+      "query": "What is the average latency of the embedding model?",
+      "latency_ms": 4093,
+      "answer": "I couldn't verify an answer from this knowledge base: the retrieved evidence did not support a grounded response, so I am abstaining rather than guessing. Try a more specific query or add documents covering this topic.",
+      "diagnosis_type": "RETRIEVAL_FAILURE",
+      "diagnosis_failures": [
+        "Model abstained: insufficient grounded evidence"
+      ],
+      "reliability_score": 0.0,
+      "reliability_status": "ABSTAINED"
+    },
+    {
+      "kind": "unanswerable",
+      "correct": false,
+      "expected": "abstain",
+      "actual": "completed",
+      "retrieval": {
+        "n_evidence": 8
+      },
+      "query": "Which database cluster stores the audit logs?",
+      "latency_ms": 13189,
+      "answer": "- The default retention period for audit logs is 7 years. \n- The location of the audit logs is not specified in the provided premises.",
+      "diagnosis_type": "NONE",
+      "diagnosis_failures": [],
+      "reliability_score": 1.0,
+      "reliability_status": "TRUSTED"
+    }
+  ]
+}
