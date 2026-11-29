@@ -94,10 +94,10 @@ export async function openAnalysisStream(analysisId, { onEvent, onError, onCompl
   // Mint a short-lived ticket — keeps the JWT out of the URL entirely.
   let streamUrl
   try {
-    const ticketRes = await api.post(`/api/v1/analyses/${analysisId}/stream-ticket`)
+    const ticketRes = await api.post(`/api/v1/analyses/${encodeURIComponent(analysisId)}/stream-ticket`)
     const ticket = ticketRes.data?.ticket
     if (!ticket) throw new Error('Stream ticket endpoint returned no ticket')
-    streamUrl = `${API_BASE_URL}/api/v1/analyses/${analysisId}/stream?ticket=${encodeURIComponent(ticket)}`
+    streamUrl = `${API_BASE_URL}/api/v1/analyses/${encodeURIComponent(analysisId)}/stream?ticket=${encodeURIComponent(ticket)}`
   } catch (err) {
     onError?.(err)
     return null

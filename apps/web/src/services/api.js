@@ -23,23 +23,23 @@ function unwrap(response) {
 // ─── Knowledge Bases ──────────────────────────────────────────────────────────
 const kbServiceBase = {
   list: () => api.get('/api/v1/knowledge-bases'),
-  get: (id) => api.get(`/api/v1/knowledge-bases/${id}`),
+  get: (id) => api.get(`/api/v1/knowledge-bases/${encodeURIComponent(id)}`),
   create: (body) => api.post('/api/v1/knowledge-bases', body),
-  delete: (id) => api.delete(`/api/v1/knowledge-bases/${id}`),
+  delete: (id) => api.delete(`/api/v1/knowledge-bases/${encodeURIComponent(id)}`),
 
-  getDocument: (docId) => api.get(`/api/v1/documents/${docId}`),
+  getDocument: (docId) => api.get(`/api/v1/documents/${encodeURIComponent(docId)}`),
 
   uploadDocument: (kbId, file) => {
     const form = new FormData()
     form.append('file', file)
-    return api.post(`/api/v1/knowledge-bases/${kbId}/documents`, form)
+    return api.post(`/api/v1/knowledge-bases/${encodeURIComponent(kbId)}/documents`, form)
   },
 
   listDocuments: (kbId) =>
-    api.get(`/api/v1/knowledge-bases/${kbId}/documents`),
+    api.get(`/api/v1/knowledge-bases/${encodeURIComponent(kbId)}/documents`),
 
   deleteDocument: (docId) =>
-    api.delete(`/api/v1/documents/${docId}`),
+    api.delete(`/api/v1/documents/${encodeURIComponent(docId)}`),
 }
 
 // Wrap with retry for read operations, no retry for mutations.
@@ -68,12 +68,12 @@ export const kbService = {
 // ─── Analyses ──────────────────────────────────────────────────────────────────
 const analysisServiceBase = {
   create: (body) => api.post('/api/v1/analyses', body),
-  get: (id) => api.get(`/api/v1/analyses/${id}`),
+  get: (id) => api.get(`/api/v1/analyses/${encodeURIComponent(id)}`),
   list: () => api.get('/api/v1/analyses'),
-  claims: (id) => api.get(`/api/v1/analyses/${id}/claims`),
-  evidence: (id) => api.get(`/api/v1/analyses/${id}/evidence`),
-  trace: (id) => api.get(`/api/v1/analyses/${id}/trace`),
-  detail: (id) => api.get(`/api/v1/analyses/${id}/detail`),
+  claims: (id) => api.get(`/api/v1/analyses/${encodeURIComponent(id)}/claims`),
+  evidence: (id) => api.get(`/api/v1/analyses/${encodeURIComponent(id)}/evidence`),
+  trace: (id) => api.get(`/api/v1/analyses/${encodeURIComponent(id)}/trace`),
+  detail: (id) => api.get(`/api/v1/analyses/${encodeURIComponent(id)}/detail`),
 }
 
 // Analysis creation: one attempt. A retry would start a second run of the

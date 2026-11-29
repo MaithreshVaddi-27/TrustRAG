@@ -67,7 +67,7 @@ export function ResultsPanel({
     setExportError('')
     try {
       const data = await api
-        .get(`/api/v1/analyses/${analysis.id}/export?format=jsonld`)
+        .get(`/api/v1/analyses/${encodeURIComponent(analysis.id)}/export?format=jsonld`)
         .then((r) => r.data)
       const blob = new Blob([JSON.stringify(data, null, 2)], {
         type: 'application/ld+json',

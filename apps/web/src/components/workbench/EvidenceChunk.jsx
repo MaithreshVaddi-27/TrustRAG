@@ -101,9 +101,7 @@ export default function EvidenceChunk({ chunk, rank, onCopy, isCopied }) {
         <div
           className={clsx(
             'break-words border-l pl-3 text-[var(--size-body-sm)] leading-relaxed',
-            isWeb
-              ? 'border-[color:var(--rule-strong)] text-silver-300'
-              : 'border-[color:var(--rule-strong)] text-silver-300',
+            'border-[color:var(--rule-strong)] text-silver-300',
           )}
         >
           {displayedText}

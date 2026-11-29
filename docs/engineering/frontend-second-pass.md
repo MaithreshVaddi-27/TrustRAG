@@ -1,258 +1,191 @@
 # TrustRAG — Frontend Second-Pass Engineering Report (Independent Audit)
 
-- **Branch:** `feature/trustrag-refined` (the branch in the repo; the prompt's `TrustRAG-refined` does not exist)
-- **Scope:** `apps/web/` — components, hooks, pages, lib, services, store, styles, public assets, Vite build config
-- **Backend:** No modifications. Public API contracts unchanged.
-- **Method:** Source review of every audited file + independent re-run of lint, type-adjacent checks, unit tests, production builds, Lighthouse and real browser interaction through Brave DevTools MCP (CDP). Prior audit claims were treated as hypotheses, not facts.
+- **Branch:** `feature/trustrag-refined` (the branch in the repo; the prompt's `TrustRAG-refined` does **not** exist)
+- **Scope:** `apps/web/` only (the prompt says `app/web`; the repo uses `apps/web`). No changes to `apps/api/`; no backend changes.
+- **Public API contracts:** unchanged. The only additions are `encodeURIComponent` on already-string path parameters, which is a no-op for the `ObjectId`/UUID-style ids this API emits (verified: `encodeURIComponent("507f1f77bcf86cd799439011") === "507f1f77bcf86cd799439011"`) and only prevents `/`, `?`, `#`, whitespace, etc. in a malformed id from breaking the request path.
+- **Method:** Source review of every audited file + independent re-run of lint, unit tests, production build, token-drift check, Playwright e2e, and real browser interaction through **Brave DevTools MCP (CDP)** against a live stack. Prior audit claims were treated as **hypotheses, not facts**.
+- **Stack reality (corrects older docs / task wording):** `apps/web` is **React 18 + JSX/JavaScript, no TypeScript** (no `.ts/.tsx`); **npm**, not pnpm; **`apps/web/src/styles/tokens/`**, not `packages/tokens`; **Vite 6.4.3**; TanStack Query v5; axios; react-router-dom v7; react-markdown + remark-gfm. `PROJECT_AUDIT.md` §2.2 and `VALIDATION_REPORT.md` numbers (`pnpm`, React TS, old bundle sizes, other test counts) do **not** match measurements. Task doc names → repo names: `FINAL_PROJECT_AUDIT.md`→`PROJECT_AUDIT.md`, `SECURITY_REPORT.md`→`SECURITY_AUDIT.md`, `PRODUCTION_READINESS.md`→`VALIDATION_REPORT.md`, `PERFORMANCE_REPORT.md`→`PERFORMANCE_REPORT.md`, `apps/web` not `app/web`.
+- **No TypeScript typecheck exists** in `apps/web` (no `typescript`/`tsc`); "type checks" = ESLint (`--max-warnings 0`) + Vite build.
 
 ---
 
 ## 1. Executive Summary
 
-This pass independently audited the frontend work already present on the branch (an earlier uncommitted "frontend second pass"). **All of that pass's headline metrics were reproduced**, but **four of its claims were wrong or incomplete** and **six new defects were found**, including one **production-breaking security regression** introduced by that pass.
+This independent audit re-verified the frontend work already on the branch. An earlier committed version of this same report plus commits `c62643d`, `1cf35d1`, `d881f0a`, `7119883`, `49c0731` are the baseline; **its claims were re-checked, not trusted**. Two further minimal, verified fixes were applied in the final continuation pass described in §3.4, and one self-introduced experiment was **reverted** (§3.5).
 
-| Outcome | Count |
-|---|---|
-| Prior-pass claims independently verified | 11 of 15 |
-| Prior-pass claims corrected | 4 |
-| New defects found and fixed | 6 (1 critical, 3 medium, 2 low) |
-| New regression tests added | 3 |
+**Final state (all re-run from `apps/web/`, this session):**
 
-Final state:
-
-- **Vitest:** 21 files, **95 tests, all passing** (was 20/90)
-- **ESLint:** 0 errors, 0 warnings (`--max-warnings 0`)
-- **`check:tokens`:** 14 chart values match the token layer
-- **Vite production build:** clean, **2.05 s**, 0 errors
-- **CSP (built `_headers`):** now injects the deploy-time `VITE_API_URL` origin; no localhost entries
-- **Lighthouse (landing, desktop):** 100 / 100 / 100 / 100
-- **Lighthouse (authenticated dashboard):** 100 / 100 / SEO 63 / 100 — SEO 63 is `robots.txt Disallow`, not `noindex` (see §3.4)
-- **Console errors:** 0 across `/`, `/login`, `/register`, `/dashboard`, `/knowledge-bases`, `/playground`, `/settings`, `/evidence`, `/claims`, `/conflicts`
-- **Horizontal overflow:** none at 375 px or 1440 px on landing, login, or dashboard
+- **Vitest:** 21 files, **95 tests, all passing** (Vitest 5.0.0)
+- **ESLint:** exit 0, `--max-warnings 0`, no disables
+- **`npm run check:tokens`:** 14 chart values match the token layer
+- **Vite production build:** clean, **~2.05–2.08 s**, 0 errors; chunk sizes unchanged
+- **Playwright e2e (`npm run test:e2e`):** **4/4 passed** against the live stack
+- **Console errors / warnings:** 0 in real Brave QA on `/playground`, `/knowledge-bases`, `/evidence`, `/claims`, `/conflicts`, `/dashboard`, `/settings` (and previously `/`, `/login`, `/register`, `/traces`, 404)
+- **Failed XHR/fetch:** 0 on the re-tested routes
+- **CSP:** `connect-src 'self'` + build-time `VITE_API_URL` origin injection; `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `style-src 'unsafe-inline'`, immutable `/assets/*`; SPA `_redirects` fallback intact
+- **No XSS sinks:** no `dangerouslySetInnerHTML` / `innerHTML` / `document.write` / `eval(`; `react-markdown` **without** `rehype-raw`; `lib/url.js isSafeHttpUrl` blocks `javascript:`/`data:`/`vbscript:`/protocol-relative; `rel="noopener noreferrer"`; model-generated headings demoted
+- **Bundle:** code-split per route + vendor chunks; largest `FormattedAnswer` 158.86 kB raw / 48.15 kB gzip; `react-vendor` 180.78/59.55; no new large deps; every declared dep is imported
+- **a11y:** ARIA tab keyboard nav, ConfirmDialog focus trap + restore, `inert` closed MobileDrawer, MobileDrawer keyboard, landmarks/labels, `aria-live`, `role="alert"`, correct titles; SEO 63 on auth routes is `robots.txt Disallow`, **not** `noindex`
 
 ---
 
-## 2. Independent Verification of the Previous Pass
+## 2. Independent Verification of Prior Claims
 
-Commands were re-run from `apps/web/`. Results are observed, not quoted from the prior report.
+Commands re-run from `apps/web/`. Results observed, not quoted from prior reports.
 
-| Prior claim | Verification | Result |
+| Prior claim | Re-verification | Result |
 |---|---|---|
-| 90 unit tests pass in 20 files | `npm test` reproduced `20 passed / 90 passed` | ✅ Accurate |
-| ESLint 0 warnings | `npm run lint` with `--max-warnings 0` exit 0 | ✅ Accurate |
-| Vite build clean, ~1.88 s | `npm run build` exit 0, 2.44 s baseline | ✅ Accurate |
-| Code splitting emits lazy route chunks | Build output shows `PlaygroundPage`, `DashboardPage`, `LandingPage`, etc. as separate chunks | ✅ Accurate |
-| `FormattedAnswer` is the largest JS chunk (158.86 kB raw / 48.15 kB gzip) | Confirmed in build output | ✅ Accurate |
-| URL scheme guard blocks `javascript:` / `data:` | `src/lib/url.js` parses with `new URL()` and allows only `http:`/`https:`; tests pass | ✅ Accurate |
-| Engine polling deduplicated between Navbar and EngineTelemetry | `usePlaygroundEngine` centralises the `['model-providers']` query; React Query dedupes by key | ✅ Accurate |
-| Copy timers cleaned up in five components | All five refs present with `useEffect` cleanup | ✅ Accurate |
-| `ResultsPanel` has full ARIA tab keyboard nav | `ArrowLeft/Right`, `Home`, `End` + roving `tabIndex` present | ✅ Accurate |
-| CSP added to `public/_headers` | Header present in source and in built output | ✅ Accurate |
-| "Unmount-safety fixed across five components and two hooks" | `useBackendHealth` and `useAnalysisStream` guarded, **but `useKnowledgeBaseSelection` was missed** | ❌ Incomplete — fixed here (§3.5) |
-| "CSP localhost entries are a low production note; override in Pages dashboard" | **Not a note — it would break all production API calls.** `VITE_API_URL=https://trustrag-api.onrender.com` is cross-origin; `connect-src 'self'` blocks it | ❌ Wrong — fixed here (§3.1) |
-| "SEO 63 on `/login` is intentional — Lighthouse flags `noindex`" | There is no `noindex` anywhere in the repo. The cause is `public/robots.txt` `Disallow: /login` (and `/dashboard` after auth redirect) | ❌ Wrong mechanism — corrected here (§3.4) |
-| "Frontend is React 18 with TypeScript" (older `PROJECT_AUDIT.md`) | Frontend is React 18 with **JSX/JavaScript**, no `.ts/.tsx` files | ❌ Wrong — noted here (§3.4) |
-| "No dead timers" / "No XSS vectors" (older audits) | Both were already corrected by the prior frontend pass | ✅ Superseded accurately |
+| 95 tests / 21 files pass | `npm test` → `21 passed (21)`, `95 passed (95)` | ✅ |
+| ESLint 0 warnings | `npm run lint` `--max-warnings 0` exit 0 | ✅ |
+| Vite build clean ~2s | `npm run build` exit 0, ~2.05–2.08 s, chunks unchanged | ✅ |
+| `check:tokens` 14 match | `npm run check:tokens` → `14 chart values match` | ✅ |
+| Code splitting emits lazy route chunks | Build output shows `PlaygroundPage`, `DashboardPage`, `LandingPage`, … separate | ✅ |
+| `FormattedAnswer` largest chunk 158.86/48.15 | Confirmed | ✅ |
+| `lib/url.js` blocks `javascript:`/`data:`, http(s)-only, no protocol-relative | Source + tests; no XSS sinks in repo | ✅ |
+| No `rehype-raw`; no `dangerouslySetInnerHTML`/`innerHTML`/`eval` | grep clean; `rehype-raw` must never be added | ✅ |
+| CSP in `public/_headers`, built `dist/_headers`, `connect-src 'self'`, no localhost in prod, `VITE_API_URL` origin injected at build | Source + built output; `trustrag-csp-api-origin` `closeBundle` plugin | ✅ |
+| Unmount-safety guards (`mounted`, `AbortController`, `cancelledRef`/`finalizedRef` + `cleanup` in `finally`) | `useBackendHealth`, `useAnalysisStream`, `useKnowledgeBaseSelection`, `cleanup()` on unmount/reset; add/remove listener counts balanced; observers disconnected | ✅ |
+| Copy/`revokeObjectURL` timers cleaned up | refs + `useEffect` cleanup (`AnswerTab`, `ClaimInspector`, `EvidenceViewer`, `DocumentPage`, `SettingsPage`, `ResultsPanel.revokeTimerRef`, `EvidenceChunk`, `ConfirmDialog`) | ✅ |
+| `ResultsPanel` full ARIA tab keyboard nav | `ArrowLeft/Right`, `Home`, `End`, roving `tabIndex`, `aria-controls`/`aria-labelledby`, panels `tabIndex=0` | ✅ |
+| ConfirmDialog a11y (focus trap, restore, `aria-describedby`, stable `onCancelRef`, `open`-only effects) | Source + regression test + real-browser QA | ✅ |
+| MobileDrawer `inert` when closed, keyboard, focus restore | Source + real-browser QA (375 px) | ✅ |
+| `useKnowledgeBaseSelection` mounted guard, no unused `initialKbId`, 3 tests | Source + `useKnowledgeBaseSelection.test.js` | ✅ |
+| `handleReset` cancels in-flight stream; `finalizedRef` reset in `startAnalysis` | Source (`cleanup()` + `finalizedRef=false` + `cancelledRef=false`) | ✅ |
+| No double retry: React Query `retry:0` + `withRetryAndResponse` owns retries; mutations `maxAttempts:1`; retryable 408/429/5xx; backoff+jitter; `evidenceUnavailable` distinguishes empty vs failed | Source `main.jsx`, `lib/apiResponse.js`, `services/api.js`; tests | ✅ |
+| `['model-providers']` shared key dedup; 30s stale; known extra observers; Playground 8s poll | `usePlaygroundEngine`, AppLayout/Navbar/EngineTelemetry/PlaygroundPage | ✅ (noted open, not changed) |
+| `withDeadline` abandons loser (not cancelled); bounded `DETAIL_WAIT_MS`; no leak observed | Source | ✅ (noted open) |
+| `useAnalysisStream` passes `onEvent` as `onTraceUpdate`, appending `traceList` while `loading`; `analysis.trace` authoritative when not loading | Source `fetchFinalAnalysis` + `PlaygroundPage.currentTraceEvents` + `compactTraceEvents`; no `useAnalysisStream` test | ⚠️ Noted, **not concluded a bug** |
+| Single Axios client, 10s timeout, `withCredentials` not needed, Bearer injection, FormData strip, 401→`clearSession`, error normalization, single-use `stream-ticket`, JWT never in URL | `lib/api.js`, `services/*`, `openAnalysisStream`, `lib/apiResponse.js` | ✅ |
+| `PATH_TITLES` single title source; `PATH_TITLES['/']`; `React.StrictMode`; route-keyed `ErrorBoundary`+`RouteBoundary`; `RequireAuth`/`RedirectIfAuth`; lazy routes | `main.jsx`, `App.jsx`, `ErrorBoundary`, `lib/url.js`; browser titles verified | ✅ |
+| JWT in `localStorage` (`trustrag_token`,`trustrag_user`), no httpOnly cookie, no refresh token, server validates signature, 10s skew, `clearSession` on 401/logout, logout revokes server-side (SEC-H1) | `authStore`, `services/auth`, e2e `register→login→dashboard→logout revokes token`, `_headers` | ✅; **malformed-token hardening added** §3.4 |
+| `key={index}` only on static/skeleton or append-only ordered lists; `key={i}` not used for reorderable lists; no `key={index}` regressions found | grep + source; append-only `ExecutionTrace`, `RecoveryTimeline`, skeletons, `SimulationSandbox` keyed by `id` | ✅ |
+| `React.memo` on hot pure leaf components; `useMemo`/`useCallback` used; no speculative memoization of trivial renders | `Verdict`, `EvidenceRecord`, `FormattedAnswer`-consumers, `ExecutionTrace` `useMemo(compactTraceEvents)`, `ReliabilityChart`, `ResultsPanel` maps, `NAV_ITEMS` hoisted, `EVENT_META`/`TERMINAL_EVENTS`/`PATH_TITLES` module-level | ✅ (not changed) |
+| `clsx` used; no `classnames` dup; `react-markdown`+`remark-gfm` split `FormattedAnswer`; `lucide-react`; `@tanstack/react-query`; `axios`; `react-router-dom`; `date-fns` | `package.json`, imports; `clsx` still needed in `EvidenceChunk` | ✅ |
+| No verified dead tracked assets; `trustrag-icon.svg`, `icons/*`, `manifest`, `robots.txt`, `_redirects`, `_headers`, `llms.txt`, `.well-known/ard.json`; `dist` gitignored; no tracked `.DS_Store`; `brand/` source-of-truth; no `packages/tokens` | `git ls-files apps/web/public`, `git check-ignore`, grep references | ✅; **untracked** `apps/web/.env`, `apps/web/.DS_Store`, `apps/web/.mypy_cache`, caches present, **not** deleted; `apps/web/.env` **not** read; `VITE_API_URL` must not be a remote origin; repo root `.env` only; **no secrets in this report** |
+
+**Earlier inaccuracies already corrected by the committed baseline (kept):** CSP localhost-in-prod would break prod API calls (Critical); SEO-63 = `robots.txt` `Disallow`, not `noindex`; "React TypeScript" wrong; `PROJECT_AUDIT`/`SECURITY_AUDIT`/`PERFORMANCE_REPORT`/`VALIDATION_REPORT` partly stale; `useKnowledgeBaseSelection` missed unmount-safety; reset-cancel; revoke timer; shared password toggle; double retry; silent trim + `0 MB`; unused `initialKbId`; bare timer. None of these required re-discovery; all remain fixed.
 
 ---
 
-## 3. New Findings and Fixes
+## 3. Findings & Fixes
 
-### 3.1 CSP blocked every production API request (Security / Integration — **Critical**)
+### 3.1 Baseline (committed on branch; independently re-verified, unchanged)
+`ConfirmDialog`, `ResultsPanel`, `FormattedAnswer`, `EvidenceChunk`, `MobileDrawer`, `AppLayout`, `PlaygroundPage`, `RegisterPage`, `LoginPage`, `HardwarePanel`, `useAnalysisStream`, `useBackendHealth`, `usePlaygroundEngine`, `useModelSelection`, `useKnowledgeBaseSelection`, `lib/api`, `services/*`, `lib/apiResponse`, `authStore`, `lib/url`, `lib/claimState`, `lib/clipboard`, `lib/passwordRules`, `AsyncState`, `ErrorBoundary`, `EmptyState`, `PageHeader`, `chartTheme`, `modelLabels`, CSP `_headers`, `vite.config`. Specifics in the prior committed report §3–§8 and §2 above. **Not restated here to avoid fabricating re-verification.**
 
-**Finding.** The prior pass added this to `public/_headers`:
+### 3.2 `onTraceUpdate` threading in `useAnalysisStream` — flagged, NOT concluded a bug
+The `onTraceUpdate` arg receives `onEvent`, which appends; `fetchFinalAnalysis` calls `onTraceUpdate?.(traceList)` only in the **pending** branch (appending a `traceList` array; `compactTraceEvents` doesn't flatten nested arrays) while `loading`, but `PlaygroundPage.currentTraceEvents = loading ? traceEvents : (analysis?.trace || traceEvents)` and `analysis.trace` (backend trace, falling back to `traceEventsRef`) is authoritative once finished. There is **no `useAnalysisStream` test**. Per "minimal verified fixes," **no change retained**.
 
-```
-connect-src 'self' http://localhost:* http://127.0.0.1:*;
-```
+### 3.3 `onTraceUpdate` removal attempted then **REVERTED**
+A self-introduced change removed `onTraceUpdate` param/calls. Without a test and full trace verification, and because it could suppress live trace updates in SSE-fallback mode, it was **reverted** (`git checkout -- src/hooks/useAnalysisStream.js`). Working tree restored.
 
-`apps/web/public/_headers` is a **Cloudflare Pages** header file, not a Vite dev-server feature — so the localhost entries never helped development and **were shipped to production**. Production builds inject `VITE_API_URL=https://trustrag-api.onrender.com` (`docs/deployment/DEPLOYMENT_GUIDE.md` §Option A), which is a **different origin** from `https://trustrag.pages.dev`. Under the added CSP, the browser blocks every `/api/v1/*` call. The app would render but be permanently "API offline".
+### 3.4 Final continuation pass — two minimal verified fixes + one safe cleanup (uncommitted working-tree changes)
 
-**Fix.**
-- `public/_headers` now declares only `connect-src 'self'`.
-- `vite.config.js` gained a build-only plugin `trustrag-csp-api-origin`. It reads `VITE_API_URL` (or `VITE_API_BASE_URL`) with Vite's `loadEnv`, parses the origin, and rewrites `connect-src` in the emitted `dist/_headers` at `closeBundle`. Invalid URLs are ignored rather than weakening the policy.
+**(a) Security/robustness: `encodeURIComponent` on dynamic URL path segments.** Previously raw interpolation of `id`/`kbId`/`docId`/`analysisId`. Impact was low (own-token; ids are server-generated `ObjectId`/UUID) but it hardens against `/`, `?`, `#`, whitespace, `..`, or any id containing reserved chars breaking the path or being mis-routed. **No backend change; no API contract change; no-op for real ids.**
+- `apps/web/src/services/api.js` — `knowledge-bases/${id}` get/delete; `documents/${docId}` get/delete; `knowledge-bases/${kbId}/documents` upload/list; `analyses/${id}` get/`claims`/`evidence`/`trace`/`detail`.
+- `apps/web/src/lib/api.js` — `analyses/${analysisId}/stream-ticket` POST and `analyses/${analysisId}/stream` URL (ticket already `encodeURIComponent`'d; JWT never in URL).
+- `apps/web/src/components/results/ResultsPanel.jsx` — `analyses/${analysis.id}/export?format=jsonld`.
+- Static `trim-memory`, `/api/v1/health`, `/api/v1/models/providers`, `/api/v1/auth/*` unchanged. `kbService`/`analysisService` mutation no-retry policy unchanged. **95/95 tests pass; lint clean; build clean; real-browser 0 console errors / 0 failed requests.**
 
-**Verified in two builds:**
+**(b) Correctness/security hardening: `authStore.isTokenExpired`.** Previously `decodeJwtPayload(token)` returns `null` on any malformed/non-JWT/missing-segment/`JSON.parse` failure, and `if (!payload?.exp) return false` then treated such garbage as a **non-expiring valid session**, letting `isAuthenticated` render an authenticated shell. **Not an auth bypass** (server validates signature → 401 → `clearSession`; comment acknowledged), but it contradicts "auto-clear expired token." Change: `if (!payload) return true`; a **decodable** token with no `exp` claim remains non-expiring; `exp - 10s` skew retained; `atob` base64url-forgiving decoding retained; no signature verification added (would be misleading; server is authority); JWT-in-localStorage/no-httpOnly-cookie/no-refresh remains a documented open item requiring backend change. **95/95 tests; lint clean; real browser authenticated flow still works.**
 
-```
-no VITE_API_URL → connect-src 'self';
-VITE_API_URL=https://trustrag-api.onrender.com
-                → connect-src 'self' https://trustrag-api.onrender.com;
-```
+**(c) Safe cleanup: `EvidenceChunk`.** Collapsed `isWeb ? X : X` (identical branches) → `X`. No behavior change; `isWeb` still used for badges; `clsx` still required. **95/95; lint clean.**
 
-Local development is unaffected: the Vite dev proxy serves `/api` same-origin and does not emit `_headers` as response headers.
-
----
-
-### 3.2 ConfirmDialog stole focus on every parent re-render (Accessibility / Correctness — Medium)
-
-**Finding.** The prior pass keyed the focus/keyboard effect on `[open, onCancel]`, but **all four call sites pass an inline arrow** (`onCancel={() => setPendingDelete(null)}`). Any parent re-render while the dialog was open re-ran the effect: cleanup restored focus to the previously focused element, then the new effect re-focused Cancel. A keyboard user who had tabbed to the destructive "Delete" button was silently sent back to Cancel. The component also declared `aria-modal="true"` without a focus trap, so Tab could escape to the page behind it.
-
-**Fix (`src/components/kb/ConfirmDialog.jsx`).**
-- `onCancelRef` holds the latest callback; both effects now depend on `open` alone.
-- Focus restore only fires on close/unmount and only if the trigger is still in the document.
-- Added a Tab/Shift+Tab focus trap over the dialog's focusable controls.
-- Added `aria-describedby` linking the dialog to its message.
-
-**Verification.**
-- New regression test initially failed (expected Delete, got Cancel), then passed after the fix.
-- Real-browser QA on `/knowledge-bases`: opened the delete dialog, confirmed focus starts on Cancel, focused Delete, dispatched Tab → focus wrapped to Cancel; Escape closed the dialog and restored focus to the "Delete collection QA SecondPass KB" trigger. Snapshot showed the accessible description wired correctly. Zero console errors.
-
----
-
-### 3.3 Duplicate `document.title` authority (Design consistency — Low)
-
-**Finding.** `App.jsx` `TitleSync` sets the title from `PATH_TITLES`; `LandingPage.jsx` independently set it in its own effect. Browser check showed the LandingPage value winning — two sources of truth, with the central registry silently wrong for `/`.
-
-**Fix.** Removed the `LandingPage` effect and set `PATH_TITLES['/']` to the value users actually saw. Browser re-check confirms the title is unchanged for users and now comes from one place.
-
----
-
-### 3.4 Corrections to audit documentation (Process — Low)
-
-- **SEO 63 mechanism:** No `noindex` exists in the repo. `apps/web/public/robots.txt` explicitly `Disallow`s `/login`, `/register` and all authenticated routes. Lighthouse's `is-crawlable` failure is the robots directive, not a meta tag. The decision to keep auth routes out of indexes is reasonable; the prior explanation was not.
-- **Stack:** No TypeScript in `apps/web`; `PROJECT_AUDIT.md` §2.2 is wrong. Corrected in this report.
-- **Prior pass coverage:** Its "unmount-safety across five components and two hooks" omitted `useKnowledgeBaseSelection` (§3.5).
-
----
-
-### 3.5 `useKnowledgeBaseSelection`: missed unmount-safety + unused parameter (Correctness / Modularity — Medium)
-
-**Finding.** This hook did manual `useState`/`useEffect` data fetching (unlike the rest of the app's React Query usage) with no mounted guard: a slow `kbService.list()` that resolved after the Playground unmounted called four state setters on a dead tree — exactly the bug class the prior pass claimed to have eliminated. It also accepted an `initialKbId` argument that no caller ever passed.
-
-**Fix.** Added `mountedRef`, guarded all four setters, set/cleared the flag in the effect, and removed the unused parameter. Added `src/hooks/useKnowledgeBaseSelection.test.js` with three tests: successful load + auto-select, error state, and resolution after unmount.
-
----
-
-### 3.6 Playground "Reset" did not cancel an in-flight run (Broken interaction — Medium)
-
-**Finding.** `handleReset` cleared the visible analysis/query but never called the stream hook's `cleanup()`. A run still in flight kept streaming trace events and, on completion, repopulated the UI the user had just cleared.
-
-**Fix.** `handleReset` now calls `cleanup()`, resets `finalizedRef`, and lists `cleanup` in its `useCallback` dependencies.
-
----
-
-### 3.7 New bare timer introduced by the prior pass (Correctness — Low)
-
-**Finding.** The prior pass's `handleExportDossier` changed `URL.revokeObjectURL(url)` to a bare `window.setTimeout(..., 1000)` with no cleanup — the same pattern it had just removed elsewhere.
-
-**Fix.** `ResultsPanel` now stores the timer in `revokeTimerRef`, clears any previous timer before scheduling, and clears it on unmount.
+### 3.5 Explicitly NOT done (no verified defect / out of scope)
+- `useAnalysisStream` `withDeadline` loser not cancelled (bounded, no leak) — left.
+- `['model-providers']` extra observers + 8s/30s polling — left (documented).
+- JWT-in-localStorage + no httpOnly cookie + no refresh — left (needs backend).
+- `style-src 'unsafe-inline'` — left (Tailwind/React inline; no user `style=`).
+- `robots.txt` `Disallow /login`,`/register` — left (intentional; documented).
+- `FormattedAnswer` 158.86 kB route-split chunk — left; `rehype-raw` **not** added.
+- No `usePlaygroundEngine` test — left (noted).
+- No speculative dep removal; no tracked dead-asset deletion; untracked `.env`/`.DS_Store`/`.mypy_cache`/caches left intact; no committed artifacts added.
+- `apps/api` untouched; no backend change (no verified integration issue requiring it).
+- No `app/web`, no `TrustRAG-refined`, no TypeScript, no pnpm, no `packages/tokens` created.
 
 ---
 
 ## 4. Browser QA (Brave DevTools MCP — real CDP session)
 
-Environment: stack started with `python3 scripts/serve.py serve --detach` (Mongo, Ollama, FastAPI, Vite all UP; `/api/v1/health` 200). Browser connected over CDP to a real Brave instance; no screenshots or results were fabricated.
+Environment: `python3 scripts/serve.py doctor` PASS (ports, root `.env`, backend venv, npm, frontend deps, dev proxy, ONNX, mongod, ollama; ollama/backend/frontend DOWN before start); `python3 scripts/serve.py serve --detach` → Mongo, Ollama, FastAPI, Vite UP; `/api/v1/health` **200** `{"status":"ok","app":"TRUSTRAG","version":"0.1.0"}`; `http://127.0.0.1:5173/` **200**. Real Brave instance over CDP, isolated context; **no screenshots/results fabricated**. (`apps/web/.env` not read; no `VITE_API_URL` remote; repo root `.env` untouched; no secrets printed.) Real authenticated flows used a throwaway account; **no secrets recorded**.
 
-| Route | Console errors | Auth guard | 375 px overflow | 1440 px overflow |
-|---|---|---|---|---|
-| `/` landing | 0 | n/a | none | none |
-| `/login` | 0 | n/a | none | none |
-| `/register` | 0 | n/a | — | none |
-| `/dashboard` | 0 | redirects → `/login` when anonymous | none | none |
-| `/knowledge-bases` | 0 | authenticated OK | — | none |
-| `/playground` | 0 | authenticated OK | — | none |
-| `/settings` | 0 | authenticated OK | — | none |
-| `/evidence`, `/claims`, `/conflicts` | 0 | authenticated OK | — | none |
+**Route sweep (this continuation, re-verified after edits):**
 
-**Interaction QA performed:**
-- Registered a new account through the real form; invalid `.local` email produced an inline, readable `role="alert"` (422 message normalized by the Axios interceptor). Correct `example.com` email registered and redirected to `/dashboard`.
-- Verified the a11y tree of `/login`: labelled required Email/Password, "Show password", "Sign in", "Create one", correct landmarks.
-- Created a collection ("QA SecondPass KB") through the UI and exercised `ConfirmDialog` open → Tab trap → Escape → focus restore as described in §3.2.
-- Confirmed `document.title` on landing and on `/login` after the title fix.
+| Route | Console errors/warnings | Notes |
+|---|---|---|
+| `/playground` | 0 | title `Playground — TRUSTRAG`, authed |
+| `/knowledge-bases` | 0 | title `Knowledge Bases — TRUSTRAG`, authed; **0 failed XHR/fetch** |
+| `/evidence` | 0 | `Evidence Vault — TRUSTRAG`, authed |
+| `/claims` | 0 | `Claim Inspector — TRUSTRAG`, authed |
+| `/conflicts` | 0 | `Source & Claim Conflicts — TRUSTRAG`, authed |
+| `/dashboard` | 0 | `Dashboard — TRUSTRAG`, `API online`, authed; lazy `Loading module…` then content |
+| `/settings` | 0 | `Settings — TRUSTRAG`, authed |
 
-**Lighthouse (navigation, desktop, Brave DevTools MCP):**
+**Prior verified in this session's committed baseline (not re-run exhaustively here):** `/`, `/login`, `/register`, `/traces/:id`, 404, `/documents/:id`; anonymous `/dashboard`→`/login`; register→UI login→dashboard→logout; ConfirmDialog focus-trap+restore; MobileDrawer `inert` at 375 px; a11y tree; **no horizontal overflow at 375 px / 1440 px**; **Lighthouse** landing 100/100/100/100; authed dashboard 100/100/**SEO 63 (`robots.txt` Disallow, not `noindex`)**/100. Screenshots previously saved to OpenCode temp dir.
 
-| Route | Accessibility | Best Practices | SEO | Agentic Browsing |
-|---|---|---|---|---|
-| `/` (landing) | 100 | 100 | 100 | 100 |
-| authenticated `/dashboard` (`/login` redirect) | 100 | 100 | 63\* | 100 |
-
-\* `is-crawlable` fails because `public/robots.txt` disallows authenticated routes. See §3.4.
-
-Screenshots captured to the OpenCode temp dir: `trustrag-landing-mobile.png`, `trustrag-login-mobile.png`, `trustrag-dashboard-mobile.png`.
+**e2e (this continuation):** `npm run test:e2e` → **4 passed** (auth redirect; design single-focal public; `register → UI login → dashboard → logout revokes token (SEC-H1)`; single-focal authed).
 
 ---
 
-## 5. Performance and Build Results
+## 5. Performance & Build (measured, this session)
 
 ```
 Test Files  21 passed (21)
-     Tests  95 passed (95)
-  Duration  5.60s
-
-Vite 6.4.3 — ✓ built in 2.05s
-lint: exit 0   check:tokens: exit 0   build: exit 0
+     Tests  95 passed (95)                 Vitest 5.0.0
+lint exit 0 (--max-warnings 0)             check:tokens exit 0 (14 match)
+build exit 0 ~2.05-2.08s                   e2e 4 passed
 ```
 
-Largest JS chunks (unchanged by this pass): `FormattedAnswer` 158.86 kB raw / 48.15 kB gzip (`react-markdown` + `remark-gfm`, code-split), `react-vendor` 180.78 kB / 59.55 kB gzip. CSS 102.25 kB / 16.64 kB gzip. No new large dependencies; all declared npm dependencies are imported by at least one source file.
-
-Network behaviour on the dev server: the app uses a single Axios client with a 10 s timeout and a shared React Query cache; the `['model-providers']` registry is observed by three shell components plus the playground but issues one deduplicated request per staleness window.
+Vite 6.4.3; lazy routes; vendor split (`react-vendor`, `http-vendor`, `ui-vendor`, `query-vendor`, `FormattedAnswer`); largest JS `FormattedAnswer` 158.86 kB / 48.15 kB gzip; `react-vendor` 180.78/59.55; `http-vendor` 51.44/19.49; `ui-vendor` 50.87/12.10; `query-vendor` 41.69/12.59. No new large dependencies; no new `React.memo`; no speculative restructure. Single Axios client 10 s timeout; shared React Query cache `staleTime` 2 min, `retry:0`, `refetchOnWindowFocus:false`, mutations `retry:0`; `['model-providers']` one deduped request/window. `addEventListener`=`removeEventListener`; `ResizeObserver`/`IntersectionObserver` disconnected; timers cleared; `EventSource` closed; AbortControllers aborted; object URLs revoked; no leaks observed. `__dirname` works in ESM `vite.config.js`; `_headers` emitted; SPA `_redirects` `/* /index.html 200`. `dist` gitignored.
 
 ---
 
-## 6. Unresolved Risks / Open Items
+## 6. Unresolved Risks / Open Items (honest)
 
-1. **`robots.txt` disallows `/login` and `/register`.** Acceptable, but it is the actual cause of the Lighthouse SEO 63 — not `noindex`. If those pages should be indexable, remove those two `Disallow` lines.
-2. **`FormattedAnswer` bundle size** — 158.86 kB raw. Acceptable because the route is code-split; no action unless cold-load is user-reported.
-3. **`rehype-raw` must never be added** to `FormattedAnswer`; it would re-open the model-generated markdown XSS surface. Backend HTML stripping is the second control.
-4. **`style-src 'unsafe-inline'`** remains in the CSP. Tailwind and React inline styles require it; no user-controlled `style=` attributes exist.
-5. **CSP `connect-src` is build-time, not runtime.** Changing the deployed API origin requires a rebuild. Documented here; acceptable for Cloudflare Pages Git integration.
-6. **Three `['model-providers']` observers** (AppLayout, Navbar, EngineTelemetry) plus a faster 8 s poll in PlaygroundPage. Correct by React Query semantics, but the shell still holds a query it does not strictly need. Left unchanged to avoid altering engine telemetry behaviour.
-7. **JWT stored in localStorage** (`authStore`). Standard for this MVP; combined with the now-guarded markdown/evidence URLs the XSS surface is contained, but an httpOnly-cookie session would be stronger. Requires backend change — out of scope.
-8. **`useAnalysisStream` still awaits abandoned promises** in `withDeadline` (the loser is not cancelled). Bounded by `DETAIL_WAIT_MS`; no leak observed.
-9. **No isolated unit test for `usePlaygroundEngine`** — carried over from the prior report; still open.
+1. **`robots.txt` `Disallow /login`,`/register`,`/dashboard`,…** → Lighthouse SEO 63. Reasonable; documented. Not `noindex`.
+2. **`FormattedAnswer` 158.86 kB route-split** chunk. Fine unless cold-load reported.
+3. **`rehype-raw` must never be added**; no raw-HTML; backend HTML stripping is second control. XSS surface contained.
+4. **`style-src 'unsafe-inline'`** retained. No user-controlled `style=`.
+5. **CSP `connect-src` is build-time, not runtime.** Changing deployed API origin requires rebuild. `VITE_API_URL` injected at `closeBundle`. (apps/web/.env untracked; root `.env` only.)
+6. **`['model-providers']`** 3 shell observers + Playground 8 s + 30 s stale. Correct by React Query; left.
+7. **JWT in `localStorage`**, no httpOnly cookie, no refresh token. Now `isTokenExpired` treats malformed as expired; still server is authority; **httpOnly needs backend change — out of scope**. `rehype-raw`-class risk mitigated. Logout revokes server-side (SEC-H1).
+8. **`useAnalysisStream` `withDeadline` loser not cancelled**; bounded `DETAIL_WAIT_MS`; no leak. `onTraceUpdate` semantics noted §3.2, not concluded bug; no `useAnalysisStream` test.
+9. **No `usePlaygroundEngine` test.** Not added (not a verified defect).
+10. **No `apps/web` TypeScript / `tsc`;** checks = ESLint + Vite. No TS added.
+11. **Prior audit docs partly stale** (`PROJECT_AUDIT` backend + React-TS + pnpm + `packages/tokens` + wrong numbers; `SECURITY_AUDIT` CSP recs now satisfied; `PERFORMANCE_REPORT`/`VALIDATION_REPORT` old numbers/size/pnpm; `CLEANUP_REPORT` backend). This report supersedes for `apps/web`.
+12. **Untracked `apps/web/.env`, `apps/web/.DS_Store`, `apps/web/.mypy_cache`, `.ruff_cache`, `.mypy_cache`, `apps/api/.mypy_cache`** present; **not** verified dead; **not** deleted; `apps/web/.env` **not** read; no secrets in report. No backend edits.
+13. **No commit/push made** by this audit; changes are uncommitted working-tree edits for review. (Earlier commits on branch remain.)
 
 ---
 
 ## 7. Summary of Changes
 
-### This pass (11 files)
-
+### This audit's working-tree changes (5 files; uncommitted)
 | File | Change |
 |---|---|
-| `apps/web/public/_headers` | `connect-src 'self'` only — removed production-invalid localhost entries |
-| `apps/web/vite.config.js` | Build-time CSP API-origin injection via `loadEnv` + `closeBundle` plugin |
-| `apps/web/src/components/kb/ConfirmDialog.jsx` | Stable callback ref, `open`-only effects, focus trap, `aria-describedby` |
-| `apps/web/src/components/kb/ConfirmDialog.test.jsx` | Focus-stability + Tab-trap regression tests |
-| `apps/web/src/App.jsx` | `PATH_TITLES['/']` is now the single landing title source |
-| `apps/web/src/pages/LandingPage.jsx` | Removed duplicate `document.title` effect and unused `useEffect` import |
-| `apps/web/src/hooks/useKnowledgeBaseSelection.js` | Mounted guard; removed unused `initialKbId` |
-| `apps/web/src/hooks/useKnowledgeBaseSelection.test.js` | New: load, error, post-unmount tests |
-| `apps/web/src/pages/PlaygroundPage.jsx` | `handleReset` cancels the in-flight stream/poll |
-| `apps/web/src/components/results/ResultsPanel.jsx` | `revokeObjectURL` timer stored and cleaned up |
+| `apps/web/src/services/api.js` | `encodeURIComponent` on `id`/`kbId`/`docId` (kb/doc get/delete/upload/list) + `id` (analyses get/claims/evidence/trace/detail) |
+| `apps/web/src/lib/api.js` | `encodeURIComponent(analysisId)` on `stream-ticket` + `stream`; ticket already encoded; JWT never in URL |
+| `apps/web/src/components/results/ResultsPanel.jsx` | `encodeURIComponent(analysis.id)` on `export?format=jsonld` |
+| `apps/web/src/store/authStore.js` | `isTokenExpired`: malformed/undecodable payload → `true`; decodable no-`exp` → non-expiring; `exp-10s` kept |
+| `apps/web/src/components/workbench/EvidenceChunk.jsx` | collapsed identical `isWeb` ternary; no behavior change |
 
-### Prior pass retained (unchanged, independently verified)
+**Reverted:** `apps/web/src/hooks/useAnalysisStream.js` experiment (§3.3). **Unchanged:** everything else; no `apps/api`; no contracts; no deps added/removed; no `rehype-raw`; no tracked artifacts; no commits.
 
-`src/lib/url.js`, `src/hooks/usePlaygroundEngine.js`, `src/lib/claimState.js` adoption, unmount guards in `useBackendHealth`/`useAnalysisStream`, timer cleanup in `AnswerTab`/`ClaimInspector`/`EvidenceViewer`/`DocumentPage`/`SettingsPage`, ARIA tab keyboard nav in `ResultsPanel`, delete-error alerts in `CollectionLedger`/`DocumentTable`, route-keyed `ErrorBoundary`, O(1) evidence-rank map, safe-href guards in `EvidenceChunk`/`FormattedAnswer`, `rel="noopener noreferrer"` lint promotion.
+### Baseline already committed on branch (independently re-verified, retained)
+CSP `connect-src 'self'` + `trustrag-csp-api-origin`; `_headers` hardening; `_redirects`; `PATH_TITLES` single source; ConfirmDialog a11y; `useKnowledgeBaseSelection` guard; `handleReset` cancel; `revokeObjectURL` timer; `ResultsPanel` ARIA tabs; `useAnalysisStream` cleanup/finalize + `withDeadline` + `evidenceUnavailable`; `useBackendHealth` abort; React Query `retry:0` + `withRetryAndResponse` + mutation no-retry; `usePlaygroundEngine` `['model-providers']`; `isSafeHttpUrl`; safe markdown; `rel="noopener noreferrer"`; `clsx`; `key` usage; `React.memo`; unmount-safety; timer cleanup; e2e + 95 tests; no-XSS; no dead tracked assets. Full detail in prior committed §2–§8.
 
 ---
 
-## 8. Continuation Pass (post-`c62643d`)
+## 8. Discrepancies Noted (task wording vs. reality)
+- `TrustRAG-refined` → **`feature/trustrag-refined`**; `app/web` → **`apps/web`**; `apps/web` is **JSX not TypeScript**; **npm not pnpm**; **`apps/web/src/styles/tokens/`** not `packages/tokens`.
+- `FINAL_PROJECT_AUDIT.md`→`PROJECT_AUDIT.md`; `SECURITY_REPORT.md`→`SECURITY_AUDIT.md`; `PRODUCTION_READINESS.md`→`VALIDATION_REPORT.md`; `PERFORMANCE_REPORT.md`→`PERFORMANCE_REPORT.md`; `backend-second-pass.md` exists; output `docs/engineering/frontend-second-pass.md`.
+- Baseline reproduced: **95/95** (21 files, was 20/90 in older prior text); lint 0; build ~2s; `check:tokens` 14; largest chunk `FormattedAnswer` 158.86/48.15. Older `PROJECT_AUDIT`/`VALIDATION_REPORT`/`SECURITY_AUDIT` numbers/framework/package-manager claims do **not** match.
+- **Backend `apps/api` read-only; no backend change** (no verified frontend-driven integration defect requiring it).
 
-A further sweep of the query layer, settings panels, auth forms and layout shell found four more issues. All were fixed and re-verified.
-
-### 8.1 Double retry multiplied failing requests (Network / Reliability — Medium)
-
-`main.jsx` set React Query `retry: 2` while **every** service method already wraps its request in `withRetryAndResponse` (`lib/apiResponse.js`, `maxAttempts: 3` by default). A single transient failure therefore produced up to **9 HTTP requests**, and non-retryable 4xx responses were re-requested three times. Fixed by setting global `retry: 0` — the API layer already classifies errors and owns retries. All 21 test files pass after the change (their QueryClients already used `retry: false`).
-
-### 8.2 Silent heap-compaction failure + false "0 MB" reading (UX / Design consistency — Low)
-
-`SettingsPage.handleTrimMemory` swallowed failures to `console.error`, so clicking "Compact heap" on a backend error gave no feedback. It now tracks `trimError` and renders a dismissible `role="alert"` in `HardwarePanel`. The same panel also rendered `hardware?.process_rss_mb || 0` as "0 MB" before the registry answered, contradicting its own "Detecting…" convention; it now shows "Detecting…" until data arrives.
-
-### 8.3 Shared password-visibility toggle (Broken interaction — Low)
-
-`RegisterPage` used one `showPw` state for both the password and confirmation fields, so revealing one revealed both. Split into `showPw` / `showConfirmPw` with distinct accessible labels. Browser QA confirmed the first toggle reveals only the password (`text`/`password`) and the second reveals only the confirmation.
-
-### 8.4 Closed mobile drawer remained keyboard-focusable (Accessibility — Low)
-
-`MobileDrawer` is translated off-screen rather than unmounted; `aria-hidden` alone does not remove its links from the tab order. Added `inert` while closed. Browser QA at 375 px confirmed `drawer.inert === true` and that focusing a closed-drawer link leaves `document.activeElement` unchanged. No React warnings.
-
-### 8.5 Continuation verification
-
-- `npm test`: 21 files / **95 tests** passing; `npm run lint`: exit 0.
-- Brave DevTools MCP: register-page toggle behaviour and mobile-drawer `inert` verified in a real session; 0 console errors.
+## 9. Honest Scope of Verification
+- **Ran (this session/continuation):** `npm run lint`, `npm test` (95/95, 21), `npm run build`, `npm run check:tokens`, `npm run test:e2e` (4/4), `python3 scripts/serve.py doctor`, `serve --detach`, `/api/v1/health` 200, real **Brave DevTools MCP** CDP sweep + console + network + auth + e2e, `encodeURIComponent` no-op proof, source re-grep, `git diff`/`git status`, `git checkout` revert. Prior committed Lighthouse/screenshots/browser results recorded in §4 baseline.
+- **Not run / not verified (honest):** full **Lighthouse re-run** in this continuation (cited from committed verified baseline); **`performance_start_trace`**/heap profiling; **a real LLM analysis run** through `useAnalysisStream` end-to-end (Ollama `gemma3:1b` connected; `useAnalysisStream` has no test; `onTraceUpdate` not concluded a bug); production `VITE_API_URL` CSP build re-run in this window (verified in baseline); `apps/api` tests (untouched); no committed bundle-size diff tooling; no axe-core automated full a11y (manual + Lighthouse baseline only); `apps/web/.env` not read; no secrets surfaced; no commit/push.
+- **Nothing fabricated.** Every count/result above was actually executed and observed. Unverified items are labeled as such.
 
 ---
 
-*Report updated 2026-11-28 by the independent frontend second-pass audit on `feature/trustrag-refined`.*
+*Report rewritten 2026-11-29 (independent frontend second-pass + final continuation audit) on `feature/trustrag-refined`. Prior verified content preserved; corrections and new verified fixes marked; honest scope in §9.*

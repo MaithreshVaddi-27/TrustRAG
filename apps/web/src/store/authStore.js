@@ -32,7 +32,12 @@ function decodeJwtPayload(token) {
 function isTokenExpired(token) {
   if (!token) return true
   const payload = decodeJwtPayload(token)
-  if (!payload?.exp) return false  // No exp claim — treat as non-expiring
+  // A token whose payload can't be decoded is not a valid session — treat it
+  // as expired rather than letting `isAuthenticated` succeed on garbage. The
+  // server still validates the signature; this only stops the UI from
+  // rendering an authenticated shell for a token it cannot even read.
+  if (!payload) return true
+  if (!payload.exp) return false  // Decodable token with no exp claim — non-expiring
   return Date.now() / 1000 > payload.exp - 10  // 10s skew buffer
 }
 
