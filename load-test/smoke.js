@@ -9,7 +9,15 @@
  *   - GET /api/v1/analyses          (Phase 10: authenticated analyses list read path)
  *
  * Auth is minted once in setup() and shared across VUs to stay well under the
- * per-IP auth rate ceiling; /knowledge-bases is intentionally NOT rate-limited.
+ * per-IP auth rate ceiling.
+ *
+ * NOTE (verified live, see docs/engineering/PERFORMANCE_REPORT.md §3): a GLOBAL
+ * rate limiter can still return HTTP 429 on protected routes (e.g.
+ * /knowledge-bases, /auth/register) under synthetic 10-VU flooding, and 429 on
+ * /auth/register on repeated runs. This gate does NOT hide 429s (thresholds
+ * stay strict); it only avoids *self-inflicted* setup flooding. Re-use a stable
+ * account + rate-limit headroom for a clean run:
+ *   K6_EMAIL=... K6_PASSWORD=... k6 run load-test/smoke.js
  *
  * Run locally against a live backend:
  *   k6 run load-test/smoke.js
@@ -41,24 +49,40 @@ export const options = {
 
 const API_BASE = (__ENV.API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
 
-export function setup() {
-  const email = `k6-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`
-  const register = http.post(
-    `${API_BASE}/api/v1/auth/register`,
-    JSON.stringify({ email, password: 'K6LoadTest123!', full_name: 'k6 Load Test' }),
-    { headers: { 'Content-Type': 'application/json' } }
-  )
+// Re-use a stable pre-created account across repeated runs when provided;
+// otherwise mint a fresh random one (previous behavior).
+const K6_EMAIL = __ENV.K6_EMAIL || `k6-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`
+const K6_PASSWORD = __ENV.K6_PASSWORD || 'K6LoadTest123!'
 
+function safeJson(body) {
+  try {
+    return JSON.parse(body)
+  } catch (e) {
+    return null
+  }
+}
+
+export function setup() {
+  const headers = { 'Content-Type': 'application/json' }
+  const registerBody = JSON.stringify({ email: K6_EMAIL, password: K6_PASSWORD, full_name: 'k6 Load Test' })
+  const register = http.post(`${API_BASE}/api/v1/auth/register`, registerBody, { headers })
+
+  // register=429 means a *repeated* registration is throttled (per-IP auth
+  // ceiling), NOT that authentication will fail; login below is the
+  // authoritative check. Re-using K6_EMAIL/K6_PASSWORD avoids re-registering.
   const login = http.post(
     `${API_BASE}/api/v1/auth/login`,
-    JSON.stringify({ email, password: 'K6LoadTest123!' }),
-    { headers: { 'Content-Type': 'application/json' } }
+    JSON.stringify({ email: K6_EMAIL, password: K6_PASSWORD }),
+    { headers }
   )
-  const token = JSON.parse(login.body)?.access_token
+  const token = safeJson(login.body)?.access_token
   if (!token) {
     // Fail fast: a load gate that silently runs zero requests is useless.
     throw new Error(
-      `setup() could not authenticate — register=${register.status} login=${login.status}`
+      `setup() could not authenticate — register=${register.status} login=${login.status}. ` +
+        `Hints: register=429 => per-IP auth rate ceiling on repeated runs; ` +
+        `set K6_EMAIL/K6_PASSWORD to reuse a pre-created account; ` +
+        `verify MongoDB/Qdrant + GET /api/v1/health + rate-limit headroom.`
     )
   }
   return { token }
@@ -94,7 +118,15 @@ export default function (data) {
   const kbs = http.get(`${API_BASE}/api/v1/knowledge-bases`, { headers })
   check(kbs, {
     'knowledge-bases returns 200': (r) => r.status === 200,
-    'knowledge-bases is a list': (r) => Array.isArray(JSON.parse(r.body).items ?? JSON.parse(r.body)),
+    // Still honestly FAILS on 429/401/non-JSON; just doesn't throw inside the
+    // check or double-parse. list shape: bare array OR { items: [...] }.
+    'knowledge-bases is a list': (r) => {
+      if (r.status !== 200) return false
+      const body = safeJson(r.body)
+      if (body === null) return false
+      if (Array.isArray(body)) return true
+      return Array.isArray(body.items)
+    },
   })
 
   // Phase 10: Prometheus exposition must stay cheap under load.
