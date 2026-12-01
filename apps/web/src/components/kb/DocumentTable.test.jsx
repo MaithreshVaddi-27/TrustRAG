@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import DocumentTable from './DocumentTable'
@@ -47,7 +47,36 @@ function renderTable() {
 
 describe('DocumentTable', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
+  })
+
+  it('shows a failed list separately from an empty collection and retries only the read', async () => {
+    kbService.listDocuments
+      .mockRejectedValueOnce(new Error('Unavailable'))
+      .mockResolvedValueOnce([documentWith('completed')])
+
+    renderTable()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load documents')
+    expect(screen.queryByText('No documents indexed yet')).not.toBeInTheDocument()
+    expect(screen.queryByText('0 documents')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByRole('link', { name: 'notes.txt' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(kbService.uploadDocument).not.toHaveBeenCalled()
+    expect(kbService.deleteDocument).not.toHaveBeenCalled()
+  })
+
+  it('shows the empty state after a successful empty response', async () => {
+    kbService.listDocuments.mockResolvedValue([])
+
+    renderTable()
+
+    expect(await screen.findByText('No documents indexed yet')).toBeInTheDocument()
+    expect(screen.getByText('0 documents')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('refreshes a pending document until ingestion completes', async () => {
@@ -63,6 +92,29 @@ describe('DocumentTable', () => {
       expect(screen.getByText('Indexed')).toBeInTheDocument()
     })
     expect(kbService.listDocuments.mock.calls.length).toBeGreaterThan(1)
+  })
+
+  it('shows partial indexing as a finished outcome', async () => {
+    kbService.listDocuments
+      .mockResolvedValueOnce([documentWith('pending')])
+      .mockResolvedValue([documentWith('degraded')])
+
+    renderTable()
+
+    expect(await screen.findByText('Indexing')).toBeInTheDocument()
+    expect(await screen.findByText('Partially indexed')).toBeInTheDocument()
+    expect(screen.queryByText('Indexing')).not.toBeInTheDocument()
+  })
+
+  it('stops polling when the only document is partially indexed', async () => {
+    kbService.listDocuments.mockResolvedValue([documentWith('degraded')])
+
+    renderTable()
+
+    await screen.findByRole('link', { name: 'notes.txt' })
+    const callsAfterLoad = kbService.listDocuments.mock.calls.length
+    await new Promise((resolve) => setTimeout(resolve, 80))
+    expect(kbService.listDocuments).toHaveBeenCalledTimes(callsAfterLoad)
   })
 
   it('stops polling once every document reached a terminal state', async () => {

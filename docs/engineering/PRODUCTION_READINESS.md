@@ -2,7 +2,7 @@
 
 **2026-12-01 · `feature/trustrag-refined` · Verdict: Not Ready**
 
-Local development can continue with one active API process and synthetic data. Green local suites (892 backend, 103 frontend) and the November storage probe do not establish that jobs survive restarts, deletion and indexing agree, or the release produces grounded answers within capacity. Do not promote to public, multi-tenant, or replicated production. See the [integrated audit](FINAL_PROJECT_AUDIT.md), [security report](SECURITY_REPORT.md), [performance report](PERFORMANCE_REPORT.md), and [provider evaluation](MODEL_PROVIDER_EVALUATION.md).
+Local development can continue with one active API process and synthetic data. Green local suites (892 backend, 108 frontend) and the November storage probe do not establish that jobs survive restarts, deletion and indexing agree, or the release produces grounded answers within capacity. Do not promote to public, multi-tenant, or replicated production. See the [integrated audit](FINAL_PROJECT_AUDIT.md), [security report](SECURITY_REPORT.md), [performance report](PERFORMANCE_REPORT.md), and [provider evaluation](MODEL_PROVIDER_EVALUATION.md).
 
 ## Release gates
 

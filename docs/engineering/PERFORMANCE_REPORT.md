@@ -1,6 +1,6 @@
 # TrustRAG performance report
 
-**2026-12-01 · `feature/trustrag-refined` · baseline `1e98f0c` plus working-tree fixes**
+**2026-12-01 · `feature/trustrag-refined` · `c0d1abf` and document UI follow-up**
 
 **No production capacity or speedup claim.** This pass measured local suites and a web build and reviewed historical workloads. There is no paired service-latency baseline for the December fixes. See the [integrated audit](FINAL_PROJECT_AUDIT.md), [security review](SECURITY_REPORT.md) and [release gates](PRODUCTION_READINESS.md). The November 29 report is preserved at `1e98f0c:docs/engineering/PERFORMANCE_REPORT.md`.
 

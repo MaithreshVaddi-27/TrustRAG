@@ -63,6 +63,8 @@ export default function DocumentPage() {
     enabled: !!doc?.knowledge_base_id,
   })
 
+  const isDegraded = doc?.ingestion_status === 'degraded'
+
   const handleCopy = async () => {
     const ok = await copyToClipboard(doc?.content_hash)
     if (!ok) return
@@ -187,7 +189,10 @@ export default function DocumentPage() {
                 )}
 
                 {doc?.error_message && (
-                  <div className="lx-message lx-message--alarm" role="alert">
+                  <div
+                    className={isDegraded ? 'lx-message' : 'lx-message lx-message--alarm'}
+                    role={isDegraded ? 'status' : 'alert'}
+                  >
                     <AlertTriangle
                       size={14}
                       strokeWidth={1.75}
@@ -195,7 +200,9 @@ export default function DocumentPage() {
                       aria-hidden="true"
                     />
                     <div className="min-w-0 flex-1">
-                      <span className="lx-message__title">Ingestion failed</span>
+                      <span className="lx-message__title">
+                        {isDegraded ? 'Some content could not be indexed' : 'Ingestion failed'}
+                      </span>
                       <span className="lx-message__body">{doc.error_message}</span>
                     </div>
                   </div>
@@ -275,6 +282,15 @@ function StateChip({ status }) {
       <span className="lx-chip">
         <Check size={11} strokeWidth={2} aria-hidden="true" />
         Indexed
+      </span>
+    )
+  }
+
+  if (status === 'degraded') {
+    return (
+      <span className="lx-chip">
+        <AlertTriangle size={11} strokeWidth={2} aria-hidden="true" />
+        Partially indexed
       </span>
     )
   }

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Upload, Check, AlertTriangle, FileText } from 'lucide-react'
+import AsyncState from '@/components/app/AsyncState'
 import ConfirmDialog from '@/components/kb/ConfirmDialog'
 import DocumentRow from './DocumentRow'
 import { kbService } from '@/services/api'
@@ -22,7 +23,7 @@ import { ThinkingOrbs } from '@/components/workbench/ThinkingOrbs'
 const ACCEPT = '.pdf,.txt,.md,.docx,.csv,.json,.html,.htm'
 const FORMATS = ['PDF', 'DOCX', 'MD', 'TXT', 'CSV', 'JSON', 'HTML']
 
-const TERMINAL_STATES = new Set(['completed', 'failed'])
+const TERMINAL_STATES = new Set(['completed', 'degraded', 'failed'])
 
 function isIngestionSettled(doc) {
   return TERMINAL_STATES.has(doc.ingestion_status || doc.status || 'completed')
@@ -36,7 +37,7 @@ export default function DocumentTable({ kb, pollIntervalMs = 2000 }) {
   const [deleteError, setDeleteError] = useState(null)
   const [pendingDelete, setPendingDelete] = useState(null)
 
-  const { data: documents = [], isLoading: docsLoading } = useQuery({
+  const { data: documents, isPending: docsPending, isLoadingError, refetch } = useQuery({
     queryKey: ['documents', kb.id],
     queryFn: () => kbService.listDocuments(kb.id),
     // Only the open collection is polled, and only while something is still
@@ -118,9 +119,11 @@ export default function DocumentTable({ kb, pollIntervalMs = 2000 }) {
           <span className="lx-micro">{FORMATS.join(' · ')}</span>
         </div>
 
-        <span className="lx-micro">
-          {documents.length} {documents.length === 1 ? 'document' : 'documents'}
-        </span>
+        {documents && (
+          <span className="lx-micro">
+            {documents.length} {documents.length === 1 ? 'document' : 'documents'}
+          </span>
+        )}
       </div>
 
       <div aria-live="polite">
@@ -153,11 +156,18 @@ export default function DocumentTable({ kb, pollIntervalMs = 2000 }) {
         )}
       </div>
 
-      {docsLoading ? (
+      {docsPending ? (
         <div className="flex items-center justify-center gap-2 px-4 py-8">
           <ThinkingOrbs size="sm" />
           <span className="lx-micro">Querying the document registry…</span>
         </div>
+      ) : isLoadingError ? (
+        <AsyncState
+          status="error"
+          errorTitle="Could not load documents"
+          errorMessage="Retry to load the documents in this collection."
+          onRetry={() => refetch()}
+        />
       ) : documents.length === 0 ? (
         <div className="lx-empty">
           <FileText size={20} strokeWidth={1.5} className="lx-empty__icon" aria-hidden="true" />

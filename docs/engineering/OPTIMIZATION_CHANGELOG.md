@@ -30,7 +30,23 @@ The observation filter was used before the progress case was added. Early fixtur
 | `apps/web/src/` | `components/playground/QueryPanel.jsx`, `pages/PlaygroundPage.jsx`, `pages/PlaygroundPage.test.jsx` |
 | `docs/engineering/` | `FINAL_PROJECT_AUDIT.md`, `SECURITY_REPORT.md`, `PERFORMANCE_REPORT.md`, `PRODUCTION_READINESS.md`, `MODEL_PROVIDER_EVALUATION.md`, `OPTIMIZATION_CHANGELOG.md` |
 
-**Tracked files added or removed: none.** Removed the adapter's substitute-tag branch and its unused import. No dependency or default change, deployment, commit or push.
+**Tracked files added or removed: none.** Removed the adapter's substitute-tag branch and its unused import. Committed locally as `c0d1abf`; no dependency or default change, deployment or push.
+
+## December 1 follow-up (against `c0d1abf`)
+
+| Change | Behavioral evidence |
+|---|---|
+| Show `degraded` as “Partially indexed” in the collection and detail; stop periodic list polling once every returned row is settled. | Reverting the three production-file changes brought back all three failures (3 failed, 10 passed): the table could not find the partial-indexing label, the call count rose from 2 to 5 during an 80 ms fixture window, and the detail still showed “Ingestion failed”. Both green runs passed 13/13. |
+| Distinguish a failed first document-list read from a successful empty list. | Before the patch and with only this fix reverted: `Unable to find role="alert"` (1 failed, 5 passed). Both green runs passed 6/6. Retry only reloads the list; the test sees the document row after retry and checks that neither mutation ran. A successful empty response still shows the empty state. Previously loaded rows remain visible on background refetch failure; no new warning for stale data is implemented. |
+
+The tests use the real query client with a mocked service. From the repository root: `npm --prefix apps/web test -- src/components/kb/DocumentTable.test.jsx src/pages/DocumentPage.test.jsx` (status proof) and `npm --prefix apps/web test -- src/components/kb/DocumentTable.test.jsx` (list failure proof). An initial empty-state test failure came from an unconsumed one-shot mock following the failed test; resetting mocks fixed the fixture, not production behavior.
+
+| Group | Modified tracked files |
+|---|---|
+| `apps/web/src/` | `components/kb/DocumentRow.jsx`, `components/kb/DocumentTable.jsx`, `components/kb/DocumentTable.test.jsx`, `pages/DocumentPage.jsx`, `pages/DocumentPage.test.jsx` |
+| `docs/engineering/` | `FINAL_PROJECT_AUDIT.md`, `PERFORMANCE_REPORT.md`, `PRODUCTION_READINESS.md`, `OPTIMIZATION_CHANGELOG.md` |
+
+**Tracked files added or removed: none.** No backend, dependency, API, model-default, or rate-limit change. No deployment or push. See the [audit evidence ledger](FINAL_PROJECT_AUDIT.md#evidence-ledger) for the final checks.
 
 ## November 29 record (historical, against `f04e1cc`)
 

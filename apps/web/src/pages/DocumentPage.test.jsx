@@ -164,6 +164,21 @@ describe('DocumentPage', () => {
     expect(screen.getByText('Ingestion failed')).toBeInTheDocument()
   })
 
+  it('distinguishes partial indexing from an ingestion failure', async () => {
+    kbService.getDocument.mockResolvedValue({
+      ...DOC,
+      ingestion_status: 'degraded',
+      error_message: 'OCR failed on 2 pages.',
+    })
+
+    renderPage()
+
+    expect(await screen.findByText('OCR failed on 2 pages.')).toBeInTheDocument()
+    expect(screen.queryByText('Ingestion failed')).not.toBeInTheDocument()
+    expect(screen.getByText('Partially indexed')).toBeInTheDocument()
+    expect(screen.queryByText('Processing')).not.toBeInTheDocument()
+  })
+
   it('offers a way back to the corpus ledger', async () => {
     renderPage()
 

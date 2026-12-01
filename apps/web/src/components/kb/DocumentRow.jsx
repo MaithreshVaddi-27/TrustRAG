@@ -15,6 +15,7 @@ import { ThinkingOrbs } from '@/components/workbench/ThinkingOrbs'
 const DocumentRow = memo(function DocumentRow({ doc, onDelete }) {
   const status = doc.ingestion_status || doc.status || 'completed'
   const isCompleted = status === 'completed'
+  const isDegraded = status === 'degraded'
   const isFailed = status === 'failed'
 
   const extension = (doc.filename || '').split('.').pop()?.toUpperCase() || 'FILE'
@@ -50,6 +51,11 @@ const DocumentRow = memo(function DocumentRow({ doc, onDelete }) {
             <span className="lx-chip">
               <Check size={11} strokeWidth={2} aria-hidden="true" />
               Indexed
+            </span>
+          ) : isDegraded ? (
+            <span className="lx-chip" title={doc.error_message || undefined}>
+              <AlertTriangle size={11} strokeWidth={2} aria-hidden="true" />
+              Partially indexed
             </span>
           ) : isFailed ? (
             <span

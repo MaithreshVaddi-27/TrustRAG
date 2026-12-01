@@ -1,6 +1,6 @@
 # TrustRAG final project audit
 
-**2026-12-01 · `feature/trustrag-refined` · baseline `1e98f0c` plus working-tree fixes**
+**2026-12-01 · `feature/trustrag-refined` · `c0d1abf` and document UI follow-up**
 
 **Verdict: Not Ready for public or replicated production.** The earlier local run reached authenticated browser flows. The evidence does not show that accepted jobs survive a restart, that deletion stays consistent with indexing, or that the target release can serve grounded answers within its limits. The current fixes do not change deployment topology or model defaults.
 
