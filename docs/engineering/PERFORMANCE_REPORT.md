@@ -1,29 +1,30 @@
 # TrustRAG performance report
 
-**2026-11-29 · `feature/trustrag-refined` · baseline `f04e1cc` plus working-tree fixes**
+**2026-12-01 · `feature/trustrag-refined` · baseline `1e98f0c` plus working-tree fixes**
 
-**No production capacity or speedup claim.** This audit measured local tests and builds and checked historical artifacts against their implementation. The browser session fix and Docker healthcheck do not change RAG throughput. See the [integrated audit](FINAL_PROJECT_AUDIT.md), [security review](SECURITY_REPORT.md) and [release gates](PRODUCTION_READINESS.md). The previous version is preserved at `f04e1cc:docs/engineering/PERFORMANCE_REPORT.md`.
+**No production capacity or speedup claim.** This pass measured local suites and a web build and reviewed historical workloads. There is no paired service-latency baseline for the December fixes. See the [integrated audit](FINAL_PROJECT_AUDIT.md), [security review](SECURITY_REPORT.md) and [release gates](PRODUCTION_READINESS.md). The November 29 report is preserved at `1e98f0c:docs/engineering/PERFORMANCE_REPORT.md`.
 
-## Fresh measurements
+## December measurements and historical comparisons
 
-| Check | Local result | Scope |
+| Check | Result | Scope |
 |---|---|---|
-| API: pytest | 889 passed, 10 warnings, 81.31% coverage (78% floor), 23.64 s | Earlier baseline: 880 passed, 81.30%, 18.36 s. Suite wall-clock is not service latency; workloads differ. |
-| Web: lint and Vitest | Passed, 100 tests in 23 files with two workers | Earlier patch: 97 tests in 22 files; design-token check passed then, not rerun in the final test/build chain. |
-| Web: `npm run build` | Vite 6.4.6; baseline 1.94 s, latest 2.50 s | Single samples, no demonstrated trend. |
-| Browser status polling | Synthetic slow-read regression: five calls before versus one outstanding after | Bounds overlap, not production latency or throughput. |
-| Playwright, one worker | Intermediate: 4/4 in 6.3 s. Final patch: 3/4 in 6.6 s (including auth and revocation), then 2/4 in 6.3 s. All failures were setup registration HTTP 429s. | Browser smoke, not inference, streaming or load. |
-| Loopback API and provider | Local storage ready with MongoDB and in-memory Qdrant; Ollama enumerated cached models. | Neither checks generation, verification, networked Qdrant or target ingress. Docker daemon unavailable; no end-to-end synthetic inference result. |
+| API: pytest | 892 passed, 10 warnings, 81.48% coverage (78% floor), 19.32 s | Python 3.11.15, pytest 9.2.0, Darwin. November: 889 passed, 81.31%, 23.64 s. Different test sets; these times are not service latency. |
+| Web: lint, tokens and Vitest | Passed; 14 token values matched, 103 tests in 23 files, two workers, 14.95 s | Node 24.22.1, npm 12.2.3, Vitest 5.1.2. New progress and retry checks use mocked transport; no ingress or capacity result. |
+| Web: `npm run build` | Vite 6.4.6, 2.46 s; November final build 2.50 s | Single samples, no demonstrated trend. |
+| Browser status polling | November synthetic slow-read regression: five calls before versus one outstanding after | Bounds overlap, not production latency or throughput. December verifies display of a persisted snapshot after disconnect, not an improvement in browser runtime. |
+| Ollama missing-tag path | Removes the extra catalog GET and substitute POST when the prior adapter could find a same-family tag | Source delta and mock-backed behavior only. No live latency or token-cost reduction measured. |
+| Playwright, one worker | November: 4/4, then 3/4 and 2/4; failed cases stopped at registration HTTP 429 | No December rerun. Not an inference, streaming or load test. |
+| Loopback API and provider | November storage-ready against MongoDB and in-memory Qdrant; Ollama catalog responded. December inference endpoint probes refused connections. | No fresh integrated run, end-to-end inference, Docker image boot, or target ingress test. |
 
 Selected Vite outputs (raw/gzip kB as reported by the build):
 
-| Chunk | Baseline | Latest |
+| Chunk | November final | December |
 |---|---:|---:|
 | CSS | 102.29 / 16.65 | 102.29 / 16.65 |
 | React vendor | 180.78 / 59.55 | 180.78 / 59.55 |
 | FormattedAnswer | 158.86 / 48.15 | 158.86 / 48.15 |
-| PlaygroundPage | 40.66 / 11.43 | 39.40 / 11.23 |
-| LandingPage | 44.35 / 13.48 | 44.31 / 13.50 |
+| PlaygroundPage | 39.40 / 11.23 | 39.54 / 11.27 |
+| LandingPage | 44.31 / 13.50 | 44.31 / 13.50 |
 
 These are individual code-split files, not total route bytes or measured transfer. The session fix intentionally starts with a cold cache on an explicit authentication transition, not on normal navigation. No browser timing or cache hit-rate effect was measured. Measure route fetches and rendering before splitting the answer renderer further. Build output includes sourcemaps; check serving policy at the edge.
 

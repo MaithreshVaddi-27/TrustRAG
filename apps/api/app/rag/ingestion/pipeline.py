@@ -84,13 +84,21 @@ async def _index_parsed_chunks(
     )
 
     try:
+        doc = await doc_coll.find_one({"_id": doc_id})
+        doc_ocr_failed = int((doc or {}).get("ocr_pages_failed") or 0)
         if not chunks:
-            await doc_coll.update_one({"_id": doc_id}, {"$set": {"ingestion_status": "completed"}})
-            logger.info("Ingestion completed: document has no text chunks", doc_id=doc_id_str)
+            status = {"ingestion_status": "completed"}
+            if doc_ocr_failed:
+                status = {
+                    "ingestion_status": "failed",
+                    "error_message": (
+                        f"OCR failed on {doc_ocr_failed} page(s); no text was indexed."
+                    ),
+                }
+            await doc_coll.update_one({"_id": doc_id}, {"$set": status})
             return
         user_id = None
         doc_filename = "Document"
-        doc = await doc_coll.find_one({"_id": doc_id})
         if doc:
             user_id = doc.get("user_id")
             doc_filename = doc.get("filename", "Document")
@@ -279,7 +287,6 @@ async def _index_parsed_chunks(
 
         # 5. Mark document completed (or degraded on partial OCR failure)
         ocr_failed_chunks = sum(1 for c in chunks if c.get("ocr_failed"))
-        doc_ocr_failed = int((doc or {}).get("ocr_pages_failed") or 0)
         if ocr_failed_chunks or doc_ocr_failed:
             await doc_coll.update_one(
                 {"_id": doc_id},

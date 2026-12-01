@@ -25,8 +25,8 @@ export function QueryPanel({
   handleSubmit,
   handleReset,
   handlePresetSelect,
-  errorMsg,
-  setErrorMsg,
+  error,
+  dismissError,
   enableWebSearch,
   setEnableWebSearch,
   selectedProvider,
@@ -70,10 +70,10 @@ export function QueryPanel({
       <form id="query-form" onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
         <div className="flex-1 space-y-5 overflow-y-auto">
           <ErrorDisplay
-            errorMsg={errorMsg}
-            setErrorMsg={setErrorMsg}
-            onRetry={() => {
-              setErrorMsg('')
+            errorMsg={error?.message}
+            setErrorMsg={dismissError}
+            onRetry={error?.code === 'OBSERVATION_TIMEOUT' ? null : () => {
+              dismissError()
               requestAnimationFrame(() =>
                 document.getElementById('query-form')?.requestSubmit(),
               )

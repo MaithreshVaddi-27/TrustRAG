@@ -209,6 +209,27 @@ def test_chunker_propagates_page_image_bytes():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("ocr_pages_failed", "expected_status"), [(0, "completed"), (2, "failed")])
+async def test_empty_extraction_reports_total_ocr_failure(ocr_pages_failed, expected_status):
+    from app.rag.ingestion.pipeline import index_parsed_chunks
+
+    collection = MagicMock()
+    collection.find_one = AsyncMock(return_value={"ocr_pages_failed": ocr_pages_failed})
+    collection.update_one = AsyncMock()
+    with patch("app.rag.ingestion.pipeline.get_collection", return_value=collection):
+        await index_parsed_chunks(
+            doc_id_str="64ee39d09c6292376e191983",
+            kb_id_str="64ee39d09c6292376e191982",
+            chunks=[],
+        )
+
+    status = collection.update_one.await_args.args[1]["$set"]
+    assert status["ingestion_status"] == expected_status
+    if ocr_pages_failed:
+        assert "OCR failed on 2 page(s)" in status["error_message"]
+
+
+@pytest.mark.asyncio
 async def test_pipeline_payload_carries_ocr_provenance():
     from app.rag.ingestion.pipeline import index_parsed_chunks
 

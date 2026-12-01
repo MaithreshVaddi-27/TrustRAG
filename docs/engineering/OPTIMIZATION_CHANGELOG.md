@@ -1,8 +1,38 @@
 # TrustRAG optimization changelog
 
-**2026-11-29 · `feature/trustrag-refined` · against `f04e1cc`**
+**2026-12-01 · `feature/trustrag-refined` · against `1e98f0c`**
 
-## Implementation and evidence
+## December 1 changes and regression evidence
+
+| Slice | Prior behavior | Current behavior and proof |
+|---|---|---|
+| Empty OCR extraction | No chunks plus recorded OCR failures still wrote `completed`. | Writes `failed` with a no-text message. Empty extraction without recorded failure still completes; partial OCR with usable chunks keeps the degraded path. Red and revert-red: `assert 'completed' == 'failed'`; green and restored: 2 cases passed. |
+| Ollama model selection | A 404 could trigger a catalog request and retry a different tag with the same name prefix. | Raises `ConfigurationError` naming the actual requested tag. Red and revert-red: `DID NOT RAISE ConfigurationError`; green and restored: 1 test passed. No default or higher-level fallback policy changed. |
+| Accepted analysis with unknown outcome | The hook's timeout warning still appeared with a shortcut offering another submission. | The workbench preserves `OBSERVATION_TIMEOUT` and omits the shortcut; dismissal and the create-error retry affordance remain. Red and revert-red found `Try again` where the test expected no button; green and restored passed both cases. No cancellation or submission idempotency. |
+| Progress after SSE disconnect | The hook could fetch persisted progress but the page ignored it. | A nonempty persisted snapshot replaces older live progress during REST fallback. Red and revert-red: `expected null not to be null` for `fixture.persisted`; green and restored: 1 passed. No SSE reconnect or connection-label change. |
+
+These are behavioral tests with mocked persistence or transport. Focused commands from `apps/api`:
+
+```sh
+.venv/bin/python -m pytest tests/test_ocr.py -q -k empty_extraction --no-cov
+.venv/bin/python -m pytest tests/test_local_llm.py -q -k missing_ollama_tag --no-cov
+npm --prefix ../web test -- --maxWorkers=2 src/pages/PlaygroundPage.test.jsx -t 'analysis observation'
+npm --prefix ../web test -- --maxWorkers=2 src/pages/PlaygroundPage.test.jsx -t 'replaces live progress'
+```
+
+The observation filter was used before the progress case was added. Early fixture failures from duplicate labels and a missing jsdom scroll method are not product regression evidence. See the [audit evidence ledger](FINAL_PROJECT_AUDIT.md#evidence-ledger) for the full suites.
+
+### December 1 file ledger
+
+| Group | Modified tracked files |
+|---|---|
+| `apps/api/` | `app/llm/providers/ollama.py`, `app/rag/ingestion/pipeline.py`, `tests/test_local_llm.py`, `tests/test_ocr.py` |
+| `apps/web/src/` | `components/playground/QueryPanel.jsx`, `pages/PlaygroundPage.jsx`, `pages/PlaygroundPage.test.jsx` |
+| `docs/engineering/` | `FINAL_PROJECT_AUDIT.md`, `SECURITY_REPORT.md`, `PERFORMANCE_REPORT.md`, `PRODUCTION_READINESS.md`, `MODEL_PROVIDER_EVALUATION.md`, `OPTIMIZATION_CHANGELOG.md` |
+
+**Tracked files added or removed: none.** Removed the adapter's substitute-tag branch and its unused import. No dependency or default change, deployment, commit or push.
+
+## November 29 record (historical, against `f04e1cc`)
 
 | Slice | Before | After and verification |
 |---|---|---|

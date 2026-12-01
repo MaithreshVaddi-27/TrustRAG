@@ -1,8 +1,8 @@
 # TrustRAG security report
 
-**2026-11-29 · `feature/trustrag-refined` · defensive engineering review**
+**2026-12-01 · `feature/trustrag-refined` · defensive engineering review**
 
-The reviewed authorization controls and the observed logout behavior are useful evidence. They do not establish production security, current advisory status, or compliance. No exploit development, external scanning service, production mutation, or customer data was needed for this review.
+The December pass rechecked analysis and ingestion boundaries in source and ran local suites. Browser revocation and registration observations below are from November 29. Neither establishes production security, current advisory status, or compliance. This was defensive source review and control testing, not exploit development or live assessment of a deployed target.
 
 See the [integrated audit](FINAL_PROJECT_AUDIT.md) and [release gates](PRODUCTION_READINESS.md). `SECURITY_AUDIT.md` is historical evidence, not a current scan report.
 
@@ -30,6 +30,7 @@ See the [integrated audit](FINAL_PROJECT_AUDIT.md) and [release gates](PRODUCTIO
 
 ## Checks and gaps
 
-- Latest automated suites: 889 backend and 100 web tests passed. The earlier local browser login/logout/revocation test passed; the full browser smoke did not consistently pass. Earlier `pip check` reported no broken requirements; that is not an advisory lookup.
+- December suites: 892 backend and 103 web tests passed. Workbench tests stub the transport; showing an existing trace after disconnect does not prove stream-ticket redemption or tenant isolation through real ingress. The Ollama adapter no longer substitutes tags on 404; this improves model-selection integrity at that boundary, not overall provider security.
+- November browser login/logout/revocation passed in an earlier run; the full browser smoke did not consistently pass. Earlier `pip check` reported no broken requirements; that is not an advisory lookup.
 - Historical only: npm advisory count 8 → 0 after a lockfile fix, zero pip-audit findings, and 10 Bandit Low findings. No fresh npm/Python advisory, Bandit, image vulnerability, or git-history secret scan result was obtained.
 - Unverified: target TLS, CSP, CORS, credential/log redaction, secret rotation, backup access controls, live tenant isolation across every route and provider egress. Use defensive acceptance assertions against synthetic identities and data, not against users or production records.

@@ -7,7 +7,6 @@ Calls POST {base_url}/api/chat via async httpx with connection pooling.
 
 from __future__ import annotations
 
-from contextlib import suppress
 from typing import Any, TypeVar
 
 import httpx
@@ -150,21 +149,11 @@ class ChatOllamaClient(BaseChatModel):
             async with get_global_semaphore():
                 client = _get_shared_http_client()(self.base_url, self.timeout)
                 res = await client.post(endpoint, json=payload)
-                if res.status_code == 404:
-                    with suppress(Exception):
-                        tags_res = await client.get(f"{self.base_url.rstrip('/')}/api/tags")
-                        if tags_res.is_success:
-                            avail = [m.get("name", "") for m in tags_res.json().get("models", [])]
-                            prefix = kwargs.get("model", self.model).split(":")[0]
-                            match = next((m for m in avail if m.startswith(prefix)), None)
-                            if match:
-                                payload["model"] = match
-                                res = await client.post(endpoint, json=payload)
 
             if res.status_code == 404:
                 raise ConfigurationError(
-                    f"Ollama model '{self.model}' not found. "
-                    f"Please run 'ollama pull {self.model}' in your terminal."
+                    f"Ollama model '{payload['model']}' not found. "
+                    "Select an installed model or install the requested tag."
                 )
             res.raise_for_status()
             data = res.json()

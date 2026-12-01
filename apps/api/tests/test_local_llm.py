@@ -4,6 +4,7 @@ Tests for local LLM clients (Ollama and llama.cpp).
 
 from unittest.mock import patch
 
+import httpx
 import pytest
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel
@@ -35,6 +36,23 @@ def test_ollama_client_initialization():
     assert client.model == "granite4.2:3b-q4_K_M"
     assert client.base_url == "http://localhost:11434"
     assert client._llm_type == "ollama-client"
+
+
+@pytest.mark.asyncio
+async def test_missing_ollama_tag_does_not_substitute_another_model(monkeypatch):
+    def respond(request):
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [{"name": "gemma3:4b"}]})
+        if b'"gemma3:4b"' in request.content:
+            return httpx.Response(200, json={"message": {"content": "Different model"}})
+        return httpx.Response(404)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+        monkeypatch.setattr(_llm_mod, "_shared_http_client", lambda *_: http)
+        with pytest.raises(ConfigurationError, match="gemma3:missing"):
+            await ChatOllamaClient().ainvoke(
+                [HumanMessage(content="Hello")], model="gemma3:missing"
+            )
 
 
 def test_llamacpp_client_initialization():

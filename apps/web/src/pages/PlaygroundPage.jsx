@@ -25,7 +25,7 @@ export default function PlaygroundPage() {
   const [analysis, setAnalysis] = useState(null)
   const [traceEvents, setTraceEvents] = useState([])
   const [activeTab, setActiveTab] = useState('answer')
-  const [errorMsg, setErrorMsg] = useState('')
+  const [error, setError] = useState(null)
   const [enableWebSearch, setEnableWebSearch] = useState(false)
   const [elapsedSec, setElapsedSec] = useState(0)
 
@@ -92,7 +92,7 @@ export default function PlaygroundPage() {
     setQuery('')
     setAnalysis(null)
     setTraceEvents([])
-    setErrorMsg('')
+    setError(null)
     setActiveTab('answer')
   }, [cleanup])
 
@@ -107,7 +107,7 @@ export default function PlaygroundPage() {
     setLoading(true)
     setAnalysis(null)
     setTraceEvents([])
-    setErrorMsg('')
+    setError(null)
     setActiveTab('answer')
     finalizedRef.current = false
 
@@ -125,6 +125,7 @@ export default function PlaygroundPage() {
           onEvent: (eventData) => {
             setTraceEvents(prev => [...prev, eventData])
           },
+          onTraceUpdate: setTraceEvents,
           onComplete: (fullAnalysis) => {
             if (!finalizedRef.current) {
               finalizedRef.current = true
@@ -138,7 +139,10 @@ export default function PlaygroundPage() {
               finalizedRef.current = true
               setLoading(false)
               const detail = err.message
-              setErrorMsg(typeof detail === 'string' ? detail : JSON.stringify(detail))
+              setError({
+                message: typeof detail === 'string' ? detail : JSON.stringify(detail),
+                code: err.code,
+              })
             }
           },
         }
@@ -147,7 +151,7 @@ export default function PlaygroundPage() {
       console.error('Failed to start analysis:', err)
       setLoading(false)
       const detail = err.response?.data?.error?.message || err.response?.data?.detail || err.message || 'Failed to start analysis'
-      setErrorMsg(typeof detail === 'string' ? detail : JSON.stringify(detail))
+      setError({ message: typeof detail === 'string' ? detail : JSON.stringify(detail) })
     }
   }, [query, kbId, loading, enableWebSearch, selectedProvider, selectedModel, startAnalysis])
 
@@ -178,8 +182,8 @@ export default function PlaygroundPage() {
           handleSubmit={handleSubmit}
           handleReset={handleReset}
           handlePresetSelect={handlePresetSelect}
-          errorMsg={errorMsg}
-          setErrorMsg={setErrorMsg}
+          error={error}
+          dismissError={() => setError(null)}
           selectedProvider={selectedProvider}
           setSelectedProvider={setSelectedProvider}
           selectedModel={selectedModel}

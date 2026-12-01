@@ -1,14 +1,16 @@
 # TrustRAG model and provider evaluation
 
-**2026-11-29 · `feature/trustrag-refined` · keep the current defaults**
+**2026-12-01 · `feature/trustrag-refined` · keep the current defaults**
+
+The December pass did not execute live inference. Loopback probes for Ollama (11434), llama.cpp (9931) and MLX (8080) returned connection refused. Installed CLIs are not serving endpoints. The November catalogs and cache inventory below are historical; the December probes did not revalidate weights, API admission or model execution. Gemini was not called.
 
 Configured means the repository names a provider or model. Installed/discovered means a local catalog or cache contains it. Reachable means the configured endpoint responded. Admitted means the API accepted the requested provider/model and mode. Callable means the intended runtime actually returned an inference result. Benchmarked means the result came from a documented workload. These are separate checks; `/models` and storage readiness do not prove inference.
 
 ## Dispatch and current evidence
 
-| Provider or adapter | Role and configured defaults | Current native evidence | Admission and compatibility |
+| Provider or adapter | Role and configured defaults | Historical local inventory and probes | Admission and compatibility |
 |---|---|---|---|
-| Ollama | Generation and verification, both `gemma3:1b` by default; native Ollama HTTP API | `/api/tags` returned 200. `ollama list` contained `gemma3:1b` (815 MB) and `qwen3:1.7b` (1.4 GB). These are model file sizes, not RAM. | Gemma is the shipped interactive model; Qwen3 is gated behind the optional deep-reasoning mode. Current catalog response does not establish successful inference. |
+| Ollama | Generation and verification, both `gemma3:1b` by default; native Ollama HTTP API | `/api/tags` returned 200. `ollama list` contained `gemma3:1b` (815 MB) and `qwen3:1.7b` (1.4 GB). These are model file sizes, not RAM. | Gemma is the shipped interactive model; Qwen3 is gated behind the optional deep-reasoning mode. The prior catalog response did not establish successful inference. In December, a mocked 404 verified that the adapter reports a missing exact tag rather than substituting another model; this is not a live execution or end-to-end provenance check. |
 | llama.cpp | Generation and verification; OpenAI-compatible HTTP transport; configured default `LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M` | Runtime and weights discovered locally; configured endpoint on port 9931 did not respond. | Server must actually serve the selected identifier/alias. Status now handles bare origins and `/v1` suffixes; it is not an inference check. |
 | MLX | Generation and verification; external OpenAI-compatible `mlx_lm.server` on Apple Silicon; configured default `mlx-community/Llama-3.2-1B-Instruct-4bit` | Runtime and weights discovered locally; configured endpoint on port 8080 did not respond. | Cache presence does not select a served model. The status scan can report a neighboring port as connected even when inference still targets the configured origin. |
 | Gemini | Cloud generation and verification, subject to configuration; generation default `gemini-3.5-flash-lite` | Not contacted; no credential, availability, quota, price, or inference check. | Application allowlist is not a provider availability check. Cloud inference expands the data boundary; require approved egress, retention, and cost controls before activation. |
