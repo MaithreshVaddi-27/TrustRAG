@@ -173,12 +173,57 @@ class TestModelConfig:
             expected = yaml.safe_load(f)["optimization"]["kv_cache_quantization"]
         assert cfg.kv_cache_quantization == expected
 
-    def test_mlx_model_for_prefers_yaml_default(self, monkeypatch) -> None:
-        """llm_model_for('mlx') resolves the yaml model_mlx default."""
-        monkeypatch.delenv("MLX_MODEL", raising=False)
+    @pytest.mark.parametrize(
+        ("system", "machine", "provider", "model"),
+        [
+            ("Darwin", "arm64", "mlx", "mlx-community/Llama-3.2-3B-Instruct-4bit"),
+            ("Darwin", "x86_64", "llama_cpp", "LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M"),
+            ("Windows", "AMD64", "llama_cpp", "LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M"),
+            ("Linux", "aarch64", "llama_cpp", "LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M"),
+            ("Linux", "x86_64", "llama_cpp", "LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M"),
+        ],
+    )
+    def test_shipped_provider_and_model_defaults(
+        self, monkeypatch, system, machine, provider, model
+    ):
+        monkeypatch.setattr("platform.system", lambda: system)
+        monkeypatch.setattr("platform.machine", lambda: machine)
+        for var in (
+            "AI_PROVIDER",
+            "LLM_PROVIDER",
+            "MLX_MODEL",
+            "OLLAMA_MODEL",
+            "LLAMACPP_MODEL",
+            "LLAMA_CPP_MODEL",
+        ):
+            monkeypatch.setenv(var, "")
         cfg = self._make_config()
-        assert cfg.llm_model_for("mlx") == "mlx-community/Llama-3.2-1B-Instruct-4bit"
-        assert cfg.verification_model_for("mlx") == "mlx-community/Llama-3.2-1B-Instruct-4bit"
+        assert (cfg.llm_provider, cfg.llm_model) == (provider, model)
+        assert (cfg.verification_provider, cfg.verification_model) == (provider, model)
+
+    def test_explicit_provider_and_model_override_host_defaults(self, monkeypatch):
+        from app.config import ModelConfig
+
+        monkeypatch.setattr("platform.system", lambda: "Darwin")
+        monkeypatch.setattr("platform.machine", lambda: "arm64")
+        monkeypatch.setenv("AI_PROVIDER", " ")
+        monkeypatch.setenv("LLM_PROVIDER", "")
+        with _MODELS_YAML.open() as f:
+            data = yaml.safe_load(f)
+        data["llm"]["provider"] = "ollama"
+        data["verification"]["provider"] = "llama-cpp"
+        cfg = ModelConfig(data)
+        assert cfg.llm_provider == "ollama"
+        assert cfg.verification_provider == "llama_cpp"
+        monkeypatch.setenv("LLM_PROVIDER", "llamacpp")
+        monkeypatch.setenv("LLAMACPP_MODEL", "")
+        monkeypatch.setenv("LLAMA_CPP_MODEL", "custom-gguf")
+        assert (cfg.llm_provider, cfg.llm_model) == ("llama_cpp", "custom-gguf")
+        assert (cfg.verification_provider, cfg.verification_model) == ("llama_cpp", "custom-gguf")
+        monkeypatch.setenv("AI_PROVIDER", "OLLAMA")
+        monkeypatch.setenv("OLLAMA_MODEL", "custom:tag")
+        assert (cfg.llm_provider, cfg.llm_model) == ("ollama", "custom:tag")
+        assert (cfg.verification_provider, cfg.verification_model) == ("ollama", "custom:tag")
 
     def test_mlx_model_for_env_override_wins(self, monkeypatch) -> None:
         """MLX_MODEL env beats the yaml default (exact id the server serves)."""

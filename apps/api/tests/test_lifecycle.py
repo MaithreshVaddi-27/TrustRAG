@@ -321,6 +321,70 @@ def test_rollback_route_reports_cleanup_failure_after_promotion():
     purge_images.assert_not_called()
 
 
+@pytest.mark.asyncio
+async def test_snapshot_of_restored_kb_copies_documents_and_chunks():
+    from app.services import kb_service
+
+    restored_doc = {
+        "_id": ObjectId(),
+        "knowledge_base_id": ObjectId(KB_ID),
+        "filename": "restored.txt",
+        "file_size": 10,
+        "content_hash": "restored-hash",
+        "ingestion_status": "completed",
+        "is_snapshot": True,
+    }
+    restored_chunk = {
+        "knowledge_base_id": ObjectId(KB_ID),
+        "document_id": restored_doc["_id"],
+        "chunk_index": 0,
+        "text": "restored text",
+        "page": 1,
+        "character_offset": 0,
+        "is_snapshot": True,
+    }
+
+    def find_rows(row, query):
+        if query["knowledge_base_id"] != row["knowledge_base_id"]:
+            return _FakeCursor([])
+        if query.get("is_snapshot") == {"$ne": True} and row["is_snapshot"]:
+            return _FakeCursor([])
+        return _FakeCursor([row])
+
+    kb = MagicMock()
+    kb.find_one = AsyncMock(return_value=_kb_doc(KB_ID))
+    kb.insert_one = AsyncMock(return_value=MagicMock(inserted_id=ObjectId(SNAP_ID)))
+    docs = MagicMock()
+    docs.count_documents = AsyncMock(return_value=1)
+    docs.find.side_effect = lambda query: find_rows(restored_doc, query)
+    docs.insert_many = AsyncMock()
+    chunks = MagicMock()
+    chunks.find.side_effect = lambda query: find_rows(restored_chunk, query)
+    chunks.insert_many = AsyncMock()
+    collections = {
+        kb_service.Collections.KNOWLEDGE_BASES: kb,
+        kb_service.Collections.DOCUMENTS: docs,
+        kb_service.Collections.DOCUMENT_CHUNKS: chunks,
+    }
+
+    with (
+        patch.object(kb_service, "get_collection", side_effect=collections.__getitem__),
+        patch.object(kb_service, "_copy_kb_vectors", AsyncMock()) as copy_vectors,
+    ):
+        await kb_service.create_kb_snapshot(KB_ID, USER_ID)
+
+    docs.insert_many.assert_awaited_once()
+    chunks.insert_many.assert_awaited_once()
+    copied_doc = docs.insert_many.await_args.args[0][0]
+    copied_chunk = chunks.insert_many.await_args.args[0][0]
+    assert copied_doc["_id"] != restored_doc["_id"]
+    assert copied_chunk["document_id"] == copied_doc["_id"]
+    assert copied_doc["knowledge_base_id"] == copied_chunk["knowledge_base_id"] == ObjectId(SNAP_ID)
+    copy_vectors.assert_awaited_once_with(
+        KB_ID, SNAP_ID, {str(restored_doc["_id"]): str(copied_doc["_id"])}
+    )
+
+
 # ── Service: snapshot preserves OCR provenance ───────────────────────────────
 
 

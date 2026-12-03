@@ -42,10 +42,7 @@ read -ra LAUNCH_FLAGS <<< "$_LAUNCH_FLAGS_LINE"
 MAX_MODELS=""
 # Port comes from config/ports.yaml (single source of truth) so
 # `python3 scripts/checks/apply_ports.py` propagates it everywhere. Overridable.
-PORT=$(cd "$API_DIR" && "$PY" -c "
-from app.core.config.settings import get_ports
-print(get_ports().get('llamacpp', 9931))
-" | tail -n 1)
+PORT=$(cd "$API_DIR" && "$PY" -c "from app.config import get_ports; print(get_ports()['llamacpp'])" | tail -n 1)
 DRY_RUN=0
 while [ $# -gt 0 ]; do
   case "$1" in

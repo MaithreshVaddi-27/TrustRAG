@@ -375,6 +375,8 @@ async def execute_claim_verification(
                             mini_pos = mini_indices[idx - 1]
                             if 0 <= mini_pos < len(pairs):
                                 mapped.append(pairs[mini_pos][1])
+                    if not mapped:
+                        continue
                     results_map[position] = {
                         "verdict": re_res.get("verdict", "NEUTRAL"),
                         "supporting_segments": [],
@@ -455,7 +457,18 @@ async def execute_claim_verification(
             if 0 <= chunk_idx < len(evidence_ids):
                 supporting_evidence_ids.append(evidence_ids[chunk_idx])
 
-        if nli_res.get("verdict") in ("SUPPORTED", "CONTRADICTED", "NEUTRAL"):
+        for extra_id in claim_evidence_ids.get(i, []):
+            if extra_id not in supporting_evidence_ids:
+                supporting_evidence_ids.append(extra_id)
+
+        state = nli_res.get("verdict", "NEUTRAL")
+        explanation = nli_res.get("explanation", "")
+        if state in ("SUPPORTED", "CONTRADICTED") and not supporting_evidence_ids:
+            # A generator citation is not a substitute for the verifier's evidence.
+            state = UNCHECKED_CLAIM_STATE
+            explanation = "No verifier citation matched the displayed evidence."
+
+        if state in ("SUPPORTED", "CONTRADICTED", "NEUTRAL"):
             for cited_num in extract_citations(text):
                 if 1 <= cited_num <= len(context_chunk_indices):
                     chunk_idx = context_chunk_indices[cited_num - 1]
@@ -463,18 +476,6 @@ async def execute_claim_verification(
                         cited_id = evidence_ids[chunk_idx]
                         if cited_id not in supporting_evidence_ids:
                             supporting_evidence_ids.append(cited_id)
-
-        for extra_id in claim_evidence_ids.get(i, []):
-            if extra_id not in supporting_evidence_ids:
-                supporting_evidence_ids.append(extra_id)
-
-        if (
-            not supporting_evidence_ids
-            and evidence_ids
-            and nli_res.get("verdict") in ("SUPPORTED", "CONTRADICTED")
-            and i not in claim_evidence_ids
-        ):
-            supporting_evidence_ids = list(evidence_ids)
 
         subj, pred, obj = extract_claim_triple_heuristic(text)
         claim_doc = {
@@ -484,8 +485,8 @@ async def execute_claim_verification(
             "subject": subj,
             "predicate": pred,
             "object": obj,
-            "state": nli_res.get("verdict", "NEUTRAL"),
-            "explanation": nli_res.get("explanation", ""),
+            "state": state,
+            "explanation": explanation,
             "evidence_ids": supporting_evidence_ids,
             "attempt": attempt,
             "created_at": datetime.now(UTC),

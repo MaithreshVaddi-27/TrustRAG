@@ -85,7 +85,7 @@ async def test_local_llm_http_clients_are_reused_per_endpoint_and_loop():
 def test_model_registry_local_providers(monkeypatch):
     # Isolate from developer .env so local overrides can't flip expectations.
     # Blank env = no override (Settings reads env fresh per call, no cache).
-    for var in ("OLLAMA_MODEL", "LLAMACPP_MODEL", "LLAMA_CPP_MODEL", "LLM_MODEL", "GEMINI_MODEL"):
+    for var in ("OLLAMA_MODEL", "LLAMACPP_MODEL", "LLAMA_CPP_MODEL", "MLX_MODEL"):
         monkeypatch.setenv(var, "")
     from app.config.settings import get_settings
 
@@ -99,7 +99,7 @@ def test_model_registry_local_providers(monkeypatch):
 
     mlx_llm = get_llm("mlx")
     assert isinstance(mlx_llm, ChatLlamaCppClient)
-    assert mlx_llm.model == "mlx-community/Llama-3.2-1B-Instruct-4bit"
+    assert mlx_llm.model == "mlx-community/Llama-3.2-3B-Instruct-4bit"
     assert mlx_llm.base_url == get_settings().mlx_base_url
 
     v_ollama = get_verification_model("ollama")

@@ -322,11 +322,11 @@ async def create_kb_snapshot(kb_id_str: str, user_id_str: str, version: str = "1
     # after rollback (snapshot docs are re-inserted with fresh ObjectIds).
     doc_id_map: dict[str, str] = {}
 
-    # Also snapshot the documents (copy document records with new IDs)
+    # The KB ID separates live and snapshot rows. Promoted snapshots retain
+    # the provenance flag on their document and chunk records.
+    source_rows = {"knowledge_base_id": ObjectId(kb_id_str)}
     doc_coll = get_collection(Collections.DOCUMENTS)
-    existing_docs = await doc_coll.find(
-        {"knowledge_base_id": ObjectId(kb_id_str), "is_snapshot": {"$ne": True}}
-    ).to_list(10000)
+    existing_docs = await doc_coll.find(source_rows).to_list(10000)
 
     now_snap = datetime.now(UTC)
     doc_copies: list[dict[str, Any]] = []
@@ -355,9 +355,7 @@ async def create_kb_snapshot(kb_id_str: str, user_id_str: str, version: str = "1
 
     # Also copy document chunks
     chunks_coll = get_collection(Collections.DOCUMENT_CHUNKS)
-    existing_chunks = await chunks_coll.find(
-        {"knowledge_base_id": ObjectId(kb_id_str), "is_snapshot": {"$ne": True}}
-    ).to_list(10000)
+    existing_chunks = await chunks_coll.find(source_rows).to_list(10000)
 
     doc_version_map = {str(d["_id"]): d.get("version", "1.0") for d in existing_docs}
 

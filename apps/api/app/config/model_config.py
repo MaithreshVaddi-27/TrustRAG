@@ -8,6 +8,7 @@ parameters. See app.config.settings for env-sourced Settings.
 from __future__ import annotations
 
 import os
+import platform
 import threading as _threading
 from typing import Any
 
@@ -73,14 +74,19 @@ class ModelConfig:
     def config_version(self) -> str:
         return str(self._get("runtime", "config_version"))
 
+    def _provider_for_stage(self, section: str) -> str:
+        override = _blank_as_none("AI_PROVIDER") or _blank_as_none("LLM_PROVIDER")
+        provider = normalize_provider(override or self._get(section, "provider", required=False))
+        if provider != "auto":
+            return provider or "ollama"
+        if platform.system() == "Darwin" and platform.machine() == "arm64":
+            return "mlx"
+        return "llama_cpp"
+
     # ── LLM ─────────────────────────────────────────────────────────────────
     @property
     def llm_provider(self) -> str:
-        val = self._get("llm", "provider", required=False)
-        env_val = os.environ.get("AI_PROVIDER") or os.environ.get("LLM_PROVIDER")
-        if env_val:
-            return env_val.lower()
-        return str(val or "ollama").lower()
+        return self._provider_for_stage("llm")
 
     @property
     def llm_model(self) -> str:
@@ -244,11 +250,7 @@ class ModelConfig:
     # ── Verification ──────────────────────────────────────────────────────
     @property
     def verification_provider(self) -> str:
-        val = self._get("verification", "provider", required=False)
-        env_val = os.environ.get("AI_PROVIDER") or os.environ.get("LLM_PROVIDER")
-        if env_val:
-            return env_val.lower()
-        return str(val or "ollama").lower()
+        return self._provider_for_stage("verification")
 
     @property
     def verification_model(self) -> str:

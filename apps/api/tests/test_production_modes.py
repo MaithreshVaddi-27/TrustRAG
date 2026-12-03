@@ -3,7 +3,7 @@ TRUSTRAG — Production Modes & Configuration Hardening Tests.
 
 Validates the two serving profiles and operational guardrails:
 1. Default Production Mode:
-   - Local-only Ollama gemma3:1b with XML CRAFT contrastive prompting.
+   - Linux defaults to llama.cpp with LFM2.5 for generation and verification.
    - Hybrid dense (BGE ONNX) + sparse (BM25) retrieval with RRF.
    - ONNX reranker disabled by default (no overhead when not beneficial).
    - RERANKER_ENABLED env override support.
@@ -38,16 +38,17 @@ from app.rag.agent.graph import (
 class TestDefaultProductionModeConfig:
     """Verifies default production mode configuration in models.yaml and ModelConfig."""
 
-    def test_default_production_models_yaml_settings(self) -> None:
+    def test_linux_default_production_settings(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr("app.config.model_config.platform.system", lambda: "Linux")
+        for name in ("AI_PROVIDER", "LLM_PROVIDER", "LLAMACPP_MODEL", "LLAMA_CPP_MODEL"):
+            monkeypatch.setenv(name, "")
         cfg = get_model_config()
-        # Default LLM is gemma3:1b via ollama
-        assert cfg.llm_provider == "ollama"
-        assert cfg.llm_model == "gemma3:1b"
-        assert cfg.llm_model_for("ollama") == "gemma3:1b"
-
-        # Verification uses gemma3:1b via ollama
-        assert cfg.verification_provider == "ollama"
-        assert cfg.verification_model == "gemma3:1b"
+        expected_model = "LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M"
+        assert cfg.llm_provider == "llama_cpp"
+        assert cfg.llm_model == expected_model
+        assert cfg.llm_model_for("llama_cpp") == expected_model
+        assert cfg.verification_provider == "llama_cpp"
+        assert cfg.verification_model == expected_model
 
         # Reranker is disabled by default
         assert cfg.reranker_enabled is False
@@ -130,10 +131,10 @@ class TestDeepReasoningModeGating:
         )
         assert request.llm_model == "qwen3:1.7b"
 
-    def test_default_model_remains_gemma(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_ollama_request_without_model_uses_gemma(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from app.api.v1.schemas.analysis import AnalysisCreate
-        from app.config import get_model_config
 
+        monkeypatch.setenv("OLLAMA_MODEL", "")
         monkeypatch.setattr(
             "app.llm.local_llm.get_discovered_llms",
             lambda provider: frozenset(["gemma3:1b"]) if provider == "ollama" else frozenset(),
@@ -146,7 +147,6 @@ class TestDeepReasoningModeGating:
         )
         assert request.llm_provider == "ollama"
         cfg = get_model_config()
-        assert cfg.llm_model == "gemma3:1b"
         assert cfg.llm_model_for("ollama") == "gemma3:1b"
         assert cfg.deep_reasoning_mode is False
 

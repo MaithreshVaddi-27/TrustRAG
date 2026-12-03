@@ -85,26 +85,18 @@ def strip_citation_markers(answer: str) -> str:
 
 
 def strip_stray_abstain(answer: str) -> str:
-    """Remove a trailing standalone ABSTAIN token from a substantive answer."""
+    """Normalize an explicit refusal or remove stray trailing ABSTAIN tokens."""
     if not answer:
         return answer
     text = answer.strip()
-    if text == "ABSTAIN":
+    if text.partition("\n")[0].strip().rstrip(".") == "ABSTAIN":
         return "ABSTAIN"
-    while True:
-        stripped = text.rstrip()
-        if not stripped:
-            return "ABSTAIN"
-        parts = stripped.rsplit(None, 1)
-        last = parts[-1].rstrip(".") if parts else ""
-        if last == "ABSTAIN":
-            text = stripped[: len(stripped) - len(parts[-1])].rstrip()
-            continue
-        break
-    text = text.strip()
-    if len(text) < 20:
-        return "ABSTAIN"
-    return text
+    while text:
+        last = text.rsplit(None, 1)[-1]
+        if last.rstrip(".") != "ABSTAIN":
+            return text
+        text = text[: -len(last)].rstrip()
+    return "ABSTAIN"
 
 
 def strip_invalid_citations(

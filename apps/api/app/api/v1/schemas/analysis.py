@@ -89,10 +89,12 @@ class AnalysisCreate(BaseModel):
             # New-user path: nothing installed yet. Fail closed with the fix
             # instead of a bare "not enabled" rejection.
             start_hints = {
-                "ollama": "'ollama pull granite4.2:3b-q4_K_M' + 'ollama serve'",
-                "llama_cpp": "place a GGUF and run ./scripts/servers/start_local_llm.sh",
-                "mlx": "'pip install mlx-lm' then 'mlx_lm.server --model "
-                "mlx-community/Llama-3.2-1B-Instruct-4bit --port 8080' (Apple Silicon only)",
+                "ollama": "start Ollama and pull the configured model, "
+                "e.g. 'ollama pull gemma3:1b'",
+                "llama_cpp": "run llama-server with a local GGUF and a matching model alias; "
+                "see Windows setup in the README",
+                "mlx": "install mlx-lm and run ./scripts/servers/start_mlx_server.sh "
+                "on Apple Silicon",
             }
             raise ValueError(
                 f"No {provider} models discovered on this host. Install one "

@@ -111,12 +111,13 @@ async def test_claim_retrieval_returns_empty_on_outage():
 
 
 @pytest.mark.asyncio
-async def test_neutral_claim_flips_supported_with_new_evidence_linkage():
+@pytest.mark.parametrize("segment, expected_state", [(1, "SUPPORTED"), (2, "NEUTRAL")])
+async def test_targeted_verdict_requires_linkage_to_new_evidence(segment, expected_state):
     p1, p2, p3 = _no_fused_two_step(["Revocations are fast."])
-    fresh = _fused_chunk("B", 3, "Deletion is completed within 5 business days.")
+    fresh = _fused_chunk("B", 3, "Revocations are completed within one business day.")
     reverify = {
         "verdict": "SUPPORTED",
-        "supporting_segments": [1],
+        "supporting_segments": [segment],
         "explanation": "Targeted retrieval found support.",
     }
     with (
@@ -154,10 +155,54 @@ async def test_neutral_claim_flips_supported_with_new_evidence_linkage():
             kb_id_str="kb1",
         )
     assert len(claims) == 1
-    assert claims[0]["state"] == "SUPPORTED"
-    # Linked to the NEWLY persisted evidence, not the original unrelated one.
-    assert claims[0]["evidence_ids"] == [ObjectId("64ee39d09c6292376e191990")]
-    assert "targeted" in claims[0]["explanation"].lower()
+    evidence_ids = [ObjectId("64ee39d09c6292376e191990")] if segment == 1 else []
+    assert (claims[0]["state"], claims[0]["evidence_ids"]) == (expected_state, evidence_ids)
+    assert ("targeted" in claims[0]["explanation"].lower()) == (segment == 1)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "verdict, claim, segments, expected_state",
+    [
+        ("SUPPORTED", "Adult admission costs 12 credits.", [1, 2], "SUPPORTED"),
+        ("CONTRADICTED", "Adult admission costs 100 credits.", [1], "CONTRADICTED"),
+        ("SUPPORTED", "Parking costs 99 credits.", [2], "UNCHECKED"),
+        ("SUPPORTED", "Parking costs 99 credits [Segment 1].", [], "UNCHECKED"),
+        ("CONTRADICTED", "Adult admission costs 12 credits.", [2], "UNCHECKED"),
+        ("NEUTRAL", "Parking costs 99 credits.", [], "NEUTRAL"),
+    ],
+)
+async def test_decisive_verdict_requires_displayed_verifier_citation(
+    verdict, claim, segments, expected_state
+):
+    p1, p2, _ = _no_fused_two_step([claim])
+    evidence_ids = [ObjectId(), ObjectId()]
+    # Duplicate chunks have stored IDs but the verifier sees only segment 1.
+    chunk = _fused_chunk("A", 0, "Adult admission costs 12 credits.")
+    with (
+        p1,
+        p2,
+        patch(
+            "app.rag.verification.pipeline.orchestrator.batch_verify_claims_nli",
+            new=AsyncMock(
+                return_value={
+                    1: {"verdict": verdict, "supporting_segments": segments, "explanation": ""}
+                }
+            ),
+        ),
+        patch(
+            "app.rag.verification.pipeline.orchestrator.get_collection",
+            return_value=_mock_collections(),
+        ),
+    ):
+        (row,) = await execute_claim_verification(
+            analysis_id_str=ANALYSIS_ID,
+            answer=claim,
+            chunks=[chunk, {**chunk, "chunk_index": 1}],
+            evidence_ids=evidence_ids,
+        )
+    expected_ids = evidence_ids[:1] if expected_state in ("SUPPORTED", "CONTRADICTED") else []
+    assert (row["state"], row["evidence_ids"]) == (expected_state, expected_ids)
 
 
 @pytest.mark.asyncio
@@ -201,13 +246,13 @@ async def test_contradicted_claims_are_never_re_retrieved():
     )
     p2 = patch(
         "app.rag.verification.pipeline.orchestrator.decompose_answer_to_claims",
-        new=AsyncMock(return_value=["Bad claim here."]),
+        new=AsyncMock(return_value=["Adult admission costs 100 credits."]),
     )
     p3 = patch(
         "app.rag.verification.pipeline.orchestrator.batch_verify_claims_nli",
         new=AsyncMock(
             return_value={
-                1: {"verdict": "CONTRADICTED", "supporting_segments": [], "explanation": "No"}
+                1: {"verdict": "CONTRADICTED", "supporting_segments": [1], "explanation": "No"}
             }
         ),
     )
@@ -224,8 +269,8 @@ async def test_contradicted_claims_are_never_re_retrieved():
     ):
         claims = await execute_claim_verification(
             analysis_id_str=ANALYSIS_ID,
-            answer="Bad claim here.",
-            chunks=[_fused_chunk("A", 0, "Some unrelated context text.")],
+            answer="Adult admission costs 100 credits.",
+            chunks=[_fused_chunk("A", 0, "Adult admission costs 12 credits.")],
             evidence_ids=[ObjectId("64ee39d09c6292376e191985")],
             kb_id_str="kb1",
         )
@@ -258,8 +303,8 @@ async def test_no_kb_id_skips_claim_retrieval_entirely():
 
 
 @pytest.mark.asyncio
-async def test_inline_answer_citations_union_into_evidence_ids():
-    """Phase-4 deferral: [Segment N] markers surviving in claim text link evidence."""
+async def test_inline_answer_citations_augment_verified_evidence_ids():
+    """Inline citations can augment, but not replace, a verifier's evidence."""
     p1 = patch(
         "app.rag.verification.pipeline.orchestrator.fused_decompose_verify",
         new=AsyncMock(return_value=None),
@@ -272,11 +317,11 @@ async def test_inline_answer_citations_union_into_evidence_ids():
         "app.rag.verification.pipeline.orchestrator.batch_verify_claims_nli",
         new=AsyncMock(
             return_value={
-                1: {"verdict": "SUPPORTED", "supporting_segments": [], "explanation": "Ok"}
+                1: {"verdict": "SUPPORTED", "supporting_segments": [2], "explanation": "Ok"}
             }
         ),
     )
-    evidence_ids = [ObjectId("64ee39d09c6292376e191985")]
+    evidence_ids = [ObjectId(), ObjectId()]
     with (
         p1,
         p2,
@@ -289,10 +334,14 @@ async def test_inline_answer_citations_union_into_evidence_ids():
         claims = await execute_claim_verification(
             analysis_id_str=ANALYSIS_ID,
             answer="Revocations are fast [Segment 1].",
-            chunks=[_fused_chunk("A", 0, "Revocations are fast, processed quickly.")],
+            chunks=[
+                _fused_chunk("A", 0, "Most revocations take less than a day."),
+                _fused_chunk("B", 0, "Revocations are fast, processed quickly."),
+            ],
             evidence_ids=evidence_ids,
         )
-    assert claims[0]["evidence_ids"] == evidence_ids
+    assert claims[0]["state"] == "SUPPORTED"
+    assert claims[0]["evidence_ids"] == [evidence_ids[1], evidence_ids[0]]
 
 
 def test_dead_reliability_weights_removed_from_models_yaml():

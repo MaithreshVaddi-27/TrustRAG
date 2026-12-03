@@ -124,6 +124,28 @@ async def test_generation_successful_call(mock_get_llm):
     mock_llm.ainvoke.assert_called_once()
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        ("09:30\n", "09:30"),
+        ("09:30\nABSTAIN.", "09:30"),
+        ("ABSTAIN\nsee above", "ABSTAIN"),
+        ("", "ABSTAIN"),
+    ],
+)
+async def test_ollama_generation_preserves_concise_answers(content, expected):
+    with patch("app.rag.generation.generator.get_llm") as get_llm:
+        get_llm.return_value.ainvoke = AsyncMock(return_value=MagicMock(content=content))
+        answer = await generate_grounded_answer(
+            "When does the festival open?",
+            [{"filename": "guide.txt", "page": 1, "text": "The festival opens at 09:30."}],
+            provider="ollama",
+            model="gemma3:1b",
+        )
+    assert answer == expected
+
+
 def test_strip_stray_abstain_matrix():
     """Trailing bare ABSTAIN (small-model habit) is peeled, never content."""
     good = "Records are available for 45 days with processing in a week."

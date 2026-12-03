@@ -64,28 +64,45 @@ def setup_dependency_override(mock_user_doc):
     app.dependency_overrides.clear()
 
 
+@pytest.mark.parametrize(
+    ("system", "machine", "expected_provider", "expected_model"),
+    [
+        ("Darwin", "arm64", "mlx", "mlx-community/Llama-3.2-3B-Instruct-4bit"),
+        ("Windows", "AMD64", "llama_cpp", "LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M"),
+        ("Linux", "x86_64", "llama_cpp", "LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M"),
+    ],
+)
 @patch("app.services.analysis_service.run_analysis_pipeline", AsyncMock())
 @patch("app.persistence.mongodb.connect_db")
 @patch("app.persistence.mongodb.create_indexes")
-def test_create_analysis(mock_create_indexes, mock_connect, mock_kb_doc, monkeypatch):
-    # Mock kb ownership check inside analysis_service (real get_kb returns KBResponse)
-    # Patch discovered models so the default model is allowed.
-    # monkeypatch (not manual assignment) so a mid-test failure cannot leak
-    # the stub into later tests (global-state pollution).
-    import app.llm.local_llm as _llm_mod
+def test_create_analysis(
+    mock_create_indexes,
+    mock_connect,
+    mock_kb_doc,
+    monkeypatch,
+    system,
+    machine,
+    expected_provider,
+    expected_model,
+):
     from app.api.v1.schemas.kb import KBResponse
+    from app.config import model_config
 
+    for name in (
+        "AI_PROVIDER",
+        "LLM_PROVIDER",
+        "MLX_MODEL",
+        "LLAMACPP_MODEL",
+        "LLAMA_CPP_MODEL",
+        "OLLAMA_MODEL",
+    ):
+        monkeypatch.setenv(name, "")
+    monkeypatch.setattr(model_config.platform, "system", lambda: system)
+    monkeypatch.setattr(model_config.platform, "machine", lambda: machine)
     monkeypatch.setattr(
-        _llm_mod,
-        "get_discovered_llms",
-        lambda provider: frozenset(
-            ["granite4.2:3b-q4_K_M", "gemma3:1b"]
-            if provider == "ollama"
-            else [
-                "LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M",
-                "occ-ai/OCC-RAG-1.7B-GGUF:Q4_K_M",
-                "ibm-granite/granite-4.2-3b-GGUF:Q4_K_M",
-            ]
+        "app.llm.local_llm.get_discovered_llms",
+        lambda provider: (
+            frozenset({expected_model}) if provider == expected_provider else frozenset()
         ),
     )
 
@@ -122,15 +139,11 @@ def test_create_analysis(mock_create_indexes, mock_connect, mock_kb_doc, monkeyp
             assert data["query"] == "Is there a 45 days policy?"
             assert data["status"] == "pending"
             assert data["reliability"]["status"] == "PENDING"
-            # Provenance: doc records the effective engine, never blanks. The
-            # expected engine is whatever this deployment defaults to — do not
-            # hard-code a provider (v1.28 defaulted to llama_cpp, v1.29 to
-            # ollama), or the test fails on a config-only change.
-            from app.config import get_model_config
-
-            expected_provider = get_model_config().llm_provider
             assert data["llm_provider"] == expected_provider
-            assert data["llm_model"]
+            assert data["llm_model"] == expected_model
+            saved = mock_collection.insert_one.call_args.args[0]
+            assert saved["config_snapshot"]["llm_provider"] == expected_provider
+            assert saved["config_snapshot"]["llm_model"] == expected_model
             call_kwargs = mock_add_trace.call_args.kwargs
             assert call_kwargs["analysis_id_str"] == "64ee39d09c6292376e191983"
             assert call_kwargs["event"] == "analysis.started"
@@ -228,11 +241,13 @@ def test_create_analysis_ignores_legacy_embedding_overrides(monkeypatch):
         **{
             "knowledge_base_id": "64ee39d09c6292376e191982",
             "query": "Is there a 45 days policy?",
+            "llm_provider": "ollama",
+            "llm_model": "gemma3:1b",
             "embedding_provider": "google_genai",
             "embedding_model": "models/gemini-embedding-001",
         }
     )
-    assert payload_schema.query == "Is there a 45 days policy?"
+    assert payload_schema == schema
 
 
 @patch("app.services.analysis_service.run_analysis_pipeline", AsyncMock())
@@ -337,6 +352,7 @@ def test_create_analysis_rejects_embedding_mismatch(
             "knowledge_base_id": "64ee39d09c6292376e191982",
             "query": "Is there a 45 days policy?",
         }
+        payload.update(llm_provider="ollama", llm_model="gemma3:1b")
         # Simulate a post-deploy models.yaml model change: server now serves
         # MiniLM while the KB is pinned to BGE → guard must 422.
         from app.config.model_config import ModelConfig, clear_model_config_cache
