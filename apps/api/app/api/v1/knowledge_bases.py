@@ -22,7 +22,7 @@ from fastapi import (
 )
 
 from app.api.deps import get_current_user
-from app.api.v1.schemas.kb import DocResponse, KBCreate, KBResponse
+from app.api.v1.schemas.kb import DocResponse, KBCreate, KBResponse, KBRollbackResponse
 from app.config import get_model_config
 from app.observability.logging import get_logger
 from app.rag.ingestion.chunking_strategies import get_chunking_strategy
@@ -94,19 +94,19 @@ async def create_snapshot_endpoint(
 
 @router.post(
     "/{kb_id}/rollback/{snapshot_id}",
-    response_model=KBResponse,
+    response_model=KBRollbackResponse,
     summary="Roll back a knowledge base to a snapshot",
 )
 async def rollback_kb_endpoint(
     kb_id: str,
     snapshot_id: str,
     current_user: Mapping[str, Any] = Depends(get_current_user),
-) -> KBResponse:
+) -> KBRollbackResponse:
     """Restore the snapshot's state as the live KB.
 
-    The restored KB keeps the *snapshot's* id, not the original live id —
-    clients must swap to the returned id. Refuses snapshots with no searchable
-    vectors (409) instead of restoring an empty KB.
+    Use the returned ID even if cleanup_incomplete is true. In that case the
+    original needs separate cleanup; do not repeat the rollback.
+    A snapshot with stored chunks but no searchable vectors returns 409.
     """
     return await kb_service.rollback_kb_to_snapshot(kb_id, snapshot_id, str(current_user["_id"]))
 

@@ -12,12 +12,17 @@ import pymongo.errors
 from bson import ObjectId
 from qdrant_client.http import models
 
-from app.api.v1.schemas.kb import DocResponse, KBCreate, KBResponse
+from app.api.v1.schemas.kb import DocResponse, KBCreate, KBResponse, KBRollbackResponse
 from app.observability.logging import get_logger
 from app.persistence.mongodb import Collections, get_collection
 from app.persistence.qdrant import delete_kb_collection, get_collection_name, get_qdrant_client
 from app.rag.ingestion import page_images as page_images_mod
-from app.security.exceptions import AuthorizationError, ConflictError, NotFoundError
+from app.security.exceptions import (
+    AuthorizationError,
+    ConflictError,
+    NotFoundError,
+    VectorStoreError,
+)
 
 logger = get_logger(__name__)
 
@@ -471,82 +476,80 @@ async def _copy_kb_vectors(source_kb_id: str, dest_kb_id: str, doc_id_map: dict[
 
 async def rollback_kb_to_snapshot(
     kb_id_str: str, snapshot_kb_id_str: str, user_id_str: str
-) -> KBResponse:
-    """Rollback a knowledge base to a previous snapshot version.
-
-    The snapshot KB record survives and becomes the live KB (keeping its own
-    ObjectId); the pre-rollback live data is discarded. Documents and chunks
-    already point at the snapshot record, so no repointing is required.
-
-    NOTE: the restored KB keeps the *snapshot's* id, not the original live id.
-    No API route exposes this yet; when one is added it must return the new id
-    and clients must swap it. Snapshots taken before the vector-copy fix have
-    no Qdrant points — rolling back to those yields an empty (re-upload) state.
-    """
-    # Verify owner of current KB and capture its identity before deleting it.
+) -> KBRollbackResponse:
+    """Promote a verified snapshot under its own ID, then clean up the original KB."""
     current_kb = await get_kb(kb_id_str, user_id_str)
-
-    # Get snapshot KB details
     snapshot_kb = await get_kb(snapshot_kb_id_str, user_id_str)
 
     if not snapshot_kb.is_snapshot:
         raise ConflictError("Rollback target is not a snapshot of this knowledge base")
 
-    if str(snapshot_kb.parent_kb_id) != kb_id_str:
+    if snapshot_kb.parent_kb_id != current_kb.id or snapshot_kb.id == current_kb.id:
         raise ConflictError("Snapshot does not belong to this knowledge base")
 
-    kb_id = ObjectId(kb_id_str)
-    snapshot_kb_id = ObjectId(snapshot_kb_id_str)
-
-    # 0. Refuse snapshots with no searchable vectors (taken before the
-    # vector-copy fix): restoring those silently yields an empty KB while the
-    # Mongo copies pretend everything is fine. Re-upload instead.
-    snap_client = await get_qdrant_client()
-    snap_points = 0
+    kb_id = ObjectId(current_kb.id)
+    snapshot_kb_id = ObjectId(snapshot_kb.id)
+    snap_collection = get_collection_name(snapshot_kb.id)
     try:
-        snap_count = await snap_client.count(get_collection_name(snapshot_kb_id_str), exact=True)
-        snap_points = snap_count.count
+        snap_client = await get_qdrant_client()
+        snap_points = 0
+        if await snap_client.collection_exists(snap_collection):
+            snap_points = (await snap_client.count(snap_collection, exact=True)).count
     except Exception as exc:
-        logger.warning(
-            "Snapshot vector check failed; proceeding without the guard",
-            snapshot_id=snapshot_kb_id_str,
-            error=str(exc),
-        )
-        snap_points = -1
+        raise VectorStoreError("Could not verify snapshot vectors", detail=str(exc)) from exc
+
     if snap_points == 0:
         snap_chunks = await get_collection(Collections.DOCUMENT_CHUNKS).count_documents(
             {"knowledge_base_id": snapshot_kb_id}
         )
         if snap_chunks > 0:
             raise ConflictError(
-                "Snapshot has no searchable vectors (predates the vector-copy fix); "
-                "re-upload the documents instead of rolling back",
+                "Snapshot has no searchable vectors; re-upload or take a new snapshot"
             )
 
-    # 1. Delete current (live) KB data
-    await get_collection(Collections.DOCUMENTS).delete_many({"knowledge_base_id": kb_id})
-    await get_collection(Collections.DOCUMENT_CHUNKS).delete_many({"knowledge_base_id": kb_id})
-    await delete_kb_collection(kb_id_str)
-    await get_collection(Collections.KNOWLEDGE_BASES).delete_one({"_id": kb_id})
-    page_images_mod.delete_kb_page_images(kb_id_str)
-
-    # 2. Promote the snapshot record to live, restoring the original name.
-    snapshot_kb_coll = get_collection(Collections.KNOWLEDGE_BASES)
-    await snapshot_kb_coll.update_one(
-        {"_id": snapshot_kb_id},
+    # MongoDB, Qdrant and OCR files do not share a transaction. Never remove
+    # the original before the promotion is acknowledged.
+    promoted_fields = {
+        "name": current_kb.name,
+        "description": current_kb.description,
+        "is_snapshot": False,
+        "parent_kb_id": None,
+        "version": current_kb.version,
+    }
+    kb_coll = get_collection(Collections.KNOWLEDGE_BASES)
+    owner_id = ObjectId(user_id_str)
+    promotion = await kb_coll.update_one(
         {
-            "$set": {
-                "name": current_kb.name,
-                "description": current_kb.description,
-                "is_snapshot": False,
-                "parent_kb_id": None,
-                "version": current_kb.version,
-            }
+            "_id": snapshot_kb_id,
+            "user_id": owner_id,
+            "is_snapshot": True,
+            "parent_kb_id": kb_id,
         },
+        {"$set": promoted_fields},
     )
+    if promotion.matched_count != 1:
+        raise ConflictError("Snapshot changed before rollback; refresh the knowledge bases")
 
-    # 3. Return the restored (formerly snapshot) KB.
-    return await get_kb(snapshot_kb_id_str, user_id_str)
+    cleanup_incomplete = False
+    try:
+        # If the vector drop fails, leave the old metadata available for cleanup.
+        await delete_kb_collection(current_kb.id)
+        await get_collection(Collections.DOCUMENTS).delete_many({"knowledge_base_id": kb_id})
+        await get_collection(Collections.DOCUMENT_CHUNKS).delete_many({"knowledge_base_id": kb_id})
+        await kb_coll.delete_one({"_id": kb_id, "user_id": owner_id})
+        page_images_mod.delete_kb_page_images(current_kb.id)
+    except (VectorStoreError, pymongo.errors.PyMongoError) as exc:
+        cleanup_incomplete = True
+        logger.error(
+            "Snapshot promoted but original KB cleanup failed",
+            kb_id=current_kb.id,
+            restored_kb_id=snapshot_kb.id,
+            error_type=type(exc).__name__,
+        )
+
+    return KBRollbackResponse(
+        **(snapshot_kb.model_dump() | promoted_fields), cleanup_incomplete=cleanup_incomplete
+    )
 
 
 async def delete_document(doc_id_str: str, user_id_str: str) -> None:

@@ -35,6 +35,13 @@ class KBResponse(BaseModel):
     embedding_dim: int | None = None
 
 
+class KBRollbackResponse(KBResponse):
+    cleanup_incomplete: bool = Field(
+        default=False,
+        description="The snapshot was promoted, but removal of the original KB reported a failure.",
+    )
+
+
 class DocResponse(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
