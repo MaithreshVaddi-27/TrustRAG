@@ -14,7 +14,7 @@ corrupts every vector — scripts/setup/ensure_onnx_models.py verifies this.
 Usage:
     python scripts/setup/export_bge_onnx.py
     # Outputs to apps/api/.model_cache/bge-small-en-v1.5.onnx (canonical;
-    # the backend reads exactly this path — see app/core/model_registry.py)
+    # the backend reads exactly this path — see app/llm/model_registry.py)
 
     python scripts/setup/bootstrap.py   # preferred: checks cache first, exports only if missing
 """

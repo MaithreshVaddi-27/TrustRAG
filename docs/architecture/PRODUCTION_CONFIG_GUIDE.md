@@ -9,7 +9,9 @@
 
 ## 1. Executive Summary & Dual-Mode Architecture
 
-TrustRAG implements a strict, dual-mode serving architecture designed to run reliably on resource-constrained hardware (e.g., Apple Silicon M2 with 8GB RAM).
+This section records the historical Ollama benchmark setup on an Apple
+Silicon M2 with 8 GB RAM. Its defaults and measurements are not a description
+of the shipped provider policy. See [current startup instructions](#31-start-the-configured-provider).
 
 ```
                             ┌──────────────────────────────────────────────┐
@@ -108,29 +110,30 @@ The following metrics were measured empirically against the frozen 27-query fixt
 
 ## 3. Operational Enable/Disable Instructions
 
-### 3.1 Default Production Mode (Active by default)
+### 3.1 Start the configured provider
 
-To start the API in standard production mode:
+Both shipped stages specify `provider: auto`: native Apple Silicon macOS
+selects MLX; all other API processes, including Linux containers, select
+llama.cpp. This does not start a server or fail over. Follow the
+[root setup guide](../../README.md#supported-llm-providers) for the launchers
+and exact model IDs. To use the Ollama setup described above, explicitly set
+`AI_PROVIDER=ollama` and serve `gemma3:1b`.
 
-```bash
-# 1. Start Ollama with the production model
-ollama serve &
-ollama pull gemma3:1b
-
-# 2. Launch TrustRAG API (uses models.yaml defaults: gemma3:1b, reranker disabled, deep-reasoning disabled)
-cd apps/api
-.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
-```
+Nonblank `AI_PROVIDER` takes precedence over nonblank `LLM_PROVIDER`; either
+sets the provider for both stages. With neither set, `llm.provider` and
+`verification.provider` can be pinned independently.
 
 ### 3.2 Enabling Deep-Reasoning Mode (`qwen3:1.7b`)
 
-For batch tasks or offline analytical pipelines:
+For batch tasks or offline analytical pipelines, start Ollama and explicitly
+select it for the Qwen run:
 
 ```bash
 # 1. Pull the deep-reasoning model
 ollama pull qwen3:1.7b
 
-# 2. Option A: Enable via Environment Variable (Recommended for container/process isolation)
+# 2. Select Ollama for this run, then enable deep reasoning.
+export AI_PROVIDER=ollama
 export DEEP_REASONING_MODE=true
 export DEEP_REASONING_MODEL=qwen3:1.7b
 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000

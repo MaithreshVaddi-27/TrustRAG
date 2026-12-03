@@ -932,7 +932,7 @@ across every run.
 
 ### 4.13.3 Resilience (concurrency + failure injection)
 
-`scripts/verify/validate_resilience.py` — each outage induced with a graceful
+`apps/api/scripts/verify/validate_resilience.py` — each outage induced with a graceful
 SIGTERM and then repaired; nothing is deleted.
 
 | Phase | Result |
@@ -1078,7 +1078,7 @@ current tree first.
 | `docs/evaluation/RELIABILITY_PHASE1_ABSTENTION_AUDIT.md` | A thorough audit (9 findings) whose **Critical findings were verified fixed**: `VERIFICATION_UNAVAILABLE` exists so a verifier outage is never reported as "insufficient evidence" (`app/rag/verification/verdict.py`), the responsiveness guard and the rewrite guard are in place, and the B4 harness now measures answer accuracy and abstention accuracy separately. The rationale survives in the code and in `tests/test_reliability_phase1.py` (24 tests, still passing). |
 | `docs/evaluation/RELIABILITY_PHASE1_RESULTS_2026-11-06.md` | Results for the retired 27-query baseline. |
 | `docs/evaluation/PHASE0_FIXTURE_BASELINE_2026-11-05.md` | Fixture snapshot for that same retired baseline. |
-| `docs/evaluation/FULLSTACK_QA_AND_FIXES.md` | A 32-line QA snapshot — superseded by `scripts/verify/validate_integration.py`, which repeats the check instead of recording it once. |
+| `docs/evaluation/FULLSTACK_QA_AND_FIXES.md` | A 32-line QA snapshot — superseded by `apps/api/scripts/verify/validate_integration.py`, which repeats the check instead of recording it once. |
 | `docs/cleanup/PHASE_1_REPOSITORY_AUDIT.md` | Describes a 350-file repository; it is 504 files now. |
 | `docs/cleanup/PHASE_1_CLEANUP_REPORT.md` | A report of a past branch's CSS deletions. The files are long gone. |
 | `docs/cleanup/REMAINING_TECHNICAL_DEBT.md` | The debt it lists is largely resolved: lint clean, coverage gate green, N+1 removed, the rate limit enforced. |
@@ -1166,7 +1166,7 @@ on a fresh account it would have failed with a 404 on `POST /analyses` —
 a harness that cannot run on a clean machine is a harness nobody runs.
 
 **Fixed:** it now uses the shared benchmark account
-(`scripts/bench/bench_auth.register_or_login`, the same helper the accuracy and
+(`apps/api/scripts/bench/bench_auth.py` → `register_or_login`, the same helper the accuracy and
 resilience harnesses use — it logs in when the account exists and registers a
 fresh one when it does not), and it creates a throwaway knowledge base when
 the account has none.
@@ -1195,7 +1195,7 @@ The hero metric was also stale: it quoted *“Retrieval recall@8 of 0.889,
 measured on a frozen 27-query reliability fixture”*, the retired baseline.
 It now quotes the current measurement: *“Retrieval recall@K of 0.963,
 measured on the current 33-probe ground truth (27 answerable + 6
-unanswerable)”* — the number produced by `scripts/eval/eval_accuracy.py` in
+unanswerable)”* — the number produced by `apps/api/scripts/eval/eval_accuracy.py` in
 B4.
 
 ---
@@ -1276,7 +1276,7 @@ attributed to retrieval or to verification rather than guessed at.
 **Supporting changes:** the benchmarks now share one benchmark account
 (`bench_auth.py`) — the register endpoint allows only 3 registrations per hour
 per client, which had silently broken repeated benchmark runs — and
-`scripts/start_local_services.sh` starts MongoDB, Ollama and the API and waits
+`apps/api/scripts/start_local_services.sh` starts MongoDB, Ollama and the API and waits
 for them to answer.
 
 ---
@@ -2219,7 +2219,7 @@ egress is opt-in via the `cloud` extra.
 | BLK-5 | The default model answers 37 % of answerable questions | The product's usefulness is bounded by the 1B model, not by the pipeline | **Measured in B4 (DECISION-006): `qwen3:1.7b` answers 93 % with perfect abstention at 4.3× the latency. The default is a deployment choice and is left to the operator.** |
 | BLK-6 | The host was not idle during the B4/B5 runs (load 5.5–17.0) | Short-endpoint p50 is noise-dominated across runs | The `min` column is the load-robust signal (§4.11); every conclusion in this log rests on differences far larger than the observed noise |
 | BLK-7 | 30 mypy errors remain in `app/` | The type-check job can only fail on *new* errors, not on old ones | The ratchet ceiling is corrected to 30 (DECISION-011) and this branch introduces **zero** new ones. The backlog is a separate piece of work: each error is a candidate for a ratchet-down commit. |
-| BLK-8 | The frontend↔backend contract was never checked by anything | A renamed endpoint would surface as a broken page, not a failed build | **Closed in B6** by `scripts/verify/validate_integration.py`, which extracts every frontend API call from the source and compares it against the live OpenAPI document (25 calls, 39 routes, 0 missing). |
+| BLK-8 | The frontend↔backend contract was never checked by anything | A renamed endpoint would surface as a broken page, not a failed build | **Closed in B6** by `apps/api/scripts/verify/validate_integration.py`, which extracts every frontend API call from the source and compares it against the live OpenAPI document (25 calls, 39 routes, 0 missing). |
 
 ---
 
@@ -2285,3 +2285,85 @@ gap, **P2** = worthwhile but needs a benchmark or a decision, **P3** = optional.
 defect is open. The two things actually worth spending time on next are the
 **embedding INT8 measurement** (#1) and **shrinking the mypy ratchet** (#3);
 everything else is a product decision or an accepted trade-off.
+
+---
+
+## 11. B11 — Documentation re-verification (2026-12-03)
+
+**Scope:** documentation only. No `app/` source was modified, no live LLM,
+embedding or database service was needed, and no benchmark artifact was
+regenerated. The point of this pass was to check that the prose in `README.md`
+and `docs/` still matches the code it describes.
+
+### 11.1 Suite re-measurement
+
+| Suite | Command | Result |
+|---|---|---|
+| backend | `cd apps/api && python -m pytest -q --cov=app --cov-report=term` | **918 passed**, 11 warnings in 38.49 s |
+| backend coverage | same run | **81.56 %** — gate 78 % reached (`Required test coverage of 78% reached`) |
+| frontend | `cd apps/web && npm test` | **23 files, 108 tests, all pass** |
+
+The §4.14 table above still records what the B6 CI run produced; it is left
+as it was, because a log that rewrites an old run's numbers is not a log. The
+live "Verification snapshot" in [`docs/README.md`](../README.md) now quotes
+these figures.
+
+### 11.2 Documentation corrections made in this pass
+
+Each was found by reading the code, not by pattern-matching the prose.
+
+| Where | Was | Now | Why |
+|---|---|---|---|
+| `README.md` API reference | `POST …/{id}/documents/from-url`, `POST /internal/ingest/url` | removed | Neither route exists in `app/api/v1/knowledge_bases.py` or `app/api/v1/internal.py` |
+| `README.md` tier table | Lean `max_context_chunks: 5`, "auto-selected by provider + RAM" | `3`, "by provider + context window" | `models.yaml` `lean_tier` sets 3; the selector is `num_ctx >= 8192` (`model_config.py` `tier_caps()`), not host RAM |
+| `README.md` production checklist | "`SERVICE_TOKEN` set for `/internal/*`" | service-token minting flow | There is no such env var. `/internal/*` is gated by tokens minted via `POST /api/v1/internal/tokens` (24 h TTL) with permission scopes |
+| `README.md` frontend optimisation | "all 11 pages"; chunks "react, recharts, motion, tanstack-query, lucide, axios" | 13 pages; the four real `manualChunks` | `apps/web/src/App.jsx` has 13 `React.lazy` pages; `vite.config.js` defines `react-vendor`/`query-vendor`/`ui-vendor`/`http-vendor` and no charting or motion dependency exists |
+| `README.md` env overrides | `ADAPTIVE_TOP_K`, `ADAPTIVE_TOP_K_THRESHOLD`, `ADAPTIVE_TOP_K_CAP`, `MAX_CONTEXT_TOKENS` | removed | None is read anywhere in `app/`. The real context-compression vars are `CONTEXT_COMPRESSION_ENABLED`, `CONTEXT_COMPRESSION_PROVIDER`, `CONTEXT_COMPRESSION_MIN_TOKENS` |
+| `README.md` memory table | "Aggressive Model Eviction — registry limits instances by RAM" | "No LLM instance cache" | `get_llm()` constructs a fresh client per call by design; only embeddings and the reranker are cached |
+| `README.md` memory table | `optimization.adaptive_top_k` | internal behaviour, no config key | The adaptive slice lives in `app/rag/retrieval/reranker.py` and is always on; there is no `adaptive_top_k` key in `models.yaml` |
+| `README.md`, `docs/architecture/RAG_ARCHITECTURE.md`, `docs/ONBOARDING-TROUBLESHOOTING.md` | `is_small_model()` "in `app/llm/local_llm.py`" | `app/llm/providers/capabilities.py` | `local_llm.py` re-exports the symbol; the definition is in `providers/capabilities.py` |
+| `docs/TRUSTRAG_PROJECT_GUIDE.md` | `POST .../from-url` in the KB documents row | removed | Same non-existent route as above |
+
+Two further README claims were left alone after checking, because they are
+true: the reranker **runtime** is ONNX-only and torch-free, but reranking
+itself is `reranker.enabled: false` by default (DECISION-007) — the README
+now says both; and `optimization.*` genuinely governs the llama.cpp path
+only, as §10.1 records.
+
+### 11.3 Second pass — stale module paths (2026-12-03)
+
+A follow-up sweep resolved every `` `app/...` `` path mentioned in the docs
+against the real tree. The backend was restructured at some point, and the
+prose kept pointing at pre-restructure locations. All of these now resolve:
+
+| Where | Was | Now | Why |
+|---|---|---|---|
+| `docs/TRUSTRAG_PROJECT_GUIDE.md`, `docs/TRUSTRAG_specs.md` | `app/rag/agent/graph.py` | `app/rag/agent/graph/` (package: `build.py`, `coordinator.py`, `edges.py`, `state.py`, `budget.py`) | The graph is a package, not a module |
+| `docs/TRUSTRAG_PROJECT_GUIDE.md` | `app/core/model_registry.py`, `app/core/local_llm.py`, `app/core/llm_utils.py`, `app/core/llm_ledger.py` | `app/llm/*` | The LLM layer moved out of `app/core/` |
+| `docs/TRUSTRAG_PROJECT_GUIDE.md` | `app/core/security.py`, `app/core/rate_limiter.py`, `app/core/logging.py`, `app/core/tracing.py`, `app/core/metrics.py`, `app/core/exceptions.py` | `app/security/security.py`, `app/security/exceptions.py`, `app/api/rate_limiting.py`, `app/observability/{logging,tracing,metrics}.py` | Security, rate limiting and observability each have their own package now |
+| `docs/PERFORMANCE-GUIDE.md` | `app/core/local_llm.py`, `app/retrieval/retriever.py` | `app/llm/local_llm.py`, `app/rag/retrieval/retriever.py` | Same restructure |
+| `docs/TRUSTRAG_specs.md` | `app/persistence/mongodb.py` | `app/persistence/mongodb/` (Collections at `__init__.py`) | The persistence layer is a package |
+| `docs/TRUSTRAG_RAG_DEEP_DIVE.md` | `app/agent/router.py`, `app/verification/integrity.py` | `app/rag/agent/router.py`, `app/rag/verification/integrity.py` | Both sit under `app/rag/` |
+| `docs/TRUSTRAG_PROJECT_GUIDE.md`, `docs/TRUSTRAG_specs.md`, `docs/architecture/RAG_ARCHITECTURE.md` | `config/models.yaml` | `apps/api/config/models.yaml` | The launcher reads `_API_ROOT / "config" / "models.yaml"` (`app/config/settings.py`). The repo-root `config/` holds only `ports.yaml` |
+| `docs/PERFORMANCE-GUIDE.md` | `RATE_LIMIT_*_PER_MINUTE` | `RATE_LIMIT_PER_MINUTE` (240/client/route; auth 3/hour, 5/minute) | There is no such family of variables. The global guard is one in-process fixed-window limiter; only the two auth routes use slowapi |
+| this changelog | bare `scripts/verify/…`, `scripts/eval/…`, `scripts/bench/…`, `scripts/start_local_services.sh` | prefixed `apps/api/` | The backend harness lives under `apps/api/scripts/`; the repo-root `scripts/` is cross-cutting tooling |
+| `scripts/setup/export_bge_onnx.py`, `scripts/setup/ensure_onnx_models.py` | comment referring to `app/core/model_registry.py` | `app/llm/model_registry.py` | Comment-only change; the code that resolves the ONNX paths (`_resolve_reranker_onnx_path`, `get_reranker`) is unaffected |
+
+### 11.4 Voice pass
+
+The same pass reworded the passages that read like marketing copy rather than
+engineering notes — "implements extensive inference acceleration", "frictionless
+GitHub deployments", "zero-config preview deployments", "Zero Friction" headings.
+They now say what the thing does. No facts changed; only the wording.
+
+### 11.5 Not changed, deliberately
+
+- The dated design records (`docs/design/dark-luxury/08-verification.md`,
+  `09-pages.md`, `docs/design/UI_RE_DEEP_AUDIT_2026-11-25.md`) quote the
+  frontend suite as it stood on 25 Nov 2026 (18 files, 84–85 tests). Those are
+  point-in-time measurements of that run; correcting them to today's 23 / 108
+  would misdate them. They are historical, and the live snapshot lives in
+  `docs/README.md`.
+- `docs/design/UI_RE_DEEP_PLAN_2026-11-25.md` quotes the same run for the
+  same reason.
+

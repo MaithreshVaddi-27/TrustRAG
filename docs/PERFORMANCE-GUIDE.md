@@ -1,6 +1,6 @@
 # TRUSTRAG — Free Performance & Efficiency Guide
 
-How to make TrustRAG faster and leaner **without spending anything**: no paid APIs, no bigger machines — only configuration, local-model choice, and caches that already exist in the codebase. Includes **MLX on Apple Silicon** as the fastest free inference path on Mac.
+How to tune TrustRAG without paid APIs or new hardware: use the existing configuration, local models, and caches. Start with the default provider for your platform, then measure latency and answer quality before switching.
 
 > Rule: measure before and after. Every change below is verifiable with
 > `GET /api/v1/metrics`, `k6 run load-test/smoke.js`, and
@@ -13,7 +13,7 @@ How to make TrustRAG faster and leaner **without spending anything**: no paid AP
 1. [Measure first (free)](#1-measure-first-free)
 2. [Biggest free wins (do these first)](#2-biggest-free-wins-do-these-first)
 3. [LLM serving: pick the fastest free server per OS](#3-llm-serving-pick-the-fastest-free-server-per-os)
-4. [MLX on Mac (Apple Silicon, free, fastest tok/s per watt)](#4-mlx-on-mac-apple-silicon-free-fastest-toks-per-watt)
+4. [MLX on Apple Silicon](#4-mlx-on-apple-silicon)
 5. [Retrieval & verification knobs (free trade-offs)](#5-retrieval--verification-knobs-free-trade-offs)
 6. [Ingestion efficiency (pay once, never per query)](#6-ingestion-efficiency-pay-once-never-per-query)
 7. [RAM diet for 8 GB machines (free)](#7-ram-diet-for-8-gb-machines-free)
@@ -58,7 +58,7 @@ The torch process RSS floor dominates small hosts. The ONNX path is numerically 
 apps/api/.venv/bin/python scripts/setup/bootstrap.py
 ```
 
-Files: `scripts/setup/bootstrap.py` (+ `ensure_onnx_models.py`), `apps/api/app/llm/onnx_embeddings.py`, `apps/api/app/llm/model_registry.py`. The single ONNX embedding engine is the default (no env flag) — in Docker this is mandatory anyway (the image ships `onnxruntime` but no torch — export on the host, then `docker cp` into the container).
+Files: `scripts/setup/bootstrap.py` (+ `ensure_onnx_models.py`), `apps/api/app/llm/onnx_embeddings.py`, `apps/api/app/llm/model_registry.py`. The API uses one ONNX embedding engine. Export the weights on the host before starting Compose; the API container mounts the host cache read-only.
 
 ### 2.2 Keep both caches ON (they already are — don't turn them off)
 
@@ -80,7 +80,7 @@ File: `apps/api/app/rag/verification/verifier.py`, kill-switch in `apps/api/conf
 
 ### 2.4 Use the smallest model that still verifies (free tok/s)
 
-Per-call latency is dominated by the local LLM, and one analysis makes ~9 sequential calls. The default (`LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M`) is already the lean choice — don't "upgrade" to 7B+ on the same machine and expect it to go faster. Smaller + quantized + Metal/CUDA offload beats bigger every time for this pipeline. (On Mac, see [MLX](#4-mlx-on-mac-apple-silicon-free-fastest-toks-per-watt) — same logic, even faster.)
+Generation and verification both contribute to latency. Start with the [shipped model for your platform](../README.md#supported-llm-providers). If memory is tight, try a smaller quantized model and recheck citation accuracy and abstention before keeping it.
 
 ### 2.5 Set log level to WARNING outside debugging (free I/O)
 
@@ -95,18 +95,18 @@ LOG_LEVEL=WARNING
 
 ## 3. LLM serving: pick the fastest free server per OS
 
-| Host | Fastest free option | Why |
+| API process | Shipped `auto` choice | Startup |
 |---|---|---|
-| Mac (Apple Silicon) | **MLX** (`./scripts/servers/start_mlx_server.sh`) | Native Metal, 4-bit weights, best tok/s per watt — see §4 |
-| Mac (Intel) / fallback | llama.cpp (`./scripts/servers/start_local_llm.sh`) or Ollama | llama-server vendors Metal/CUDA, no torch needed |
-| Linux + NVIDIA | llama.cpp with CUDA offload, or Ollama | Same; CUDA auto-detected by `app/core/system/hardware.py` |
-| Linux CPU-only | Ollama with a ≤3B Q4 model | Simplest ops; keep expectations modest |
-| Windows + NVIDIA | Ollama app, or llama.cpp | CUDA auto-detected |
+| Native Apple Silicon macOS | MLX, Llama 3.2 3B 4-bit | `./scripts/servers/start_mlx_server.sh` (see §4) |
+| Intel macOS, Linux, WSL, Linux containers | llama.cpp, LFM2.5 1.2B Q4_K_M | `./scripts/servers/start_local_llm.sh` on the inference host |
+| Native Windows | llama.cpp, LFM2.5 1.2B Q4_K_M | [PowerShell example](../README.md#2c-windows-powershell) |
+
+`auto` selects a provider; it does not launch servers or fail over. Ollama is opt-in. Benchmark any alternative on your hardware and corpus.
 
 Rules that apply to **every** server:
 
 - **Separate ports for local servers:** `llama-server` on **:9931**, MLX on **:8080** — they can run simultaneously. Ollama on :11434 coexists with both. Ports live in `config/ports.yaml`; both launchers read them, so `python3 scripts/checks/apply_ports.py` keeps everything in sync.
-- **Keep `LOCAL_LLM_MAX_CONCURRENCY=1`.** Local servers are serial (llama-server `-np 2`, Ollama queue, MLX single model). The backend serializes generations with a semaphore (`app/core/local_llm.py`); raising this without a parallel-capable server buys timeout cascades, not throughput.
+- **Keep `LOCAL_LLM_MAX_CONCURRENCY=1`.** Local servers are serial (llama-server `-np 2`, Ollama queue, MLX single model). The backend serializes generations with a semaphore (`app/llm/local_llm.py`); raising this without a parallel-capable server buys timeout cascades, not throughput.
 - **Ollama on ≤8 GB** (shell env, before `ollama serve`):
   ```bash
   export OLLAMA_KV_CACHE_TYPE=q8_0 OLLAMA_FLASH_ATTENTION=1
@@ -116,7 +116,7 @@ Rules that apply to **every** server:
 
 ---
 
-## 4. MLX on Mac (Apple Silicon, free, fastest tok/s per watt)
+## 4. MLX on Apple Silicon
 
 [MLX](https://github.com/ml-explore/mlx) is Apple's array framework for Apple Silicon; `mlx-lm` runs LLMs directly on the Metal GPU with 4-bit quantized weights — no CUDA, no torch, no API key, no cost. Its server speaks the **OpenAI chat protocol**, which is exactly what TrustRAG's `ChatLlamaCppClient` already speaks (`{base_url}/chat/completions` with `model`, `messages`, `temperature`, `top_p`, `max_tokens`, `stop`).
 
@@ -148,18 +148,19 @@ Any `mlx-community/*-Instruct-4bit` model works — instruct-tuned and 4-bit are
 
 ### 4.4 Serve it (on :8080, alongside llama-server on :9931)
 
-Use the launcher — it resolves the model and the port from `config/ports.yaml`
-and `config/models.yaml`, so it cannot drift from the backend's expectations:
+The launcher reads the default model from `apps/api/config/models.yaml` and the port from `config/ports.yaml`. Choose one of these start commands:
 
 ```bash
-# Terminal 1 — start the OpenAI-compatible server (model downloads once, then cached)
-./scripts/servers/start_mlx_server.sh                              # default model from models.yaml, :8080
-./scripts/servers/start_mlx_server.sh mlx-community/Llama-3.2-3B-Instruct-4bit   # explicit model
+# Shipped 3B model on port 8080
+./scripts/servers/start_mlx_server.sh
 
-# MLX serves ONE model per process. Add more on consecutive ports:
-./scripts/servers/start_mlx_server.sh --port 8081 --model mlx-community/Qwen3-4B-Instruct-4bit
+# Optional: a lower-memory model on a different port
+# ./scripts/servers/start_mlx_server.sh mlx-community/Llama-3.2-1B-Instruct-4bit --port 8081
+```
 
-# Scan the range and see what is actually serving
+From a second terminal, check discovery and inference for the shipped model:
+
+```bash
 ./scripts/servers/start_mlx_server.sh --check
 
 # Verify (the model name must match what the server was started with)
@@ -178,54 +179,20 @@ curl http://127.0.0.1:8080/v1/chat/completions \
 > Server default `--max-tokens` is 512 — the backend always sends its own `max_tokens`
 > (up to 1024), so the launcher does not set it.
 
-### 4.5 Wire TrustRAG to it — Option A: zero code (recommended)
+### 4.5 Connect TrustRAG to MLX
 
-Because the MLX server is protocol-compatible, reuse the `llama_cpp` provider slot on its dedicated port. Task-sized output caps, the serial semaphore, and all budgets then apply automatically (`LOCAL_LLM_PROVIDERS` in `app/llm/local_llm.py`).
+The native Apple Silicon macOS API uses `mlx` for both stages with the shipped `auto` settings. Start the server separately; no override is needed for the shipped 3B model on port 8080. For a different model or port, set `MLX_MODEL` or `MLX_BASE_URL` in `.env` to match the server. To pin both stages to MLX, set `AI_PROVIDER=mlx`. To pin the stages independently, leave `AI_PROVIDER` and `LLM_PROVIDER` unset and edit `llm.provider` and `verification.provider` in `apps/api/config/models.yaml`.
 
-```bash
-# .env — MLX runs on :8080, llama-server on :9931; both can run simultaneously
-LLM_PROVIDER=mlx
-MLX_BASE_URL=http://127.0.0.1:8080/v1
-MLX_MODEL=mlx-community/Llama-3.2-3B-Instruct-4bit   # EXACT id from --model
-```
+After a direct completion succeeds, run a TrustRAG analysis with a known answer and another with no supporting evidence. Check that the first cites the right passage and the second abstains before comparing latencies.
 
-```bash
-# Terminal 2 — backend (unchanged)
-cd apps/api && source .venv/bin/activate
-uvicorn app.main:app --reload --port 8000
+> **Historical test, 2026-09-20:** On an 8 GB Apple Silicon Mac with mlx-lm 0.31.3 and `mlx-community/LFM2.5-1.2B-Instruct-4bit`, plain and JSON chat worked; one analysis completed in ~15 s with verdict TRUSTED and 2/2 claims SUPPORTED. This was not an acceptance test of the current 3B default.
 
-# Smoke test end-to-end (register → KB → upload → analysis), then compare
-# /metrics latencies against your llama-server baseline from §1.
-```
+### 4.6 MLX troubleshooting
 
-> ✅ **Verified 2026-09-20** on an 8 GB Apple Silicon Mac (mlx-lm 0.31.3,
-> `mlx-community/LFM2.5-1.2B-Instruct-4bit`): plain chat and
-> `response_format: json_object` calls both OK; full pipeline (register → KB →
-> upload → analysis) completed in ~15 s with verdict TRUSTED and 2/2 claims
-> SUPPORTED. No code changes — `.env` only.
-
-### 4.6 Wire TrustRAG to it — Option B: first-class `mlx` provider (change spec)
-
-Do this if you want MLX and llama-server side by side (e.g. MLX for generation, llama-server for verification), or MLX-specific defaults. Files to touch — nothing else:
-
-| # | File | Change |
-|---|---|---|
-| 1 | `apps/api/app/llm/model_registry.py` | Add `"mlx"` to `LOCAL_LLM_PROVIDERS`; add `mlx` branches in `get_llm()` / `get_verification_model()` constructing the existing `ChatLlamaCppClient` with `base_url=settings.mlx_base_url` (protocol-compatible — no new client class) |
-| 2 | `apps/api/app/config/settings.py` | Add `MLX_BASE_URL` (default `http://127.0.0.1:8080/v1`), `MLX_MODEL` settings + `llm_model_for("mlx")` / `verification_model_for("mlx")` wiring |
-| 3 | `apps/api/config/models.yaml` | Add `model_mlx` defaults under `llm:` and `verification:` (mirroring `model_llamacpp`) |
-| 4 | `.env.example` | Document `MLX_BASE_URL` / `MLX_MODEL` + dedicated port 8080 note |
-| 5 | `apps/api/tests/test_config.py`, `test_local_llm.py` | Cover the new provider key, URL default, and cap application |
-| 6 | `scripts/setup/setup.sh` | Probe `:8080/health` shape for MLX and `:9931` for llama-server in the services check |
-
-Estimated: ~60 lines + tests. No new dependencies (`httpx` path is reused).
-
-### 4.7 MLX caveats (read before reporting "it doesn't work")
-
-- **Model string must match exactly** — the server 404s otherwise (`v1/models` lists what's loaded). This is the #1 MLX wiring failure; `LLAMACPP_MODEL` must equal `--model`.
-- **`response_format: json_object`** is sent on structured paths (fused verify). If verification degrades under MLX while plain generation is fast, check API logs for 400s and set `FUSED_DECOMPOSE_VERIFY=0` as the diagnostic split — then file the finding; per-request provider split (Option B) is the durable fix.
-- **`cache_prompt` / `repeat_penalty`** are llama-server extensions — harmless elsewhere (ignored fields), and MLX has its own prompt cache (`--prompt-cache-size`, on by default).
-- **Serial server** — keep `LOCAL_LLM_MAX_CONCURRENCY=1` (§3). MLX batch flags (`--decode-concurrency`, `--prompt-concurrency`) tune server-side batching, not client parallelism.
-- **Never in Docker** — MLX is macOS/arm64-only; containers stay on the ONNX + llama-server/Ollama path.
+- **Match the exact model ID.** Compare the configured ID (`model_mlx` or `MLX_MODEL`) with `GET /v1/models` on the MLX server. Discovery alone does not prove generation works.
+- **Compare plain and structured generation.** If verification fails while plain chat works, check the API logs for structured-output errors. `FUSED_DECOMPOSE_VERIFY=0` is a diagnostic switch; re-run the quality checks before keeping it off.
+- **Keep `LOCAL_LLM_MAX_CONCURRENCY=1`** until you have measured server capacity and end-to-end reliability.
+- **Docker runs the API as Linux.** `auto` selects llama.cpp. To reach host-side MLX from Compose, pin `AI_PROVIDER=mlx` and verify the endpoint is reachable from the API container.
 
 ---
 
@@ -235,7 +202,7 @@ All live in `apps/api/config/models.yaml` (`retrieval:`, `verification:`, `relia
 
 | Knob | Current | Faster direction | Cost of going faster |
 |---|---|---|---|
-| `sparse_top_k` | `0` (dense-only) | keep `0` | Lower recall on keyword/rare-term queries; set `20` for full hybrid (+~1–5 ms/query, needs re-index expectations) |
+| `sparse_top_k` | `20` | Start with `20` | Set `0` for a dense-only comparison. Check exact-term recall before keeping that change. |
 | `dense_top_k` / `fusion_top_k` | `20` / `20` | lower (e.g. 10) | Fewer candidates → faster rerank/context, but recall drops |
 | `max_context_chunks` | `8` | lower (e.g. 5) | Shorter prompts → faster + cheaper generation, thinner evidence |
 | `reranker.enabled` | `false` | keep `false` until calibrated | Enabling costs +40–400 ms/query AND needs torch (`local-models` extra); calibrate thresholds from the Hybrid-vs-Hybrid+Rerank ablation first |
@@ -277,9 +244,9 @@ In order of MB saved:
 Already correct in code — these are "verify, don't change" items:
 
 - `LOCAL_LLM_MAX_CONCURRENCY=1` serializes the ~9-calls-per-analysis pipeline against serial servers (Ollama queue, llama-server `-np 2`, MLX). Raise **only** with a parallel-capable server.
-- Per-branch retrieval timeouts (45 s each, 60 s total in `app/retrieval/retriever.py`) degrade one hung branch to the other instead of failing the query.
-- Pooled `httpx.AsyncClient` per endpoint (`app/core/local_llm.py`) reuses keep-alive across the call fan-out — already done, don't regress to per-call clients.
-- Rate limits (`RATE_LIMIT_*_PER_MINUTE`) are local-friendly; raise them only behind single-NAT production proxies, never to "go faster" locally.
+- Per-branch retrieval timeouts (45 s each, 60 s total in `app/rag/retrieval/retriever.py`) degrade one hung branch to the other instead of failing the query.
+- Pooled `httpx.AsyncClient` per endpoint (`app/llm/local_llm.py`) reuses keep-alive across the call fan-out — already done, don't regress to per-call clients.
+- Rate limits are local-friendly. The global guard is one variable, `RATE_LIMIT_PER_MINUTE` (default 240 requests/minute per client per route); the auth routes are tighter (3/hour for register, 5/minute for login). Raise them only behind single-NAT production proxies, never to "go faster" locally.
 
 ---
 
@@ -315,13 +282,9 @@ LOG_LEVEL=WARNING
 TOKENIZERS_PARALLELISM=false
 LOCAL_LLM_MAX_CONCURRENCY=1
 
-# 2. Mac only: MLX instead of llama-server (see §4).
-#    MLX is :8080 — llama.cpp is :9931. Both can run simultaneously.
-./scripts/servers/start_mlx_server.sh mlx-community/Llama-3.2-3B-Instruct-4bit
-# .env: LLM_PROVIDER=mlx, MLX_BASE_URL=http://127.0.0.1:8080/v1,
-#       MLX_MODEL=<exact id passed above>
-#    (Or keep LLM_PROVIDER=llama_cpp and point LLAMACPP_BASE_URL at :8080 to reuse
-#     the llama_cpp code path — the server protocol is identical.)
+# 2. In a separate terminal, start the configured server (see §§3–4):
+# ./scripts/servers/start_mlx_server.sh  # native Apple Silicon macOS
+# ./scripts/servers/start_local_llm.sh   # llama.cpp elsewhere (Bash)
 
 # 3. models.yaml: touch ONE knob at a time (§5 table), then:
 python scripts/eval/run_baseline_eval.py --email ... --password ... \
@@ -329,4 +292,4 @@ python scripts/eval/run_baseline_eval.py --email ... --password ... \
 # 4. Copy the aggregate row into docs/evaluation/methodology.md. Never hand-edit JSON.
 ```
 
-> History note: superseded tuning advice lives in git (`git log -- docs/`). This guide reflects `models.yaml` v1.29 and the code at HEAD.
+> History note: superseded tuning advice lives in git (`git log -- docs/`). The configuration defaults in this guide refer to `models.yaml` v1.30. Treat dated benchmark results as historical.

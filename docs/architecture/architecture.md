@@ -2,7 +2,7 @@
 
 ## Overview
 
-TRUSTRAG is an AI reliability workbench that implements a closed-loop reliability and self-healing engine over Retrieval-Augmented Generation (RAG):
+TRUSTRAG is an AI reliability workbench. It runs Retrieval-Augmented Generation (RAG) inside a loop that diagnoses failures and recovers on its own:
 
 ```
 Query → Route (simple / temporal / comparison / complex, deterministic, no LLM)
@@ -63,14 +63,16 @@ FastAPI (Python 3.11+, Default Port 8000)
 │                      query router + bounded fan-out inside retrieval_node)
 └─── experiments/      Eval harness & frozen dataset (`apps/api/tests/eval/`)
          │
-├─── Local Engines:
-            │       Ollama (Port 11434, LLM-only; default `gemma3:1b`)
-            │       llama.cpp (Port 8080, LLM-only; default
-            │             `LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M`)
+├─── Local Engines (`auto` uses the API process platform):
+            │       MLX (Port 8080, native Apple Silicon macOS default)
+            │             `mlx-community/Llama-3.2-3B-Instruct-4bit`
+            │       llama.cpp (Port 9931, default on other platforms)
+            │             `LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M`
+            │       Ollama (Port 11434, opt-in; `gemma3:1b`)
             │       BAAI/bge-small-en-v1.5 (384d local embeddings, ONNX Runtime — torch-free, sole embedding engine)
          │
          ├─── Cloud Engine, LLM-only (Optional, `cloud` extra):
-          │       Google Gemini: gemini-2.5-flash family (embeddings: local BGE)
+          │       Google Gemini: gemini-3.5-flash-lite default (embeddings: local BGE)
          │
           ├─── Qdrant (Vector & Payload Store)
           │       Dense vector indexing (384d only — 768d retired) + sparse-text
@@ -90,10 +92,7 @@ TRUSTRAG adopts the open **Model Context Protocol (MCP)** specification to decou
 1. **MCP Server (`app/mcp/server.py`)**:
    - Exposes standardized JSON-RPC endpoints: `tools/list` and `tools/call`.
    - Primary KB tools: `trustrag_search`, `trustrag_verify_claim`, `trustrag_list_kbs`.
-   - Grounding tools:
-     - `tavily_search`: High-accuracy AI search tailored for RAG grounding.
-     - `duckduckgo_search`: Free live search requiring zero API keys.
-     - `hybrid_web_search`: Parallel execution across both engines with automatic URL deduplication.
+   - Optional web grounding: `tavily_search` (requires the `cloud` extra and `TAVILY_API_KEY`).
    - Local-LLM tools: `local_llm_chat`, `local_llm_status`.
 2. **MCP Client Dispatcher (`app/mcp/client.py`)**:
    - Dispatches agent grounding requests through the standard MCP interface.

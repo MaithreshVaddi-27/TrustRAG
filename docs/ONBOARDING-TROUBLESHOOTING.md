@@ -12,31 +12,33 @@
 1. cp .env.example .env  (+ set JWT_SECRET to 64 hex chars)
 2. backend venv:  cd apps/api && python3 -m venv .venv && pip install -e ".[dev,local-models]"
 3. python scripts/setup/bootstrap.py        # ONNX weights + LLM discovery snapshot
-4. ./scripts/servers/start_local_llm.sh       # llama-server router on :9931 (bash/WSL only)
-5. ./scripts/servers/start_mlx_server.sh      # MLX on :8080 (Apple Silicon only, optional)
-6. ./scripts/setup/setup.sh                 # verifier: prints copy-paste fixes (bash/WSL only)
-7. backend:  cd apps/api && .venv/bin/uvicorn app.main:app --port 8000
-8. frontend: cd apps/web && npm install && npm run dev   # :5173
+4. Start the configured inference server (see below)
+5. ./scripts/setup/setup.sh                 # verifier: prints copy-paste fixes (bash/WSL only)
+6. backend:  cd apps/api && .venv/bin/uvicorn app.main:app --port 8000
+7. frontend: cd apps/web && npm install && npm run dev   # :5173
 ```
 
-**One command instead of steps 4, 7 and 8** — `scripts/serve.py` starts
-MongoDB, Ollama, the API and Vite, then waits until each answers. It uses
-only the Python standard library and works in bash, PowerShell and cmd.exe:
+With the shipped `auto` settings, start `./scripts/servers/start_mlx_server.sh`
+on native Apple Silicon macOS (`:8080`) or `./scripts/servers/start_local_llm.sh`
+for llama.cpp elsewhere (`:9931`, bash/WSL). For native Windows and provider
+pins, see the [root setup guide](../README.md#installation).
+
+You can replace steps 6 and 7 with the stack launcher after installing frontend
+and backend dependencies. It can start MongoDB and Ollama, but it neither
+starts nor checks MLX or llama.cpp. The commands work in bash, PowerShell, and
+cmd.exe:
 
 ```bash
 python scripts/serve.py doctor
-python scripts/serve.py serve        # Ctrl+C stops every service
+python scripts/serve.py serve --skip-ollama  # omit the flag if using local Ollama
 python scripts/serve.py status
-python scripts/serve.py stop
+python scripts/serve.py stop                 # stops only launcher-managed services
 ```
-
-On Windows: `powershell -ExecutionPolicy Bypass -File scripts\serve.ps1 serve`.
 All ports come from `config/ports.yaml`; the launcher discovers a Python
 3.11–3.12 interpreter itself (`$PYTHON`, then the project virtualenv in both
 POSIX and Windows layouts, then `python3`/`python` on `PATH`). Children run
 in their own session so they survive the launching shell, and their PIDs and
-logs are recorded under the OS temp directory. Re-running is safe: it starts
-only what is not already listening.
+logs are recorded under the OS temp directory.
 
 `doctor` also checks the local dev-proxy configuration (see failure #28 below).
 
@@ -55,8 +57,8 @@ Both exports need the torch stack (`pip install -e ".[local-models]"`:
 `sentence-transformers` pulls torch, plus `onnx`/`onnxscript`). The export is
 **CPU-only** (`model.to("cpu")` — MPS is unsupported by `torch.export`) and
 needs **network once** (Hugging Face snapshot + tokenizer). The Docker runtime
-image is torch-free **by design** — export on the host, then
-`docker cp apps/api/.model_cache/. trustrag_api:/app/.model_cache/`.
+image is torch-free. Export on the host before starting Compose. Compose mounts
+`./apps/api/.model_cache` at `/app/.model_cache` read-only.
 
 Verify any time without downloading: `python scripts/setup/bootstrap.py --verify`
 (exit 0 = ready). Re-export: `--force`. Changing the embedding model in
@@ -82,19 +84,18 @@ model instead of a hardcoded id.
 
 ```bash
 brew tap mongodb/brew   # required once for the mongodb-community formula
-brew install python@3.11 node@22 mongodb-community ollama
+brew install python@3.11 node@22 mongodb-community
 brew services start mongodb-community
+# Apple Silicon with a native arm64 API: brew install pipx && pipx install mlx-lm
+# Intel: brew install llama.cpp
 ```
 
 - Use Python **3.11–3.12** (`./scripts/setup/setup.sh` enforces this). 3.13+ breaks
   `torch`/`onnxscript` export. `python@3.11` is keg-only — use
   `$(brew --prefix python@3.11)/bin/python3.11 -m venv`.
-- MLX is **Apple-Silicon-only** (`pipx install mlx-lm`, needs `pipx` first).
-  Intel Macs: skip MLX, use Ollama/llama.cpp (CPU flags are automatic).
-- The MLX model id in the start command must match `model_mlx` in
-  `apps/api/config/models.yaml` and `MLX_BASE_URL` port `:8080`.
-- 8 GB Macs: export the `OLLAMA_*` vars from `.env.example:164-168` before
-  `ollama serve`.
+- MLX requires a native Apple Silicon macOS installation. On Intel, use llama.cpp by default.
+- If you customize MLX, keep the served model ID and port in sync with `MLX_MODEL` and `MLX_BASE_URL`.
+- If you opt in to Ollama on an 8 GB Mac, see the server tuning comments in [`.env.example`](../.env.example).
 
 ### Linux (Ubuntu/Debian)
 
@@ -115,7 +116,7 @@ sudo apt update && sudo apt install -y python3.11 python3.11-venv python3.11-dev
 ### Windows (PowerShell)
 
 ```powershell
-winget install Python.Python.3.11 OpenJS.NodeJS.LTS MongoDB.Server Ollama.Ollama Git.Git
+winget install Python.Python.3.11 OpenJS.NodeJS.LTS MongoDB.Server Git.Git
 # reopen the shell so PATH refreshes
 net start MongoDB
 ```
@@ -126,8 +127,8 @@ net start MongoDB
 - `scripts/*.sh` are **bash-only** — run them under **Git Bash**
   (`bash scripts/setup/setup.sh`) or **WSL** (`wsl ./scripts/servers/start_local_llm.sh`).
   Native `setup.sh` probes use `/dev/tcp`, which PowerShell/`cmd` lack.
-- `start_local_llm.sh` resolves the HF cache via `$HOME`/`HF_HUB_CACHE`;
-  native Windows has neither — prefer WSL for the llama-server path.
+- For native Windows, use the [PowerShell llama-server example](../README.md#2c-windows-powershell).
+  For the Bash launcher, follow the Linux setup inside WSL.
 - Avoid cloning into deep/OneDrive-synced paths (260-char limit bites the
   `.model_cache` + HF hub paths); SQLite WAL + OneDrive file locking can
   silently disable the embedding disk cache.
@@ -156,7 +157,7 @@ net start MongoDB
 | 14 | Qdrant errors only on first KB op, never at boot | Qdrant client is lazy (good for boot, confusing in logs) | Start Qdrant (compose includes it) or use `:memory:`/path `QDRANT_URL` for dev |
 | 15 | `setup.sh` warns `:9931/:8080 already in use` while LLM checks above say healthy | False alarm: occupied LLM ports **are** the healthy state | Ignore if the LLM lines above report the servers |
 | 16 | Small local model abstains on questions a cloud model answers | ≤3B gets a compact prompt + the two-step verify path automatically, but it is still much weaker | Compare objectively: `./scripts/eval/eval_provider.sh llama_cpp …` vs `./scripts/eval/eval_provider.sh gemini …` |
-| 17 | A strong model behaves like a small one | `is_small_model()` matched its id (e.g. a size marker in the name) | Check `python -c "from app.llm.local_llm import is_small_model; print(is_small_model('<id>'))"`; the classifier is conservative by design |
+| 17 | A strong model behaves like a small one | `is_small_model()` matched its id (e.g. a size marker in the name) | Check `python -c "from app.llm.providers.capabilities import is_small_model; print(is_small_model('<id>'))"`; the classifier is conservative by design |
 | 18 | `python3.11: command not found` on Ubuntu | Stock Ubuntu ships 3.10 | deadsnakes PPA (see Linux section) |
 | 19 | MongoDB apt 404 on Ubuntu 24.04 | README repo line hardcodes `jammy` | Use the `noble` repo path or Docker MongoDB |
 | 20 | `pip install mlx-lm` fails on Intel Mac / Linux | MLX is Apple-Silicon-only | Skip MLX; use Ollama or llama.cpp |
@@ -193,7 +194,9 @@ net start MongoDB
 
 Mocked tests are green, but these need a running stack + human judgment:
 
-- **Providers never live-tested:** Gemini, MLX (`./scripts/servers/start_mlx_server.sh` on :8080).
+- **Provider acceptance:** verify a cited answer and a correct abstention with the
+  exact provider/model combination you intend to deploy. Historical MLX runs
+  do not verify the current default end to end.
 - **qwen3:1.7b** hallucinated unrelated claims in manual testing — retry with
   `temperature=0` before trusting it for verification.
 - **LFM2.5-1.2B** verification fixated on SHA-256 and missed NLI context —
@@ -206,9 +209,10 @@ Mocked tests are green, but these need a running stack + human judgment:
 ```bash
 bash scripts/setup/setup.sh                                        # prereqs + ports
 python scripts/setup/bootstrap.py --verify                        # ONNX bake present
-bash apps/api/scripts/start_local_services.sh               # mongo + ollama + api
-curl localhost:8000/api/v1/health                           # {"status": ...}
-curl localhost:8000/api/v1/health/detailed                  # services + models
+# Start the configured inference server separately, then start the stack.
+python scripts/serve.py serve --skip-ollama --detach  # omit --skip-ollama for Ollama
+curl http://localhost:8000/api/v1/health             # storage readiness
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/v1/models/providers
 cd apps/web && npm run lint && npm test                     # frontend gate
 ```
 

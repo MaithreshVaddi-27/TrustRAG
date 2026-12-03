@@ -74,7 +74,7 @@ def _model_paths(cache: Path, cfg) -> tuple[Path, Path]:
     emb_path = cache / f"{emb_base}.onnx"
 
     # Reranker: canonical reranker-<base>_int8.onnx — must match
-    # app/core/model_registry.py get_reranker() auto-generated path.
+    # app/llm/model_registry.py get_reranker() auto-generated path.
     rnk_path = cache / f"reranker-{rnk_base}_int8.onnx"
 
     return (emb_path, rnk_path)

@@ -17,17 +17,19 @@ their history remains in git.
 
 ## Running locally (all platforms)
 
+Start the [inference server for your API host](../README.md#supported-llm-providers):
+MLX on native Apple Silicon macOS, llama.cpp elsewhere. The stack launcher
+starts MongoDB, the API, and Vite; it does not manage MLX or llama.cpp.
+
 ```bash
-python scripts/serve.py doctor   # prerequisites + health
-python scripts/serve.py serve    # MongoDB, Ollama, API and Vite; Ctrl+C stops all
+python scripts/serve.py doctor                # prerequisites and service probes
+python scripts/serve.py serve --skip-ollama   # omit the flag if using local Ollama
 python scripts/serve.py status
-python scripts/serve.py stop
+python scripts/serve.py stop                  # stops only launcher-managed services
 ```
 
-Windows: `powershell -ExecutionPolicy Bypass -File scripts\serve.ps1 serve`.
-The launcher is documented in [`scripts/README.md`](../scripts/README.md) and
-the per-OS troubleshooting table in
-[`ONBOARDING-TROUBLESHOOTING.md`](ONBOARDING-TROUBLESHOOTING.md).
+See the [Windows setup](../README.md#2c-windows-powershell) and
+[onboarding guide](ONBOARDING-TROUBLESHOOTING.md) for per-OS instructions.
 
 ---
 
@@ -42,6 +44,7 @@ docs/
 ├── ROADMAP.md                         # Product vision, milestones, phase tracking
 ├── PERFORMANCE-GUIDE.md               # Free speed/RAM tuning + MLX on Mac
 ├── ONBOARDING-TROUBLESHOOTING.md      # Per-OS setup guide + failure table
+├── DEPLOYMENT_RUNBOOK.md              # Rollback drill, health probes, common issues
 ├── backend/
 │   ├── BACKEND_CHANGELOG_AND_RECOMMENDATIONS.md  # Living engineering log
 │   └── *.json                         # Frozen benchmark / quality / accuracy snapshots
@@ -133,6 +136,8 @@ docs/
   providers, CORS, smoke test and production gotchas.
 - [**Deploy Reference**](deployment/README.md) — environment variables, local and
   Compose setup, health checks, re-indexing and pre-production checklist.
+- [**Rollback Runbook**](DEPLOYMENT_RUNBOOK.md) — the rollback drill: health
+  probes, step-by-step procedure, common issues and drill cadence.
 
 ---
 
@@ -141,8 +146,8 @@ docs/
 Measured on `feature/trustrag-refined`; full numbers and method are in the
 [backend living log](backend/BACKEND_CHANGELOG_AND_RECOMMENDATIONS.md).
 
-- **Backend tests**: 870 passed. Coverage 80.66 % (gate 78 %).
-- **Frontend**: 85 Vitest tests across 18 files, ESLint clean, Vite build green.
+- **Backend tests**: 918 passed. Coverage 81.56 % (gate 78 %).
+- **Frontend**: 108 Vitest tests across 23 files, ESLint clean, Vite build green.
 - **UI**: Lighthouse desktop and mobile 100 / 100 / 100 / 100 on the landing
   page; no console errors, no overflow, no idle animations; reduced motion
   resolves to static states.

@@ -38,24 +38,31 @@ cp .env.example .env
 |----------|----------|-------------|
 | `MONGODB_URI` | Yes | MongoDB Atlas or local connection string |
 | `MONGODB_DATABASE` | Yes | Database name (default: `trustrag_db`) |
-| `QDRANT_URL` | Yes | Qdrant URL: `local` (embedded) or `http://localhost:6333` |
+| `QDRANT_URL` | Yes | Qdrant URL: `local` (embedded) or `http://localhost:6335` |
 | `QDRANT_API_KEY` | Prod only | Qdrant Cloud API key |
 | `JWT_SECRET` | Yes | Min 32-char random secret |
 | `CORS_ORIGINS` | Yes | Comma-separated allowed origins |
 | `GEMINI_API_KEY` | Conditional | Only if models.yaml uses gemini AND the `cloud` extra is installed |
-| `TAVILY_API_KEY` | No | Web search grounding (else free DuckDuckGo) |
+| `TAVILY_API_KEY` | No | Required for opt-in Tavily web search (with the `cloud` extra) |
 | `HF_TOKEN` | No | Read-only token to avoid Hub rate-limits on embedding download |
 | `APP_ENV` | No | `development` (default) + `staging`/`production` |
 | `LOG_LEVEL` | No | `INFO` (default) |
 | `JWT_EXPIRY_MINUTES` | No | JWT lifetime, default 60 |
-| `TRUSTED_PROXY_IPS` | No | Proxy peers allowed to supply `X-Forwarded-For` (empty = direct) |
-| `RATE_LIMIT_*_PER_MINUTE` | No | Per-client ceilings (analyses/auth/upload/url-ingest) |
-| `CACHE_DIR` | No | SQLite embedding + semantic-cache directory |
+| `RATE_LIMIT_PER_MINUTE` | No | Global abuse guard per client per route, default 240. Auth routes add tighter caps (register 3/hour, login 5/minute) |
+| `MODEL_CACHE_DIR` | No | Where the ONNX weights live, default `apps/api/.model_cache` |
 | `LOCAL_LLM_MAX_CONCURRENCY` | No | Concurrent local generations, default 1 (raise only on parallel servers) |
-| `AI_PROVIDER`, `SEARCH_PROVIDER`, `*_MODEL`, `*_BASE_URL`, `EMBEDDING_DIM` | No | Per-deploy overrides; env wins over models.yaml/ports.yaml (see `.env.example`) |
+| `AI_PROVIDER`, `*_MODEL`, `*_BASE_URL`, `EMBEDDING_DIM` | No | Per-deploy overrides; env wins over models.yaml/ports.yaml (see `.env.example`) |
 | `FUSED_DECOMPOSE_VERIFY` | No | `1`/`0` kill-switch for the fused decompose+verify fast path |
+| `MAX_ANALYSIS_SECONDS` | No | Deadline between pipeline stages, default 600 (`0` disables) |
 | `MALLOC_ARENA_MAX`, `TOKENIZERS_PARALLELISM` | No | Allocator tuning (`1`, `false`) to cut glibc/tokenizer RAM overhead |
 | `OLLAMA_KV_CACHE_TYPE`, `OLLAMA_FLASH_ATTENTION`, `OLLAMA_MAX_LOADED_MODELS`, `OLLAMA_NUM_PARALLEL` | No | Ollama **server** memory tuning — set in the shell before `ollama serve`, not read by the backend |
+
+<!-- AUTO-GENERATED: env-vars -->
+> Generated from `.env.example` and `apps/api/app/config/settings.py`. Keep it in sync
+> with the code — a variable that is not in the code does nothing.
+
+The full list of optional knobs lives in [`.env.example`](../../.env.example). Every
+line there is commented out except the ones you actually need to fill in.
 
 Generate a strong JWT secret:
 ```bash
@@ -68,41 +75,50 @@ python -c "import secrets; print(secrets.token_hex(64))"
 
 ### Option 1: Docker Compose (recommended)
 
+The API runs in a Linux container, so `auto` selects llama.cpp even on an
+Apple Silicon Docker host. Start the model server separately; Compose points
+inference URLs at `host.docker.internal`. To use a Mac-hosted MLX server, set
+`AI_PROVIDER=mlx` in the root `.env`. Verify the selected endpoint is reachable
+from the API container and keep unauthenticated model servers off public networks.
+
 ```bash
 # 1. Set up environment
 cp .env.example .env
-# Fill in GEMINI_API_KEY (if using cloud) and MONGODB_URI in .env
-# QDRANT_URL will be overridden to http://qdrant:6333 by docker-compose
+# Set JWT_SECRET in .env; set GEMINI_API_KEY only if using Gemini.
+# Compose overrides MONGODB_URI and QDRANT_URL to use host MongoDB and container Qdrant.
 
 # 2. Start services
 docker compose up
 
 # 3. Verify
-curl http://localhost:8000/api/v1/health
+curl -fsS http://localhost:8000/api/v1/health/ready
 # Frontend: http://localhost:5173
 ```
 
 ### Option 2: Manual (local-first lean setup)
 
+Start MongoDB and configure `.env` for your storage endpoints. Install the
+API package first: both Bash inference launchers use the backend virtualenv
+for configuration. From the repo root on macOS or Linux:
+
 ```bash
-# Local LLM (start before or after backend — either order is fine)
-./scripts/servers/start_local_llm.sh   # Metal/CUDA auto-detect + GPU offload
-# (or: ollama serve, if AI_PROVIDER=ollama)
-
-# Backend
-cd apps/api
-python -m venv .venv
-source .venv/bin/activate
-# local-models = torch for the one-time ONNX export (the API runtime itself
-# is torch-free and serves the exported .onnx).
-pip install -e ".[dev,local-models]"
-uvicorn app.main:app --reload --port 8000
-
-# Frontend (separate terminal)
-cd apps/web
-npm ci
-npm run dev
+python3.11 -m venv apps/api/.venv
+apps/api/.venv/bin/python -m pip install -e 'apps/api[dev,local-models]'
+(cd apps/web && npm ci)
 ```
+
+Then start the [configured inference server](../../README.md#supported-llm-providers)
+in a separate terminal. See the [macOS](../../README.md#2a-macos),
+[llama.cpp](../../README.md#llamacpp-on-macos-linux-and-wsl), or
+[native Windows](../../README.md#2c-windows-powershell) steps. On macOS or
+Linux, finish from the repo root:
+
+```bash
+apps/api/.venv/bin/python scripts/setup/bootstrap.py
+(cd apps/api && .venv/bin/python -m uvicorn app.main:app --reload --port 8000)
+```
+
+In another terminal, run `cd apps/web && npm run dev` from the repo root.
 
 > **Embeddings:** TRUSTRAG runs one local embedding engine — ONNX BGE (`BAAI/bge-small-en-v1.5`, 384d) from `embedding.model` in `models.yaml`. Zero cloud cost, zero keys, no provider choice. One-time fetch with `apps/api/.venv/bin/python scripts/setup/bootstrap.py`. Cloud embeddings were removed.
 >
@@ -136,40 +152,40 @@ For production, use Qdrant Cloud free tier:
 
 For local development, use the Docker Compose Qdrant service:
 ```
-QDRANT_URL=http://localhost:6333
+QDRANT_URL=http://localhost:6335
 QDRANT_API_KEY=   # empty = no auth
 ```
 
 ---
 
-## Gemini API Setup (conditional — only if a Gemini provider/model is selected)
+## Gemini API Setup
 
-The default stack is fully local (llama.cpp/Ollama + BGE embeddings) and boots with zero keys.
+Follow these steps only if you select Gemini. The default stack uses local MLX or llama.cpp plus ONNX BGE embeddings and does not need a cloud inference key.
 
 1. Go to [Google AI Studio](https://aistudio.google.com/app/apikey)
 2. Create an API key (free tier available)
 3. Set `GEMINI_API_KEY` in `.env`
-4. Verify the configured model ID (`gemini-2.5-flash` family in `config/models.yaml`) is available for your API key
+4. Verify the configured model ID (`gemini-3.5-flash-lite` by default in `apps/api/config/models.yaml`) is available for your API key
 
-> **Model ID verification:** Run `python -c "from app.core.model_registry import get_llm; print(get_llm())"` after setting up credentials.
+> **Model ID verification:** Run `python -c "from app.llm.model_registry import get_llm; print(get_llm())"` after setting up credentials.
 
 ---
 
 ## Backend Deployment
 
-### Render.com (Recommended — 100% Free, Zero Friction)
+### Render.com (Recommended — free tier)
 
 Render provides free Docker web service hosting with zero credit-card setup hurdles and automatic SSL.
 
 > 💡 **If you already have a Render account using Google Login**:
 > 1. **Option A (Link GitHub)**: In Render Dashboard, click your Profile Avatar (top-right) → **Account Settings** → **Connected Accounts** → click **Connect GitHub**. Then deploy via **Blueprint** (`render.yaml`).
-> 2. **Option B (Public Git URL)**: Click **New +** → **Web Service** → paste public URL `https://github.com/MaithreshVaddi-27/TrustRAG` → select branch `ui-redesign` (no GitHub account linking required!).
+> 2. **Option B (Public Git URL)**: Click **New +** → **Web Service** → paste public URL `https://github.com/MaithreshVaddi-27/TrustRAG` → select the branch you intend to deploy.
 
 #### Method 1: Web Service Deploy via Dockerfile (Fastest)
 Deploy directly using `apps/api/Dockerfile`:
 1. Log in to [render.com](https://render.com) using your Google or GitHub account.
 2. In the Render Dashboard, click **New +** → **Web Service**.
-3. Select your repository: `TrustRAG` (branch: `ui-redesign`).
+3. Select your repository: `TrustRAG` and the branch you intend to deploy.
 4. Configure the environment variables:
    - `JWT_SECRET`: *(auto-generated by Render)*
    - `GEMINI_API_KEY`: *(only if models.yaml uses gemini)*
@@ -199,7 +215,7 @@ docker run -p 8000:8000 --env-file .env trustrag-api
 
 ### Cloudflare Pages (Recommended for Production)
 
-Cloudflare Pages provides global CDN edge delivery with zero-config preview deployments and custom domains.
+Cloudflare Pages serves the built frontend from its global CDN. Every push gets a preview URL automatically, and you can attach a custom domain later.
 
 > 💡 **If you already have a Cloudflare account using Google Login**:
 > Log in with your Google account, then click **Connect to Git** to link GitHub to your Cloudflare account, OR deploy directly via `npx wrangler pages deploy dist`.
@@ -209,7 +225,7 @@ Cloudflare Pages provides global CDN edge delivery with zero-config preview depl
 2. Select your `TrustRAG` repository.
 3. Configure the build parameters:
    - **Project name**: `trustrag`
-   - **Production branch**: `ui-redesign`
+   - **Production branch**: the branch you intend to deploy
    - **Framework preset**: `Vite`
    - **Root directory**: `apps/web`
    - **Build command**: `npm run build`
@@ -259,8 +275,10 @@ CORS_ORIGINS=https://trustrag.netlify.app,https://trustrag.vercel.app
 
 ## Health Checks
 
+Use `/api/v1/health/ready` for readiness. It returns HTTP 503 when MongoDB or Qdrant is unhealthy. The informational `/api/v1/health` can return HTTP 200 with `status: degraded`. Neither tests inference.
+
 ```bash
-# Public health (load balancers, Docker HEALTHCHECK) — minimal, no auth
+# Public informational health, no auth
 GET /api/v1/health
 
 # Expected response
@@ -297,11 +315,10 @@ three into a single operator re-upload window.
 
 ## Pre-Production Checklist & Rollback (Phase 13)
 
-Run through this list before every production deploy. All items verified
-2026-09-19 against `ca10bb6` (381 backend tests green, k6 live gate green).
+Run these checks against the release candidate. The September 19, 2026 numbers are historical results from `ca10bb6`.
 
 ### Pre-deploy
-- [ ] `pytest tests/ -q` green in `apps/api` (381 passed, 8 warnings)
+- [ ] Run `python -m pytest tests/ -q` in the activated API virtualenv from `apps/api` and check the result.
 - [ ] `ruff check app/ tests/` + `ruff format --check` clean
 - [ ] `uv lock --check` clean (direct deps only: no `hvac`/`orjson` pins)
 - [ ] No DB migration needed (Mongo schemaless + idempotent indexes; Qdrant
@@ -317,7 +334,7 @@ Run through this list before every production deploy. All items verified
   for bad ingests; `git revert` + redeploy for bad code (no migrations to unwind)
 
 ### Deploy verification (staging = local stack, then prod)
-- [ ] `GET /api/v1/health` → `{"status":"ok",...}` (public, Docker HEALTHCHECK)
+- [ ] `GET /api/v1/health/ready` returns HTTP 200 and `status: ok` (public, used by Compose)
 - [ ] k6 gate: `API_BASE_URL=<backend> k6 run load-test/smoke.js` → 0% failed,
   p95 < 300ms (measured 2026-09-19: 7282 reqs, 0.00% failed, p95 9.28ms —
   includes `/metrics` + `/analyses` read paths)
@@ -365,19 +382,21 @@ apps/api/.venv/bin/python scripts/setup/bootstrap.py
 Knowledge bases indexed with a retired embedding model must be re-uploaded.
 
 > **Docker note:** the API image ships `onnxruntime` but neither PyTorch nor model
-> weights — copy the exported model into the running
-> container once (see the `model_cache` volume comment in `docker-compose.yml`).
+> weights. Run bootstrap on the host before starting Compose. The API mounts
+> `./apps/api/.model_cache` read-only at `/app/.model_cache`.
 > The tokenizer still downloads from the Hub on first boot (pinned revision).
 
 ### Local model server offline
 
-- Start llama.cpp: `./scripts/servers/start_local_llm.sh` (auto-detects Metal/CUDA)
-- Or start Ollama: `ollama serve` (only needed when `AI_PROVIDER=ollama`)
+- Native Apple Silicon macOS: start MLX with `./scripts/servers/start_mlx_server.sh`.
+- Other platforms: start llama.cpp with `./scripts/servers/start_local_llm.sh` or use the [native Windows command](../../README.md#2c-windows-powershell).
+- For opt-in Ollama: start `ollama serve` if Ollama is not already running.
+- Confirm the selected provider and exact model ID with authenticated `GET /api/v1/models/providers`. A healthy storage check does not prove inference works.
 
 ### Gemini API errors (only when a Gemini provider/model is selected)
 
 - Verify `GEMINI_API_KEY` is set
-- Verify the `gemini-2.5-flash` family model ID is available in your region/plan at [AI Studio](https://aistudio.google.com)
+- Verify the configured Gemini model ID (default `gemini-3.5-flash-lite`) is available in your region/plan at [AI Studio](https://aistudio.google.com)
 - Check rate limits (Gemini free tier: 15 RPM, 1M tokens/day)
 
 ### CORS errors in browser

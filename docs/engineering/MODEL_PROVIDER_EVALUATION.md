@@ -1,8 +1,10 @@
 # TrustRAG model and provider evaluation
 
-**2026-12-01 · `feature/trustrag-refined` · keep the current defaults**
+**2026-12-01 · Historical provider evaluation**
 
-The December pass did not execute live inference. Loopback probes for Ollama (11434), llama.cpp (9931) and MLX (8080) returned connection refused. Installed CLIs are not serving endpoints. The November catalogs and cache inventory below are historical; the December probes did not revalidate weights, API admission or model execution. Gemini was not called.
+The [shipped provider policy](../../README.md#supported-llm-providers) now selects MLX Llama 3.2 3B on native Apple Silicon macOS and llama.cpp LFM2.5 1.2B elsewhere for both stages. Ollama is opt-in. The tables and recommendations below describe the earlier configuration, not end-to-end acceptance of the shipped defaults.
+
+The evaluation described here did not execute live inference. Loopback probes for Ollama (11434), llama.cpp (9931) and MLX (8080) returned connection refused. Installed CLIs are not serving endpoints. The November catalogs and cache inventory below are historical; the December probes did not revalidate weights, API admission or model execution. Gemini was not called.
 
 Configured means the repository names a provider or model. Installed/discovered means a local catalog or cache contains it. Reachable means the configured endpoint responded. Admitted means the API accepted the requested provider/model and mode. Callable means the intended runtime actually returned an inference result. Benchmarked means the result came from a documented workload. These are separate checks; `/models` and storage readiness do not prove inference.
 

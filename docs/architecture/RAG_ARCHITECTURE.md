@@ -95,7 +95,7 @@ TrustRAG/
 │   │   │   │   └── search_service.py # Web-search orchestration (SSRF-guarded)
 │   │   │   └── mcp/                  # MCP server (`trustrag_*` tools) + client
 │   │   ├── config/
-│   │   │   └── models.yaml           # Model IDs, thresholds, tuning params (v1.29)
+│   │   │   └── models.yaml           # Model IDs, thresholds, tuning params (v1.30)
 │   │   ├── tests/                    # Backend suite incl. `tests/eval/` harness
 │   │   └── pyproject.toml
 │   └── web/                          # React frontend
@@ -219,7 +219,7 @@ serving partial evidence silently.
 Retriever (`app/rag/retrieval/retriever.py`):
 
 1. **Dense path** — embed query via local ONNX BGE (bounded query-vector LRU), Qdrant `search` with cosine similarity
-2. **Sparse path** — BM25-style client TF saturation + Qdrant server-side IDF (`Modifier.IDF`); `sparse_top_k: 0` disables this leg (current default — set `20` for full hybrid)
+2. **Sparse path** — BM25-style client TF saturation + Qdrant server-side IDF (`Modifier.IDF`); `sparse_top_k` defaults to `20`; set it to `0` to disable this leg
 3. **Reciprocal Rank Fusion** — merge ranked lists: `score = Σ 1/(k + rank_i)` with `rrf_k: 60`, `fusion_top_k: 20` enforced
 4. **CrossEncoder reranking** — ONNX int8 CrossEncoder on fused candidates (batched, early termination on confident heads, result cache, RRF fallback); depth cap `top_k: 20`
 
@@ -317,7 +317,7 @@ Motion system: `motion` package with shared config (`lib/motionConfig.js`), entr
 
 ## Configuration
 
-**`config/models.yaml`** — single source of truth for:
+**`apps/api/config/models.yaml`** — single source of truth for:
 - Embedding model IDs and providers
 - Verification model IDs and thresholds
 - LLM model IDs, timeouts, context window sizes
@@ -351,15 +351,16 @@ container reaches them via `host.docker.internal`.
 - Generates optimal `llama-server` launch flags (GPU offload, flash attention, KV-cache quantization)
 - Monitors system memory and adjusts context budgets to prevent OOM
 
-**Model-size adaptation** (`is_small_model()` in `app/llm/local_llm.py`): a
+**Model-size adaptation** (`is_small_model()` in `app/llm/providers/capabilities.py`): a
 conservative id-size classifier picks a compact CRAFT prompt and the two-step
 verification path for ≤3B models, and the full prompt plus the fused
 decompose+verify call for larger ones. Cloud providers are never downgraded.
 
-Consumed by `scripts/servers/start_local_llm.sh` (llama.cpp on :8080) and
-`scripts/servers/start_mlx_server.sh` (MLX on :8090, Apple Silicon). Both read the
-canonical ports from `config/ports.yaml` — `scripts/checks/apply_ports.py` propagates
-any change to every consumer, so the registry cannot drift.
+Run `scripts/servers/start_local_llm.sh` for llama.cpp on `:9931`, or
+`scripts/servers/start_mlx_server.sh` for MLX on `:8080`. Both read their
+ports from `config/ports.yaml`. The shipped `auto` stages select MLX on native
+Apple Silicon macOS and llama.cpp elsewhere; selection neither starts servers
+nor fails over between them.
 
 **Local development** — all services run natively; `ports.yaml` ensures consistent port assignments across team members.
 

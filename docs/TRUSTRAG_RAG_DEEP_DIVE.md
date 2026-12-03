@@ -58,7 +58,7 @@ Sparse search represents only terms present in the text, with weights. It behave
 
 ### Hybrid search
 
-Hybrid search runs dense and sparse searches, then combines their ranked lists. It can cover both semantic similarity and exact vocabulary. **The implementation supports this, but current configuration sets `retrieval.sparse_top_k: 0`, which disables the sparse search branch by default.** Therefore, describe the code as hybrid-capable, but describe the default run as dense retrieval followed by reranking unless sparse depth has been enabled in the active configuration.
+Hybrid search runs dense and sparse searches, then combines their ranked lists. It can cover both semantic similarity and exact vocabulary. The shipped config sets dense, sparse and fusion depths to 20. Reranking is a separate step and is off by default.
 
 ### Reranking
 
@@ -227,7 +227,7 @@ ONNX is not an LLM, an embedding algorithm, or a database. It is the runtime for
 | Reranking | MS MARCO MiniLM cross-encoder through `ONNXCrossEncoder` | re-scores candidate question/passage pairs |
 | OCR | RapidOCR ONNX Runtime | recognises text on scanned PDF pages |
 
-The generative model is a separate system. The default LLM is a llama.cpp hosted model; it is not the ONNX embedding model.
+The generative model is separate from the ONNX embedding model. By default it runs on MLX for a native Apple Silicon macOS API process and on llama.cpp elsewhere.
 
 ### 6.3 Why use ONNX here
 
@@ -271,7 +271,7 @@ The analysis service creates an analysis record and calls the agent workflow wit
 
 ### 7.2 Deterministic query routing
 
-`app/agent/router.py` classifies queries without calling an LLM. It can identify:
+`app/rag/agent/router.py` classifies queries without calling an LLM. It can identify:
 
 - a simple question, searched as one query;
 - a temporal question, optionally attaching a reference time;
@@ -393,7 +393,7 @@ Cross-encoder score is a ranking signal. It should not be shown as “probabilit
 
 ## 9. Stage five: evidence integrity and provenance
 
-`app/verification/integrity.py` provides a check separate from NLI. It matches retrieved chunks to MongoDB by `(document_id, chunk_index)`, reads the canonical SHA-256 hash, hashes the retrieved text, and marks the chunk `VERIFIED` or `CORRUPTED`.
+`app/rag/verification/integrity.py` provides a check separate from NLI. It matches retrieved chunks to MongoDB by `(document_id, chunk_index)`, reads the canonical SHA-256 hash, hashes the retrieved text, and marks the chunk `VERIFIED` or `CORRUPTED`.
 
 This checks **text identity relative to the stored canonical chunk**. It does not verify that the original document is true or authoritative. It helps catch a stale or altered vector payload and confirms that the text returned from the search index matches the text that was stored at ingestion.
 
@@ -442,7 +442,7 @@ Fencing is not sufficient on its own: a document containing a literal `</context
 
 Echo cleanup was also fixed: `extract_final_answer` previously cut text *before* the first scaffold marker, so a marker at index 0 made the cut a no-op and a **leading** echo survived whole — including copied document text, which is exactly the prompt-injection symptom. `_strip_leading_fenced_echo` now removes leading fenced/bracket blocks. Markers only count at the start of a line, so a legitimate answer that *mentions* the tags (a real query against this very code base) is not truncated.
 
-The default configuration uses llama.cpp with `LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M` for answer generation and verification. Environment overrides may change the effective runtime, so the effective model startup log and analysis record are more authoritative than the YAML default alone.
+Generation and verification both default to `auto`: `mlx-community/Llama-3.2-3B-Instruct-4bit` on native Apple Silicon macOS and `LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M` via llama.cpp elsewhere. Check the analysis record for the effective settings when an environment or request override is used.
 
 ### 10.3 Output cleanup and citations
 
@@ -667,7 +667,7 @@ MCP is the Model Context Protocol, a standard way for an AI application to expos
 - `trustrag_search`: hybrid-capable KB retrieval;
 - `trustrag_verify_claim`: classify claims against supplied evidence;
 - `trustrag_list_kbs`: list visible knowledge bases;
-- `tavily_search`, `duckduckgo_search`, `hybrid_web_search`;
+- `tavily_search`;
 - `local_llm_chat`; and
 - `local_llm_status`.
 
@@ -675,7 +675,7 @@ External calls require a service token. Tokens can carry permissions and optiona
 
 ### 16.3 MCP inside the analysis pipeline
 
-When a user enables web search for an analysis, the graph calls the MCP client in-process. The MCP server dispatches to Tavily, DuckDuckGo, or both. Hybrid web search runs providers concurrently, deduplicates by URL, and caps returned results.
+When a user enables web search for an analysis, the graph calls `tavily_search` through the in-process MCP client. Tavily needs the `cloud` extra and `TAVILY_API_KEY`.
 
 Web results have no first-party Mongo chunk reference. They are therefore represented as external/unaudited evidence and must not be described as cryptographically verified. Web search can bring current context into a run, but users should still assess source quality and distinguish it from the uploaded KB corpus.
 
@@ -729,7 +729,7 @@ Large documents may exceed the model’s context window, cost more, and distract
 
 ### “Why use both embeddings and keywords?”
 
-Embeddings are good at paraphrases and conceptual similarity. Sparse lexical search is good at exact names, codes, and terms. Combining rankings can capture cases either method misses. In this repository the sparse path exists, but configuration currently turns it off by setting `sparse_top_k` to zero.
+Embeddings are good at paraphrases and conceptual similarity. Sparse lexical search is good at exact names, codes, and terms. Combining rankings can capture cases either method misses. Set `sparse_top_k` to zero to compare against dense-only retrieval.
 
 ### “Why RRF instead of adding dense and sparse scores?”
 
@@ -775,7 +775,7 @@ MongoDB stores canonical application and audit records; Qdrant is built for vect
 
 ## 20. Limitations to state clearly
 
-1. **The default configuration is not fully hybrid at query time.** Sparse retrieval is disabled (`sparse_top_k: 0`).
+1. **Hybrid retrieval is on by default.** Setting `sparse_top_k: 0` disables the sparse leg at query time.
 2. **NLI is probabilistic model behavior.** It can misunderstand nuanced negation, dates, tables, or multi-hop claims.
 3. **The score is not calibrated.** Thresholds are engineering choices in YAML.
 4. **Source quality still matters.** A retrieval system can faithfully surface an inaccurate or outdated source.

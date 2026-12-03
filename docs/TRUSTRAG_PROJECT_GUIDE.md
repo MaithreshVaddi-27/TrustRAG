@@ -29,7 +29,7 @@ TRUSTRAG addresses these gaps with a pipeline of **ingestion → retrieval → g
 | Embedding | A fixed-length numeric vector representing the meaning of text. Semantically similar text should have nearby vectors. |
 | Dense retrieval | Search by embedding similarity. It is useful when wording differs but meaning is similar. |
 | Sparse retrieval | Keyword-style search represented as sparse weighted token vectors. It is useful for exact terms, names, codes, and numbers. |
-| Hybrid retrieval | Dense and sparse search together, combined with a rank-fusion method. The implementation supports it, although the checked-in configuration currently sets `sparse_top_k: 0`, so the default run is dense-only unless configuration changes. |
+| Hybrid retrieval | Dense and sparse search together, combined with reciprocal rank fusion. |
 | RRF | Reciprocal Rank Fusion. It combines rank positions rather than trying to compare raw scores from unrelated search methods. |
 | Reranker | A slower but more accurate second-stage model that scores a `(question, candidate passage)` pair and reorders candidates. |
 | NLI | Natural Language Inference: classify a claim as supported, contradicted, or neutral with respect to supplied evidence. |
@@ -78,7 +78,7 @@ flowchart LR
   V --> M
   G -->|events| S[SSE execution trace]
   S --> U
-  G -. optional live grounding .-> W[Tavily / DuckDuckGo through MCP]
+  G -. optional live grounding .-> W[Tavily through MCP]
 ```
 
 ### Why MongoDB and Qdrant are both needed
@@ -185,7 +185,7 @@ The query embedding has a BGE instruction prefix: `Represent this sentence for s
 
 Sparse retrieval represents lexical tokens with hashed indices and BM25-style weights. The client applies term-frequency saturation and document-length normalisation. Qdrant applies inverse document frequency (IDF) via the `sparse-text` vector configuration. The token pipeline removes noise and stems words, so, for example, grammatical variants can align.
 
-**Important current configuration fact:** `retrieval.sparse_top_k` is `0` in `apps/api/config/models.yaml`. A zero depth intentionally disables the sparse leg. Thus, the repository implements hybrid dense+sparse RAG, but its default checked-in runtime is dense retrieval plus reranking. To demonstrate true hybrid RAG, set `sparse_top_k` to a positive value (for example 20), re-index if required, and restart/reload configuration.
+The shipped config sets dense, sparse and fusion depths to 20. Set `retrieval.sparse_top_k: 0` to disable the sparse query leg. Cross-encoder reranking is off by default.
 
 ### 8.3 Reciprocal Rank Fusion (RRF)
 
@@ -261,7 +261,7 @@ The generator also:
 - removes model reasoning scaffolding such as `[ANSWER]`, `[FINAL_ANSWER]`, and `<think>...</think>` before verification/UI;
 - removes invalid segment citations not present in the actual prompt.
 
-Supported LLM providers are Ollama, llama.cpp, MLX, and Gemini (the `cloud` extra). The checked-in default generator and verifier are both llama.cpp using the small local `LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M` model. Environment variables can override these choices; cloud models are allowlisted in configuration.
+Supported LLM providers are Ollama, llama.cpp, MLX, and Gemini (the `cloud` extra). The shipped generator and verifier both use `auto`: MLX on native Apple Silicon macOS and llama.cpp elsewhere. See the [provider configuration](../README.md#supported-llm-providers) for exact IDs and environment overrides; cloud models are allowlisted in configuration.
 
 ## 11. Claim verification and the trust verdict
 
@@ -309,7 +309,7 @@ An answer passes only if coverage is at least 0.80 and contradiction rate is at 
 
 ## 12. The LangGraph agentic recovery workflow
 
-`app/rag/agent/graph.py` defines a LangGraph state machine:
+The `app/rag/agent/graph/` package defines a LangGraph state machine:
 
 ```mermaid
 flowchart LR
@@ -360,7 +360,7 @@ All normal routes begin with `/api/v1`.
 | Health | `GET /health`, `/health/detailed`, `/metrics` | public liveness, authenticated dependency/model details, Prometheus metrics |
 | Auth | `POST /auth/register`, `/auth/login`, `/auth/logout`; `GET /auth/me` | user accounts and JWT sessions |
 | Knowledge bases | `POST/GET /knowledge-bases`; `GET/DELETE /knowledge-bases/{id}` | KB management |
-| Documents | `POST /knowledge-bases/{id}/documents`; `POST .../from-url`; `GET .../documents`; `GET/DELETE /documents/{id}` | ingest and manage documents |
+| Documents | `POST /knowledge-bases/{id}/documents`; `GET .../documents`; `GET/DELETE /documents/{id}` | ingest and manage documents |
 | Snapshots | `POST /knowledge-bases/{id}/snapshots`; `POST /{id}/rollback/{snapshot}` | copy KB state/version and restore it |
 | Analyses | `POST/GET /analyses`; `GET /analyses/{id}`, `/detail`, `/claims`, `/evidence`, `/trace`, `/export` | run and inspect audit workflow |
 | Live trace | `POST /analyses/{id}/stream-ticket`, `GET /analyses/{id}/stream?ticket=...` | short-lived ticket then SSE events |
@@ -418,7 +418,7 @@ The repository contains an MCP stdio server (`app/mcp/server.py`). MCP is a stan
 - searching a TrustRAG KB;
 - verifying claims against supplied evidence;
 - listing KBs;
-- Tavily search, DuckDuckGo search, and hybrid web search;
+- optional Tavily web search;
 - a local-LLM chat call; and
 - local LLM status.
 
@@ -462,7 +462,7 @@ The repository also includes two local-LLM launchers and a setup flow:
 | `scripts/setup/setup.sh` | — | — | Verifier: prints copy-paste fixes for a misconfigured host |
 
 Both launchers read their port from `config/ports.yaml` and their model id from
-`config/models.yaml`, so they cannot drift from what the backend expects. Run
+`apps/api/config/models.yaml`, so they cannot drift from what the backend expects. Run
 `python3 scripts/checks/apply_ports.py` after editing ports.
 
 ## 19. What to say in a faculty demo
@@ -474,7 +474,7 @@ Use a small set of source documents containing a fact that can be checked. Inclu
 3. Open **Evidence** and show the document/page/chunk source. If using an OCR page, show that the system records OCR provenance/page image.
 4. Open **Claims** and explain supported/contradicted/neutral. This is the key distinction from an ordinary RAG chatbot.
 5. Explain the verdict math and clearly say the score is an engineering reliability indicator, not a probability.
-6. If appropriate, enable real hybrid retrieval (`sparse_top_k > 0`) and explain dense semantic search + sparse exact-term search + RRF.
+6. Show how dense semantic search and sparse exact-term search feed reciprocal rank fusion.
 7. Explain ONNX: it keeps embedding/reranking/OCR local and efficient without loading PyTorch in the serving process.
 8. Show the export button and describe it as an auditable dossier rather than an opaque chatbot reply.
 
@@ -483,10 +483,10 @@ Use a small set of source documents containing a fact that can be checked. Inclu
 An effective project explanation includes boundaries.
 
 - **Verification is LLM-based.** NLI improves accountability but is not a formal proof system; a weak local verification model can still misclassify a claim.
-- **Default sparse search is disabled.** The code supports hybrid retrieval but the current `sparse_top_k: 0` setting means a default demo should not claim both dense and sparse search are actively contributing unless it is changed.
+- **Both retrieval legs are enabled by default.** A query can still return no matches from one leg.
 - **The reliability score is uncalibrated.** It should be framed as a rule-based audit score, not probability/confidence truth.
 - **Chunking governs evidence quality.** Poor OCR, poorly structured source documents, or a chunk boundary that separates required context can reduce performance.
-- **Small local LLMs are economical, not necessarily strongest.** The default 1.2B llama.cpp model enables low-resource operation; larger/local/cloud models may improve generation and verification at a cost.
+- **Small local LLMs are economical, not necessarily strongest.** The shipped 3B MLX and 1.2B llama.cpp models limit resource use; evaluate alternatives on your own generation and verification tasks.
 - **Semantic cache is carefully reverified but is still an optimisation.** Operationally, cache invalidation and KB versioning deserve monitoring in any production use.
 - **MongoDB is external to the compose stack.** A one-command production-like deployment would need MongoDB/backup/authentication orchestration too.
 - **Snapshots copy data and vectors.** They are useful for rollback but consume storage and should be managed with retention policy.
@@ -500,16 +500,16 @@ This map lets a presenter answer “where is that implemented?” without relyin
 |---|---|
 | app startup, middleware, error mapping | `apps/api/app/main.py`, `app/api/router.py` |
 | central settings/model policy | `app/config/`, `apps/api/config/models.yaml`, `.env.example` |
-| model selection/local LLM clients | `app/core/model_registry.py`, `app/core/local_llm.py`, `app/core/llm_utils.py`, `app/core/llm_ledger.py` |
+| model selection/local LLM clients | `app/llm/model_registry.py`, `app/llm/local_llm.py`, `app/llm/llm_utils.py`, `app/llm/llm_ledger.py` |
 | ONNX embedding/reranking | `app/llm/onnx_embeddings.py`, `app/rag/retrieval/onnx_reranker.py`, `scripts/setup/ensure_onnx_models.py`, `scripts/setup/export_bge_onnx.py` |
 | document parsing/OCR/chunking | `app/rag/ingestion/parser.py`, `ocr.py`, `preprocessor.py`, `chunker.py`, `chunking_strategies.py`, `page_images.py` |
 | indexing/vector DB | `app/rag/ingestion/pipeline.py`, `sparse_vector.py`, `app/persistence/qdrant/`, `app/persistence/mongodb/` |
 | retrieval/reranking/router | `app/rag/retrieval/retriever.py`, `reranker.py`, `app/rag/agent/router.py` |
 | answer generation | `app/rag/generation/generator.py` |
 | verification/verdict/provenance integrity | `app/rag/verification/verifier.py`, `verdict.py`, `integrity.py` |
-| agent workflow/recovery | `app/rag/agent/graph.py` |
+| agent workflow/recovery | `app/rag/agent/graph/` (`build.py`, `coordinator.py`, `edges.py`, `state.py`, `budget.py`) |
 | API use cases and persistence orchestration | `app/services/*.py`, `app/api/v1/*.py`, `app/api/v1/schemas/*.py` |
-| security/rate limits/logging/metrics | `app/core/security.py`, `rate_limiter.py`, `logging.py`, `tracing.py`, `metrics.py`, `exceptions.py` |
+| security/rate limits/logging/metrics | `app/security/security.py`, `app/security/exceptions.py`, `app/api/rate_limiting.py`, `app/observability/logging.py`, `app/observability/tracing.py`, `app/observability/metrics.py` |
 | external tool/MCP bridge | `app/mcp/server.py`, `client.py`, `app/services/search_service.py` |
 | React routes and API transport | `apps/web/src/App.jsx`, `main.jsx`, `lib/api.js`, `services/*.js`, `store/authStore.js` |
 | workbench/visual UI | `apps/web/src/pages/*.jsx`, `components/workbench/*.jsx`, `layouts/*.jsx`, `styles/*.css` |

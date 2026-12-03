@@ -45,29 +45,7 @@ load-test/    k6 load profiles
 
 ## Setup
 
-```bash
-# Backend (macOS / Linux)
-cd apps/api
-python -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev,local-models]"   # local-models = torch export stack for ONNX bootstrap
-
-# Backend (Windows PowerShell)
-cd apps\api
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -e ".[dev,local-models]"
-
-# Frontend
-cd apps/web
-npm install
-```
-
-Then check the machine before starting anything:
-
-```bash
-python scripts/serve.py doctor
-```
+Follow the [README setup for your OS](README.md#installation). It creates `apps/api/.venv`, installs the pinned web dependencies, and prepares the ONNX assets. Run `doctor` from the repo root using the command under [Stack launcher and shutdown](README.md#stack-launcher-and-shutdown).
 
 `doctor` verifies the port registry, the single repo-root `.env`, the backend
 interpreter, npm and frontend dependencies, the ONNX weights and the local
@@ -76,36 +54,59 @@ remote origin, which bypasses the Vite dev proxy and causes CORS errors.
 
 ## Running the stack
 
-One command starts MongoDB, Ollama, the API and Vite on macOS, Linux or
-Windows. Ports always come from `config/ports.yaml`.
+Follow the [platform setup](README.md#installation), then start the API and web app with the [stack launcher](README.md#stack-launcher-and-shutdown) or the manual commands. The launcher can start MongoDB and opt-in Ollama. Start MLX or llama.cpp separately.
 
-```bash
-python scripts/serve.py serve          # Ctrl+C stops every service
-python scripts/serve.py serve --detach # background; use `stop` to clean up
-python scripts/serve.py status
-python scripts/serve.py stop
+## Commands you will actually use
 
-# Windows
-powershell -ExecutionPolicy Bypass -File scripts\serve.ps1 serve
-```
+<!-- AUTO-GENERATED: contributing-commands -->
+> Short version. The full reference with every flag lives in
+> [`scripts/README.md`](scripts/README.md).
+
+| I want to… | Run |
+|---|---|
+| Check that my machine is ready | `python scripts/serve.py doctor` |
+| Start everything | `python scripts/serve.py serve` |
+| See what is running | `python scripts/serve.py status` |
+| Stop what the launcher started | `python scripts/serve.py stop` |
+| Start the local model server (not Apple Silicon) | `bash scripts/servers/start_local_llm.sh` |
+| Start the local model server (Apple Silicon) | `bash scripts/servers/start_mlx_server.sh` |
+| Fetch the ONNX weights | `python scripts/setup/bootstrap.py` |
+| Run the backend tests | `cd apps/api && .venv/bin/python -m pytest -v` |
+| Run the frontend tests | `cd apps/web && npm test` |
+| Lint the frontend | `cd apps/web && npm run lint` |
+| Check for port drift | `python scripts/checks/apply_ports.py --check` |
+| Check for new type errors | `bash scripts/checks/typecheck_ratchet.sh` |
+| Run the browser smoke test | `bash scripts/checks/e2e_manual_verify.sh` |
+<!-- /AUTO-GENERATED: contributing-commands -->
 
 ## Running Tests
 
-```bash
-# Backend unit tests (no live services required). pytest reports the full count.
-cd apps/api
-pytest -v
+Run backend unit tests from the repo root. They do not need a live stack.
 
-# Frontend: unit, lint, palette drift, build
+```bash
+cd apps/api
+source .venv/bin/activate
+python -m pytest -v
+```
+
+In PowerShell, start at the repo root:
+
+```powershell
+cd apps\api
+.\.venv\Scripts\python.exe -m pytest -v
+```
+
+For frontend checks, open a new terminal at the repo root:
+
+```bash
 cd apps/web
 npm test
 npm run lint
 npm run check:tokens
 npm run build
-
-# Browser E2E against the live stack (Playwright starts the preview itself)
-npm run test:e2e
 ```
+
+Use `npm.cmd` in PowerShell if script execution is blocked. Run `npm run test:e2e` from `apps/web` with the API up; Playwright starts its own web preview.
 
 Launcher and resilience harness tests live under `apps/api/tests/` because
 that is this repository's pytest root; they cover repository-root scripts that

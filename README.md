@@ -1,8 +1,6 @@
 # TrustRAG — Local-First RAG Reliability Workbench
 
-**Detect hallucinations. Audit evidence integrity. Self-heal low-confidence answers.**
-
-TrustRAG adds a verification layer between your LLM and your data: answers are split into atomic claims, each claim is checked against retrieved evidence with Natural Language Inference (NLI), sources are audited with SHA-256 hashes, and the system self-heals — or safely abstains — when evidence is insufficient.
+TrustRAG lets you ask questions about your documents and inspect the evidence behind each answer. It splits drafts into claims, checks them against retrieved passages, and uses SHA-256 hashes to audit source integrity. If the evidence is weak, the pipeline can look for more sources or withhold an answer.
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
@@ -24,10 +22,11 @@ TrustRAG adds a verification layer between your LLM and your data: answers are s
 - [Project Structure](#project-structure)
 - [Prerequisites](#prerequisites)
 - [Installation](#installation)
-  - [macOS](#macos)
-  - [Linux (Ubuntu/Debian)](#linux-ubuntudebian)
-  - [Windows (PowerShell)](#windowspowershell)
-  - [Docker (any OS)](#docker-any-os-recommended-for-demos)
+  - [macOS](#2a-macos)
+  - [Linux and WSL](#2b-linux-ubuntu)
+  - [Windows (PowerShell)](#2c-windows-powershell)
+  - [Docker Compose](#2d-docker-compose)
+  - [Stack launcher and shutdown](#stack-launcher-and-shutdown)
 - [Configuration](#configuration)
 - [Usage](#usage)
   - [End-to-end via API](#end-to-end-via-api)
@@ -63,7 +62,7 @@ Query → Route → Retrieve (hybrid) → Generate (grounded) → Decompose
 7. **Recover** — budget-aware LangGraph loop (rewrite → re-retrieve → regenerate, ≤2 attempts).
 8. **Answer or abstain** — returns the grounded answer, or refuses to guess.
 
-The default stack runs **entirely locally** (Ollama or llama.cpp or MLX + local embeddings + embedded Qdrant + local MongoDB). No API keys required. The two cloud clients (Gemini LLM, Tavily search) are **not installed by default** — see [Optional cloud extras](#optional-cloud-extras).
+The default stack runs **entirely locally** (MLX on native Apple Silicon macOS or llama.cpp elsewhere, plus local embeddings, embedded Qdrant, and local MongoDB). No API keys required. The two cloud clients (Gemini LLM, Tavily search) are **not installed by default** — see [Optional cloud extras](#optional-cloud-extras).
 
 ---
 
@@ -90,7 +89,7 @@ The default stack runs **entirely locally** (Ollama or llama.cpp or MLX + local 
 |-------|------------|
 | **Frontend** | React 18, Vite 6, Tailwind CSS 3, TanStack Query 5, React Router 7 |
 | **Backend** | FastAPI 0.115, Python 3.11+, Pydantic v2, LangGraph, LangChain |
-| **LLM** | Ollama / llama.cpp / **MLX** (local, default) · Gemini (optional, `cloud` extra) |
+| **LLM** | MLX on native Apple Silicon macOS, llama.cpp elsewhere · Ollama (opt-in) · Gemini (optional, `cloud` extra) |
 | **Embeddings** | `BAAI/bge-small-en-v1.5` via ONNX Runtime (torch-free, default) |
 | **Reranker** | `cross-encoder/ms-marco-MiniLM-L-6-v2` via ONNX Runtime (int8) |
 | **Storage** | Qdrant (vectors) + MongoDB 7 (documents, async `motor`) |
@@ -133,14 +132,14 @@ TrustRAG/
 │   │   │   │   ├── model_registry.py  # model selection + ONNX singletons
 │   │   │   │   └── onnx_embeddings.py  # the one public embedding shim (patch point)
 │   │   │   ├── mcp/            # MCP tool server (JSON-RPC 2.0)
-│   │   │   ├── config/         # settings, model_config, loader (config v1.29)
+│   │   │   ├── config/         # settings, model_config, loader (config v1.30)
 │   │   │   ├── persistence/    # mongodb + qdrant clients
 │   │   │   ├── observability/  # logging, metrics, tracing
 │   │   │   ├── security/       # exceptions, JWT + bcrypt auth
 │   │   │   ├── core/system/    # concurrency, hardware, memory telemetry
 │   │   │   ├── services/       # analysis, KB, auth, search, claims_evidence, pipeline, sse, analytics
 │   │   │   └── main.py         # create_app() factory entry point
-│   │   ├── config/models.yaml  # model IDs, thresholds, tuning (config v1.29)
+│   │   ├── config/models.yaml  # model IDs, thresholds, tuning (config v1.30)
 │   │   ├── scripts/            # benchmark, accuracy, resilience and integration harnesses
 │   │   ├── tests/              # backend suite (mocked, no live services)
 │   │   └── pyproject.toml
@@ -195,229 +194,288 @@ via `scripts/setup/bootstrap.py` (see [Installation](#installation)).
 
 ## Installation
 
-### 1. Clone and configure (all platforms)
+### 1. Choose your setup
+
+Use [macOS](#2a-macos), [Linux or WSL](#2b-linux-ubuntu), or [native Windows PowerShell](#2c-windows-powershell) below. Each path sets up Python, Node, MongoDB, and the default inference server. You do not need Docker for a native install: Qdrant runs inside the API process by default. [Docker Compose](#2d-docker-compose) is a separate option for local demos.
+
+Commands that say “repo root” run in the `TrustRAG` directory created by `git clone`. If you already have a checkout, use it instead of cloning again. Copy `.env.example` only if you do not already have a `.env`.
+
+### 2a. macOS
+
+Install [Homebrew](https://brew.sh/) first if `brew` is not available. On Apple Silicon, use a native terminal (`uname -m` should print `arm64`), not a Rosetta terminal.
+
+```bash
+brew tap mongodb/brew
+brew install git python@3.11 node@22 mongodb-community@7.0
+export PATH="$(brew --prefix node@22)/bin:$PATH"
+brew services start mongodb-community@7.0
+
+git clone https://github.com/MaithreshVaddi-27/TrustRAG.git
+cd TrustRAG
+[ -f .env ] || cp .env.example .env
+```
+
+Set up the API from the repo root:
+
+```bash
+cd apps/api
+"$(brew --prefix python@3.11)/bin/python3.11" -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev,local-models]'
+python -c 'import secrets; print(secrets.token_hex(64))'
+```
+
+From `apps/api`, return to the repo root, then install the web dependencies:
+
+```bash
+deactivate
+cd ../..
+cd apps/web
+npm ci
+```
+
+Set `JWT_SECRET` in `.env` to the generated value for a new install. Keep the local MongoDB and Qdrant settings for this walkthrough. If `node` is missing in a new terminal, run the `export PATH` line there too.
+
+On **Apple Silicon**, open a model-server terminal at the repo root and run:
+
+```bash
+cd apps/api
+source .venv/bin/activate
+python -m pip install mlx-lm
+cd ../..
+./scripts/servers/start_mlx_server.sh
+```
+
+Leave MLX running on port `8080`, then [bootstrap and start the app](#3-fetch-model-weights-all-platforms-one-time). On **Intel**, run `brew install llama.cpp` and follow the [llama.cpp steps](#llamacpp-on-macos-linux-and-wsl) instead. The same llama.cpp steps apply on Apple Silicon if you set `AI_PROVIDER=llama_cpp`.
+
+### 2b. Linux (Ubuntu)
+
+These package commands target **Ubuntu 24.04**. On **Ubuntu 22.04**, use Python 3.11 with its `venv` and development packages from a trusted package source, and use the [MongoDB 7.0 Ubuntu instructions](https://www.mongodb.com/docs/v7.0/tutorial/install-mongodb-on-ubuntu/) for `jammy`. On Debian or other distributions, use their package instructions for Python 3.11 or 3.12, Node 22+, and MongoDB. The repo commands are the same once those tools are installed.
+
+For **WSL2**, run `wsl --install -d Ubuntu-24.04` from an administrator PowerShell if the distro is not installed. Complete the rest of this section in the Ubuntu shell. Keep the checkout and virtualenv in the Linux filesystem (for example, under `~`).
+
+```bash
+sudo apt update
+sudo apt install -y python3.12 python3.12-venv python3.12-dev build-essential curl git ca-certificates
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs
+```
+
+Install MongoDB using a package for your distribution, or run MongoDB 7 with Docker. With Docker already installed, create the loopback-only database container once:
+
+```bash
+docker run -d --name trustrag-mongodb -p 127.0.0.1:27017:27017 \
+  -v trustrag_mongodb:/data/db mongo:7.0
+```
+
+On subsequent runs use `docker start trustrag-mongodb`. If you installed MongoDB as a systemd service instead, run `sudo systemctl start mongod`. In WSL, use a distro with systemd enabled for this service or Docker with WSL integration.
 
 ```bash
 git clone https://github.com/MaithreshVaddi-27/TrustRAG.git
 cd TrustRAG
-cp .env.example .env
-python3 -c "import secrets; print(secrets.token_hex(64))"
-# Paste the output as JWT_SECRET=<value> in .env (min 32 chars)
+[ -f .env ] || cp .env.example .env
 ```
 
-### 2. Fastest path — one command (macOS, Linux, Windows)
-
-`scripts/serve.py` is the single cross-platform entry point for the whole
-local stack. It reads every port from `config/ports.yaml`, starts MongoDB,
-Ollama, the API and Vite if they are not already listening, and waits until
-each answers. It uses only the Python standard library, so the same command
-works in bash, PowerShell and cmd.exe:
+From the repo root, install the API dependencies. Use `python3.11` in the `venv` command if that is the version you installed.
 
 ```bash
-python scripts/serve.py doctor    # check prerequisites before starting
-python scripts/serve.py serve     # start everything; Ctrl+C stops it all
-python scripts/serve.py status    # health + recorded PIDs
-python scripts/serve.py stop      # stop everything started by the launcher
-```
-
-On Windows, the PowerShell wrapper finds Python for you:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\serve.ps1 doctor
-powershell -ExecutionPolicy Bypass -File scripts\serve.ps1 serve
-```
-
-For a detached session (logs and PIDs live under the OS temp directory):
-
-```bash
-python scripts/serve.py serve --detach
-```
-
-To start only one side: `serve --only backend` / `serve --only frontend`.
-
-`apps/api/scripts/start_local_services.sh` remains available as the
-backend-only path (Git Bash or WSL on Windows) if you already have a frontend
-terminal open. Re-running either launcher is safe: it starts only what is not
-already listening. The interpreter is discovered automatically (`$PYTHON`,
-then the project virtualenv in both its POSIX and Windows layouts, then
-`python3` / `python` on `PATH`).
-
-### 2a. macOS
-
-```bash
-# Prerequisites
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-brew tap mongodb/brew   # required once for the mongodb-community formula
-brew install python@3.11 node@22 mongodb-community ollama
-
-# Services
-brew services start mongodb-community
-ollama serve &
-ollama pull gemma3:1b        # lightweight default (or: ollama pull llama3)
-
-# llama.cpp (local GGUF models) — hardware-aware launcher, serves on :9931
-brew install llama.cpp   # provides the `llama-server` binary used below
-./scripts/servers/start_local_llm.sh   # auto-detects Metal/CUDA, sets KV q8_0 + flash-attn, max 1 model on 8GB
-
-# MLX (Apple Silicon only, optional) — serves on :8080
-# See [MLX on Mac](docs/PERFORMANCE-GUIDE.md#4-mlx-on-mac-apple-silicon-free-fastest-toks-per-watt)
-pipx install mlx-lm
-./scripts/servers/start_mlx_server.sh              # model + port come from config/ports.yaml
-./scripts/servers/start_mlx_server.sh --check      # scan :8080-:8084, list what is up
-./scripts/servers/start_mlx_server.sh --port 8081  # extra model on the next port (1 model/process)
-
-# Backend (terminal 1)
 cd apps/api
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev,local-models]"
-python ../../scripts/setup/bootstrap.py   # one-time: fetch ONNX weights, snapshot local LLMs
-uvicorn app.main:app --reload --port 8000
-
-# Frontend (terminal 2)
-cd apps/web
-npm install && npm run dev   # http://localhost:5173
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev,local-models]'
+python -c 'import secrets; print(secrets.token_hex(64))'
 ```
 
-> **8 GB RAM Macs:** before `ollama serve`, export `OLLAMA_KV_CACHE_TYPE=q8_0 OLLAMA_FLASH_ATTENTION=1 OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1`. Metal acceleration is auto-detected on Apple Silicon.
-
-### 2b. Linux (Ubuntu/Debian)
+From `apps/api`, return to the repo root before installing the web dependencies:
 
 ```bash
-# Prerequisites (Ubuntu 22.04 jammy; on 24.04 noble or other distros adjust
-# the MongoDB repo line below. Stock Ubuntu ≤22.04 ships Python ≤3.10 — add
-# the deadsnakes PPA first: sudo add-apt-repository ppa:deadsnakes/ppa)
-sudo apt update && sudo apt install -y python3.11 python3.11-venv python3.11-dev \
-  python3-pip build-essential curl git
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
-sudo apt install -y nodejs
-
-# MongoDB 7.0
-curl -fsSL https://www.mongodb.org/static/pgp/server-7.0.asc | \
-  sudo gpg --dearmor -o /usr/share/keyrings/mongodb-server-7.0.gpg
-echo "deb [ signed-by=/usr/share/keyrings/mongodb-server-7.0.gpg ] \
-  https://repo.mongodb.org/apt/ubuntu jammy/mongodb-org/7.0 multiverse" | \
-  sudo tee /etc/apt/sources.list.d/mongodb-org-7.0.list
-sudo apt update && sudo apt install -y mongodb-org
-sudo systemctl enable --now mongod   # no systemd (WSL2/Docker)? use: sudo service mongod start
-
-# Ollama
-curl -fsSL https://ollama.com/install.sh | sh
-ollama pull gemma3:1b        # or: ollama pull llama3
-
-# llama.cpp (local GGUF models) — hardware-aware launcher
-# Install the binary first: download a release from
-# https://github.com/ggerganov/llama.cpp/releases (needs `llama-server` on PATH)
-./scripts/servers/start_local_llm.sh   # auto-detects CUDA, sets KV q8_0 + flash-attn, max 1 model on 8GB
-
-# Backend (terminal 1)
-cd apps/api
-python3.11 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev,local-models]"
-python ../../scripts/setup/bootstrap.py   # one-time: fetch ONNX weights, snapshot local LLMs
-uvicorn app.main:app --reload --port 8000
-
-# Frontend (terminal 2)
+deactivate
+cd ../..
 cd apps/web
-npm install && npm run dev   # http://localhost:5173
+npm ci
 ```
 
-> CUDA is auto-detected with NVIDIA drivers. For low-RAM hosts set `TOKENIZERS_PARALLELISM=false` in `.env`.
+Set `JWT_SECRET` in `.env` to the generated value for a new install, then start llama.cpp.
+
+#### llama.cpp on macOS, Linux, and WSL
+
+Install `llama-server` on `PATH` from [llama.cpp releases](https://github.com/ggml-org/llama.cpp/releases)
+(or Homebrew on macOS). From the repo root, cache the configured GGUF before
+starting the router. This downloads model weights if they are not already cached:
+
+```bash
+cd apps/api
+source .venv/bin/activate
+python -c 'from huggingface_hub import hf_hub_download; hf_hub_download("LiquidAI/LFM2.5-1.2B-Instruct-GGUF", "LFM2.5-1.2B-Instruct-Q4_K_M.gguf")'
+cd ../..
+./scripts/servers/start_local_llm.sh
+```
+
+The launcher uses `HF_HUB_CACHE` if set, otherwise `~/.cache/huggingface/hub`.
+If you customize Hugging Face cache paths, make sure the download and router
+use the same directory. Follow [step 3](#3-fetch-model-weights-all-platforms-one-time)
+to bootstrap and start the app.
 
 ### 2c. Windows (PowerShell)
 
 ```powershell
-winget install Python.Python.3.11
-winget install OpenJS.NodeJS.LTS
-winget install MongoDB.Server
-winget install Ollama.Ollama
-winget install Git.Git
-# Close and reopen PowerShell, then:
-net start MongoDB
-ollama pull gemma3:1b
+winget install --id Python.Python.3.11 --exact
+winget install --id OpenJS.NodeJS.LTS --exact
+winget install --id Git.Git --exact
 ```
 
-```powershell
-# llama.cpp (local GGUF models) — use the provided startup script or run llama-server directly
-# For now, use WSL2 for llama.cpp on Windows (see Linux instructions)
-# Start: wsl ./scripts/servers/start_local_llm.sh
-```
+Install [MongoDB Community Server 7.0 for Windows](https://www.mongodb.com/docs/v7.0/tutorial/install-mongodb-on-windows/) using the MSI and select **Install MongoD as a Service**. If the installer did not start it already, run `Start-Service MongoDB` from administrator PowerShell. Then open a fresh, regular PowerShell for the app:
 
 ```powershell
-# Backend (terminal 1)
+git clone https://github.com/MaithreshVaddi-27/TrustRAG.git
+cd TrustRAG
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+From the repo root, create and activate the API virtual environment:
+
+```powershell
 cd apps\api
-python -m venv .venv
+py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -e ".[dev,local-models]"
-python ..\..\scripts\setup\bootstrap.py   # one-time: fetch ONNX weights, snapshot local LLMs
-uvicorn app.main:app --reload --port 8000
+python -m pip install -e '.[dev,local-models]'
+python -c 'import secrets; print(secrets.token_hex(64))'
 ```
+
+If PowerShell blocks activation, run the two `python` commands with `.\.venv\Scripts\python.exe` instead. Then return to the repo root and install the web dependencies:
 
 ```powershell
-# Frontend (terminal 2)
+cd ..\..
 cd apps\web
-npm install
-npm run dev   # http://localhost:5173
+npm.cmd ci
 ```
 
-> Execution-policy error → `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`. Prefer WSL2? Run `wsl --install` and follow the Linux steps inside it.
+Set `JWT_SECRET` in `.env` to the generated value for a new install. Extract a matching Windows build from the [llama.cpp releases](https://github.com/ggml-org/llama.cpp/releases) into its own directory and add that directory to `PATH`, or use the full path to `llama-server.exe`. In a separate PowerShell at the repo root, download the GGUF if it is not cached, then leave the server running:
 
-### 2d. Docker (any OS, recommended for demos)
-
-MongoDB and the LLM stay on the host; `api` reaches them via `host.docker.internal`, Qdrant runs in a container.
-
-```bash
-cp .env.example .env   # set JWT_SECRET (see step 1)
-# One-time on the HOST (the api image is torch-free and cannot export itself):
-apps/api/.venv/bin/python scripts/setup/bootstrap.py   # Windows: apps\api\.venv\Scripts\python.exe scripts\bootstrap.py
-docker compose up -d
-# One-time: copy the host-exported weights into the api container's cache volume:
-docker cp apps/api/.model_cache/. trustrag_api:/app/.model_cache/
-docker compose logs -f
-docker compose down        # stop (keeps volumes)
-docker compose down -v     # stop + fresh start
+```powershell
+$gguf = & .\apps\api\.venv\Scripts\python.exe -c 'from huggingface_hub import hf_hub_download; print(hf_hub_download(''LiquidAI/LFM2.5-1.2B-Instruct-GGUF'', ''LFM2.5-1.2B-Instruct-Q4_K_M.gguf''))'
+if ($LASTEXITCODE -ne 0) { throw 'Could not download the GGUF' }
+llama-server.exe --model "$gguf" `
+  --alias 'LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M' `
+  --host 127.0.0.1 --port 9931 --ctx-size 4096 --parallel 1
 ```
 
-- Frontend: <http://localhost:5173> · API docs: <http://localhost:8000/docs> · Health: <http://localhost:8000/api/v1/health>
+Follow [step 3](#3-fetch-model-weights-all-platforms-one-time) for the PowerShell bootstrap and startup commands. They call `python.exe` and `npm.cmd` directly, so you do not have to change PowerShell's execution policy.
+
+### 2d. Docker Compose
+
+Use the platform steps above to set up `.env`, the API virtualenv and host MongoDB. Run the bootstrap command in step 3 on the host, but skip the native API and web startup. Compose bind-mounts `apps/api/.model_cache` read-only; you do not need `docker cp`.
+
+The API container runs Linux, so `auto` selects llama.cpp even on an Apple Silicon host. Start llama.cpp on the host, or set `AI_PROVIDER=mlx` in `.env` to use Mac-hosted MLX. Compose connects to MongoDB and inference through `host.docker.internal`; Qdrant runs in Compose. A host loopback probe does not prove the container can reach a service. If the container cannot connect, configure a host listener reachable from Docker and restrict access to the private network. Do not expose MongoDB or an unauthenticated model server to the internet.
+
+From the repo root (Bash or PowerShell):
+
+```text
+docker compose up -d --build
+docker compose ps
+```
+
+To inspect the API logs, run `docker compose logs -f api`. Press Ctrl+C to stop following the logs. When you are done, run `docker compose down` from the repo root. It keeps the Qdrant volume. Stop host inference and MongoDB separately if you started them for this session.
 
 ### 3. Fetch model weights (all platforms, one-time)
 
-Model weights are **never committed to git** — every machine (new clone or
-fresh `git pull`) fetches them once: ~120 MB ONNX embeddings + reranker.
-Multi-GB LLM blobs stay with ollama / llama-server and are never
-auto-downloaded.
+Bootstrap exports missing ONNX assets for embeddings and the optional reranker. It also tries to discover local models, but it neither downloads their generative weights nor checks that they can answer. Use `--verify` to check ONNX assets without downloading them. First API startup may still need network access for the tokenizer.
+
+Open a new terminal at the repo root. On macOS, Linux or WSL:
 
 ```bash
-# From the repo root, using the backend venv (macOS/Linux):
-apps/api/.venv/bin/python scripts/setup/bootstrap.py
-# Check only, no downloads (also covered by ./scripts/setup/setup.sh):
-apps/api/.venv/bin/python scripts/setup/bootstrap.py --verify
-# Windows PowerShell:
-apps\api\.venv\Scripts\python.exe scripts\bootstrap.py
+cd apps/api
+source .venv/bin/activate
+cd ../..
+python scripts/setup/bootstrap.py
 ```
 
-What it does: verifies `apps/api/.model_cache/` (canonical
-`bge-small-en-v1.5.onnx` + `reranker-ms-marco-MiniLM-L-6-v2_int8.onnx`),
-exports anything missing with ONNX as the default provider, and snapshots
-your installed local LLMs so the backend serves them from the first request.
-Already cached → exits in ~1 s. After `git pull`, re-run it: a changed
-`models.yaml` model ID is detected automatically and only the new weights are
-fetched (`--force` rebuilds everything).
+On native Windows (PowerShell):
 
-**First run after boot.** The API pre-warms the embedding stack at startup and
-enables Hugging Face offline mode only when *both* the ONNX weights and the
-tokenizer files are cached. On a fresh cache startup stays online and fetches
-the tokenizer once; later runs reuse it. `GET /api/v1/health` is the readiness
-check. If an analysis fails with `retrieval.outage` on a brand-new machine,
-re-run bootstrap with `--force`, restart the API, and retry: the API log names
-the component that failed to load.
+```powershell
+cd apps\api
+.\.venv\Scripts\Activate.ps1
+cd ..\..
+python scripts\setup\bootstrap.py
+```
+
+If activation is blocked, run `.\apps\api\.venv\Scripts\python.exe scripts\setup\bootstrap.py` from the repo root.
+
+**Start the API and web app.** If you are using Compose, skip these commands. Otherwise, use two terminals, each starting at the repo root. On macOS, add the Homebrew Node directory to `PATH` in the frontend terminal if needed.
+
+On macOS, Linux or WSL, run this in the **API terminal**:
+
+```bash
+cd apps/api
+source .venv/bin/activate
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+In the **web terminal**, start from the repo root again:
+
+```bash
+cd apps/web
+npm run dev
+```
+
+On Windows, run this in the **API terminal** (PowerShell):
+
+```powershell
+cd apps\api
+.\.venv\Scripts\Activate.ps1
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+If PowerShell blocks `Activate.ps1`, run `.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000` from `apps\api` instead. No execution-policy change is needed.
+
+In the **web terminal** (a second PowerShell at the repo root):
+
+```powershell
+cd apps\web
+npm.cmd run dev
+```
 
 ### 4. Verify the install
 
+Check storage readiness from a separate terminal:
+
 ```bash
-./scripts/setup/setup.sh                          # prerequisite checker (prints fixes)
-curl http://localhost:8000/api/v1/health   # → {"status":"ok"}
-# Open http://localhost:5173 in your browser
+curl -fsS http://localhost:8000/api/v1/health/ready
 ```
+
+```powershell
+Invoke-RestMethod http://localhost:8000/api/v1/health/ready
+```
+
+Readiness returns HTTP 503 when MongoDB or Qdrant is unhealthy. The informational `/api/v1/health` can return HTTP 200 with `status: degraded`. Neither checks whether inference works. Open the [Playground walkthrough](#via-the-playground-ui) to check indexing, citations and abstention, or use the [API walkthrough](#end-to-end-via-api) for authenticated discovery and polling.
+
+### Stack launcher and shutdown
+
+Use the launcher **instead of** the manual API and Vite commands. Run these from the repo root; the launcher can start installed MongoDB and Ollama services, but it does not start or probe MLX or llama.cpp. Omit `--skip-ollama` if you chose local Ollama.
+
+```bash
+apps/api/.venv/bin/python scripts/serve.py doctor
+apps/api/.venv/bin/python scripts/serve.py serve --skip-ollama --detach
+apps/api/.venv/bin/python scripts/serve.py status
+```
+
+```powershell
+.\apps\api\.venv\Scripts\python.exe scripts\serve.py doctor
+.\apps\api\.venv\Scripts\python.exe scripts\serve.py serve --skip-ollama --detach
+.\apps\api\.venv\Scripts\python.exe scripts\serve.py status
+```
+
+When finished, stop the launcher-managed processes from the repo root:
+
+```bash
+apps/api/.venv/bin/python scripts/serve.py stop
+```
+
+```powershell
+.\apps\api\.venv\Scripts\python.exe scripts\serve.py stop
+```
+
+For manual startup, press Ctrl+C in the API, web and inference terminals. If you started a MongoDB service solely for this session, stop it with `brew services stop mongodb-community@7.0` (macOS), `sudo systemctl stop mongod` (Linux), `docker stop trustrag-mongodb` (the Linux Docker example), or `Stop-Service MongoDB` (administrator PowerShell). Leave shared databases running.
 
 > **Run both llama.cpp and MLX simultaneously (Apple Silicon):**
 > ```bash
@@ -450,13 +508,14 @@ MONGODB_DATABASE=trustrag_db
 ### Common optional overrides (full list in [.env.example](.env.example))
 
 ```bash
-LLM_PROVIDER=llama_cpp            # ollama | llama_cpp | mlx | gemini
-LLM_MODEL=LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M
-MLX_MODEL=mlx-community/Llama-3.2-1B-Instruct-4bit   # Apple Silicon only
+# Leave provider overrides unset to use the shipped platform defaults.
+# AI_PROVIDER=llama_cpp  # ollama | llama_cpp | mlx | gemini
+# LLAMACPP_MODEL=LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M
+# MLX_MODEL=mlx-community/Llama-3.2-3B-Instruct-4bit  # Apple Silicon only
 # Embeddings: single ONNX engine (BAAI/bge-small-en-v1.5, 384d) from
 # apps/api/config/models.yaml `embedding.model` — no provider choice, no env flag.
 QDRANT_URL=local                  # local (embedded) | http://localhost:6335 (Docker) | cloud URL
-TAVILY_API_KEY=                   # empty → DuckDuckGo fallback for web grounding
+TAVILY_API_KEY=                   # optional; web search also needs the cloud extra
 VITE_API_URL=http://localhost:8000
 APP_ENV=production                # production requires QDRANT_API_KEY
 CORS_ORIGINS=https://your-domain.com
@@ -475,8 +534,19 @@ their client libraries are therefore **not installed by default**:
 | Tavily web search | `cloud` | `TAVILY_API_KEY` |
 
 ```bash
-cd apps/api && uv sync --extra cloud    # or: pip install -e ".[cloud]"
+cd apps/api
+source .venv/bin/activate
+python -m pip install -e ".[cloud]"
 ```
+
+In PowerShell, start from the repo root:
+
+```powershell
+cd apps\api
+.\.venv\Scripts\python.exe -m pip install -e ".[cloud]"
+```
+
+Web search is off by default. Enable it per analysis after setting the Tavily key.
 
 The Docker image (`uv sync --locked --no-dev`) ships the on-prem set only, so a
 containerized deployment cannot reach either endpoint unless rebuilt with the
@@ -489,77 +559,174 @@ explicitly**, so prompts and evidence never reach a third-party SaaS by default.
 
 ### End-to-end via API
 
+Run one section below in a separate terminal with the API and the model server already running. Use the example credentials only on your own local dev stack. If the account already exists, skip registration and log in with that account. Stop at any error before moving to the next step.
+
+#### macOS, Linux, or WSL (Bash)
+
+From the repo root, activate the API environment. Register once, then log in and check which provider and model the API advertises:
+
 ```bash
-# 1. Register (returns the user profile — NOT a token)
-curl -s -X POST http://localhost:8000/api/v1/auth/register \
-  -H "Content-Type: application/json" \
+cd apps/api
+source .venv/bin/activate
+
+curl -fsS http://localhost:8000/api/v1/auth/register \
+  -H 'Content-Type: application/json' \
   -d '{"email":"you@example.com","password":"Str0ng!Passphrase2026","full_name":"You"}'
 
-# 2. Log in to get the JWT (registration does not return one)
-TOKEN=$(curl -s -X POST http://localhost:8000/api/v1/auth/login \
-  -H "Content-Type: application/json" \
+TOKEN=$(curl -fsS http://localhost:8000/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
   -d '{"email":"you@example.com","password":"Str0ng!Passphrase2026"}' \
-  | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+  | python -c "import json, sys; print(json.load(sys.stdin)['access_token'])")
 
-# 3. Create a knowledge base
-KB_ID=$(curl -s -X POST http://localhost:8000/api/v1/knowledge-bases \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"name":"My First KB","description":"Test knowledge base"}' \
-  | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
-
-# 4. Upload a document (PDF, DOCX, CSV, JSON, HTML, TXT, MD — 20 MB max)
-curl -X POST "http://localhost:8000/api/v1/knowledge-bases/$KB_ID/documents" \
-  -H "Authorization: Bearer $TOKEN" -F "file=@./my_document.pdf"
-
-# 5. Run a verified analysis
-ANALYSIS_ID=$(curl -s -X POST http://localhost:8000/api/v1/analyses \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d "{\"knowledge_base_id\":\"$KB_ID\",\"query\":\"What is this document about?\"}" \
-  | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
-
-# 6. Inspect verified claims, evidence, and the execution trace
-curl -s "http://localhost:8000/api/v1/analyses/$ANALYSIS_ID/claims" \
-  -H "Authorization: Bearer $TOKEN" | python3 -m json.tool
-curl -s "http://localhost:8000/api/v1/analyses/$ANALYSIS_ID/evidence" \
-  -H "Authorization: Bearer $TOKEN" | python3 -m json.tool
+curl -fsS http://localhost:8000/api/v1/models/providers \
+  -H "Authorization: Bearer $TOKEN" | python -m json.tool
 ```
 
-> **Password rules.** Registration enforces complexity: at least 12 characters,
-> with an uppercase letter, a lowercase letter, a digit, and a special
-> character, and at most 72 bytes (the bcrypt limit). A password that fails
-> these is rejected with `422` and a specific message. `Str0ng!Passphrase2026`
-> above satisfies all of them.
+Create a knowledge base and upload a disposable text file. The upload returns a document ID before indexing finishes.
 
-> **Status codes.** Analysis runs are asynchronous — `POST /analyses` returns
-> immediately with `status: "pending"`. Poll `GET /analyses/{id}` (or stream
-> `GET /analyses/{id}/stream`) until the status settles, otherwise the claims
-> and evidence endpoints will return nothing useful.
+```bash
+KB_ID=$(curl -fsS http://localhost:8000/api/v1/knowledge-bases \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"name":"Library notes"}' \
+  | python -c "import json, sys; print(json.load(sys.stdin)['id'])")
 
-On Windows PowerShell, use `Invoke-RestMethod` / `Invoke-WebRequest` against the same endpoints.
+DEMO_DIR=$(mktemp -d)
+(cd "$DEMO_DIR" && printf '%s\n' 'The Cedar Library opens at 9 a.m. on Saturdays.' > library.txt)
+DOC_ID=$(cd "$DEMO_DIR" && curl -fsS "http://localhost:8000/api/v1/knowledge-bases/$KB_ID/documents" \
+  -H "Authorization: Bearer $TOKEN" -F 'file=@library.txt' \
+  | python -c "import json, sys; print(json.load(sys.stdin)['id'])")
+```
+
+Repeat this read every few seconds until `ingestion_status` is `completed`. If it is `degraded` or `failed`, stop and check `error_message` and the API log.
+
+```bash
+curl -fsS "http://localhost:8000/api/v1/documents/$DOC_ID" \
+  -H "Authorization: Bearer $TOKEN" | python -m json.tool
+```
+
+Submit the question with web search off. Repeat the second command until `status` is `completed`, `abstained`, or `failed`.
+
+```bash
+ANALYSIS_ID=$(curl -fsS http://localhost:8000/api/v1/analyses \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d "{\"knowledge_base_id\":\"$KB_ID\",\"query\":\"When does the Cedar Library open on Saturdays?\",\"enable_web_search\":false}" \
+  | python -c "import json, sys; print(json.load(sys.stdin)['id'])")
+
+curl -fsS "http://localhost:8000/api/v1/analyses/$ANALYSIS_ID" \
+  -H "Authorization: Bearer $TOKEN" | python -m json.tool
+```
+
+#### Windows (PowerShell)
+
+From the repo root, register once, then log in. This section uses the built-in `Invoke-RestMethod` and `curl.exe` for the file upload; it does not require venv activation.
+
+```powershell
+$registration = @{
+    email = 'you@example.com'
+    password = 'Str0ng!Passphrase2026'
+    full_name = 'You'
+}
+Invoke-RestMethod -Method Post -Uri 'http://localhost:8000/api/v1/auth/register' `
+    -ContentType 'application/json' -Body ($registration | ConvertTo-Json)
+
+$credentials = @{ email = $registration.email; password = $registration.password }
+$login = Invoke-RestMethod -Method Post -Uri 'http://localhost:8000/api/v1/auth/login' `
+    -ContentType 'application/json' -Body ($credentials | ConvertTo-Json)
+$headers = @{ Authorization = "Bearer $($login.access_token)" }
+Invoke-RestMethod -Uri 'http://localhost:8000/api/v1/models/providers' -Headers $headers
+```
+
+Create the knowledge base and upload a disposable text file:
+
+```powershell
+$kb = Invoke-RestMethod -Method Post -Uri 'http://localhost:8000/api/v1/knowledge-bases' `
+    -Headers $headers -ContentType 'application/json' -Body '{"name":"Library notes"}'
+$demoDir = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $demoDir | Out-Null
+Push-Location $demoDir
+try {
+    Set-Content -Path library.txt -Encoding Ascii -Value 'The Cedar Library opens at 9 a.m. on Saturdays.'
+    $upload = curl.exe -fsS "http://localhost:8000/api/v1/knowledge-bases/$($kb.id)/documents" `
+        -H "Authorization: $($headers.Authorization)" -F 'file=@library.txt'
+    if ($LASTEXITCODE -ne 0) { throw 'Document upload failed' }
+    $doc = $upload | ConvertFrom-Json
+} finally {
+    Pop-Location
+}
+```
+
+Repeat this read until `ingestion_status` is `completed`. For `degraded` or `failed`, stop and check `error_message` and the API log.
+
+```powershell
+Invoke-RestMethod -Uri "http://localhost:8000/api/v1/documents/$($doc.id)" -Headers $headers
+```
+
+Submit the question with web search off. Repeat the second command until `status` is `completed`, `abstained`, or `failed`.
+
+```powershell
+$question = @{
+    knowledge_base_id = $kb.id
+    query = 'When does the Cedar Library open on Saturdays?'
+    enable_web_search = $false
+}
+$analysis = Invoke-RestMethod -Method Post -Uri 'http://localhost:8000/api/v1/analyses' `
+    -Headers $headers -ContentType 'application/json' -Body ($question | ConvertTo-Json)
+
+Invoke-RestMethod -Uri "http://localhost:8000/api/v1/analyses/$($analysis.id)" -Headers $headers
+```
+
+#### Read the result
+
+Once the run has settled, check `reliability` and `diagnosis`. `status: completed` means the run finished; it does not mean the answer was trusted. Open the claims and evidence to see whether a cited passage supports **9 a.m. on Saturdays**. A failed run may have no claim or evidence records.
+
+```bash
+curl -fsS "http://localhost:8000/api/v1/analyses/$ANALYSIS_ID/claims" \
+  -H "Authorization: Bearer $TOKEN" | python -m json.tool
+curl -fsS "http://localhost:8000/api/v1/analyses/$ANALYSIS_ID/evidence" \
+  -H "Authorization: Bearer $TOKEN" | python -m json.tool
+```
+
+```powershell
+Invoke-RestMethod -Uri "http://localhost:8000/api/v1/analyses/$($analysis.id)/claims" -Headers $headers
+Invoke-RestMethod -Uri "http://localhost:8000/api/v1/analyses/$($analysis.id)/evidence" -Headers $headers
+```
 
 ### Via the Playground UI
 
-Open <http://localhost:5173/playground> to interact with the verified RAG pipeline:
-- **Engine & Knowledge Base Selection** — Choose local inference providers (`llama_cpp`, `ollama`, `mlx`) with zero-lag health detection or cloud models, paired with targeted knowledge bases.
-- **Web Search Grounding (MCP)** — Toggle live internet evidence via Model Context Protocol (Tavily AI search with autonomous fallback) vs. local-only isolated RAG.
-- **Query Input & Presets** — Ergonomic bottom-docked query panel with wrapping preset prompt chips and instant keyboard triggers.
-- **Pipeline Telemetry HUD** — Live 4-stage pipeline telemetry tracking Route, Retrieval, Generation, and NLI Verification in real time.
-- **Side-by-Side Verification** — Inspect answers alongside atomic proposition claims with Subject-Predicate-Object (SPO) triples, source citations, SHA-256 evidence integrity shields, and LangGraph execution traces.
-
-Other workbench views: `/dashboard`, `/knowledge-bases`, `/evidence`, `/claims`, `/conflicts`, `/traces/:id`, `/settings`.
+1. Open <http://localhost:5173>, create a local account or sign in, and create a knowledge base under **Knowledge Bases**.
+2. Save `The Cedar Library opens at 9 a.m. on Saturdays.` in a plain-text file and upload it. Wait for **Indexed**. If it says **Partially indexed** or **Failed**, check the upload details before continuing.
+3. Open **Playground**, select that knowledge base, and leave web search off. Ask “When does the Cedar Library open on Saturdays?” The source says **9 a.m.** Open the cited passage and check that it supports the claim. If the model drafts the right answer but verification fails, that is not a passing citation check.
+4. With web search still off, ask “What time does the Cedar Library close on Sundays?” The file does not say. Withholding an answer is the expected behavior; distinguish abstention from a failed run or an answer withheld because verification failed.
 
 ---
 
 ## Supported LLM Providers
 
-TrustRAG supports multiple LLM providers interchangeably. Switch via `LLM_PROVIDER` env var or per-request `llm_provider` parameter.
+By default, answer generation and verification select a provider from the **API host**, not the browser:
+
+| API host | Provider | Default model |
+|---|---|---|
+| Native Apple Silicon macOS | MLX | `mlx-community/Llama-3.2-3B-Instruct-4bit` |
+| All other API hosts (including Intel macOS, Windows, Linux, WSL, and Linux containers) | llama.cpp | `LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M` |
+
+`auto` only selects the provider; it does not start a server or fail over.
+Start `./scripts/servers/start_mlx_server.sh` for MLX or
+`./scripts/servers/start_local_llm.sh` for llama.cpp (see the
+[Windows example](#2c-windows-powershell) for native `llama-server`). To use
+Ollama, set `AI_PROVIDER=ollama` in `.env`, start Ollama, and make the exact tag
+available (`ollama pull gemma3:1b` if not installed).
+
+A nonblank `AI_PROVIDER` takes precedence over a nonblank `LLM_PROVIDER`;
+either overrides both YAML stages. Leave both unset to configure the stages
+independently in `apps/api/config/models.yaml`. An explicit Playground
+provider/model selection applies to both generation and verification for that run.
 
 | Provider | Models | RAM | Notes |
 |----------|--------|-----|-------|
-| **llama_cpp** | LFM2.5-1.2B, Granite-4.2-3B, SmolLM3-3B, EXAONE-2.4B, SmolLM2-1.7B | 2–4 GB | Default. Hardware-aware `scripts/servers/start_local_llm.sh` auto-detects Metal/CUDA, sets KV q8_0 + flash-attn, max 1 concurrent model on 8 GB |
-| **ollama** | gemma3:1b, qwen3:1.7b, llama3 | 1–3 GB | `ollama serve` + `ollama pull <model>`. Set `OLLAMA_KV_CACHE_TYPE=q8_0 OLLAMA_FLASH_ATTENTION=1` for 8 GB RAM |
-| **mlx** | Llama-3.2-1B-4bit, Llama-3.2-3B-4bit, LFM2.5-1.2B-4bit | 1–3 GB | Apple Silicon only. `./scripts/servers/start_mlx_server.sh [id]` on :8080. Runs alongside llama.cpp on :9931 |
-| **gemini** (cloud) | gemini-3.5-flash-lite, gemini-3.5-flash, gemini-2.5-flash/pro | — | Opt-in only. Sends document text off-box. Install the extra below and set `GEMINI_API_KEY` in the repo-root `.env` |
+| **llama_cpp** | LFM2.5-1.2B, Granite-4.2-3B, Granite-4.0-H-1B, SmolLM3-3B, EXAONE-3.5-2.4B | 1–4 GB | Default outside native Apple Silicon macOS. Hardware-aware `scripts/servers/start_local_llm.sh` auto-detects Metal/CUDA, sets KV q8_0 + flash-attn, max 1 concurrent model on 8 GB |
+| **ollama** | gemma3:1b (default), granite4.2:3b, qwen3:1.7b (deep-reasoning only) | 1–3 GB | `ollama serve` + `ollama pull <model>`. Set `OLLAMA_KV_CACHE_TYPE=q8_0 OLLAMA_FLASH_ATTENTION=1` for 8 GB RAM |
+| **mlx** | Llama-3.2-1B-4bit, Llama-3.2-3B-4bit (default), LFM2.5-1.2B-4bit, Qwen3-1.7B-8bit | 1–4 GB | Apple Silicon only. `./scripts/servers/start_mlx_server.sh [id]` on :8080. Runs alongside llama.cpp on :9931 |
+| **gemini** (cloud) | gemini-3.8-flash → gemini-3.5-flash-lite, plus gemini-2.5-flash/pro | — | Opt-in only. Default is `gemini-3.5-flash-lite`. Sends document text off-box. Install the extra below and set `GEMINI_API_KEY` in the repo-root `.env` |
 
 Gemini is not part of the default install. Enable it explicitly:
 
@@ -579,9 +746,9 @@ The pipeline adapts to model size automatically — no env var, no separate mode
 |---|---|---|
 | Generation prompt | compact CRAFT — 4 rules + 1 worked example (~770 chars) | full CRAFT — 6 rules, scope/loop guidance (~2350 chars) |
 | Verification | two-step decompose → NLI (compact decompose + NLI prompts) | fused decompose+verify in one call (full prompts) |
-| Claim/context caps | `lean_tier` (5 / 5) | `balanced_tier` / `cloud_tier` (8 / 8) |
+| Claim/context caps | `lean_tier` (5 claims / 3 chunks) | `balanced_tier` / `cloud_tier` (8 / 8) |
 
-Detection is by model-id size marker (`is_small_model()` in `app/llm/local_llm.py`), deliberately conservative: an unrecognised id keeps the full-strength path, and cloud providers are never downgraded.
+Detection is by model-id size marker (`is_small_model()` in `app/llm/providers/capabilities.py`), deliberately conservative: an unrecognised id keeps the full-strength path, and cloud providers are never downgraded.
 
 Measured prompt sizes — the win is mostly *rule count*, not characters: generation 2356→773 (33%), decompose 1037→494 (48%), single-claim NLI 969→626 (65%), batch NLI 977→715 (73%). To compare providers on the frozen dataset:
 
@@ -591,15 +758,20 @@ Measured prompt sizes — the win is mostly *rule count*, not characters: genera
 ```
 
 Each provider writes to its own `docs/evaluation/results/<provider>/` and records a separate experiment.
-| **gemini** | gemini-3.5-flash-lite | Cloud | Requires `GEMINI_API_KEY`. Fast, cheap, supports structured output natively |
 
-### Per-tier caps (auto-selected by provider + RAM)
+### Per-tier caps (auto-selected by provider + context window)
 
 | Tier | `max_verification_claims` | `max_context_chunks` | `max_claim_retrievals` |
 |------|---------------------------|----------------------|------------------------|
-| Lean (≤8 GB) | 5 | 5 | 2 |
-| Balanced (≤16 GB) | 8 | 8 | 3 |
-| Cloud | 8 | 8 | 3 |
+| Lean (`num_ctx` < 8192) | 5 | 3 | 2 |
+| Balanced (`num_ctx` ≥ 8192) | 8 | 8 | 3 |
+| Cloud (Gemini) | 8 | 8 | 3 |
+
+The selector is `tier_caps()` in `app/config/model_config.py`: Gemini always
+maps to `cloud_tier`; local providers (MLX, Ollama, llama.cpp) map to
+`balanced_tier` when `local_llm.num_ctx` is at least 8192 and to `lean_tier`
+otherwise. `num_ctx` is a proxy for host headroom — raise it on a larger
+machine to unlock the wider context window.
 
 ### Provider-aware temperature
 
@@ -614,11 +786,12 @@ Interactive docs: <http://localhost:8000/docs> (Swagger) · `/redoc`. Base URL `
 | Group | Endpoints |
 |-------|-----------|
 | **Auth** | `POST /api/v1/auth/register` · `POST /api/v1/auth/login` · `GET /api/v1/auth/me` · `POST /api/v1/auth/logout` |
-| **Knowledge bases** | `POST/GET /api/v1/knowledge-bases` · `GET/DELETE /api/v1/knowledge-bases/{id}` · `POST …/{id}/documents` · `POST …/{id}/documents/from-url` · `POST …/{id}/snapshots` · `POST …/{id}/rollback/{snapshot_id}` |
+| **Knowledge bases** | `POST/GET /api/v1/knowledge-bases` · `GET/DELETE /api/v1/knowledge-bases/{id}` · `GET …/{id}/documents` · `POST …/{id}/documents` · `POST …/{id}/snapshots` · `POST …/{id}/rollback/{snapshot_id}` |
 | **Analyses** | `POST/GET /api/v1/analyses` · `GET /api/v1/analyses/{id}` · `…/{id}/claims` · `…/{id}/evidence` · `…/{id}/trace` · `…/{id}/detail` · `…/{id}/export` · `POST …/{id}/stream-ticket` · `GET …/{id}/stream` (SSE) |
 | **Evidence & claims** | `GET /api/v1/evidence` · `GET /api/v1/claims` · `GET /api/v1/conflicts` |
-| **Documents** | `GET/DELETE /api/v1/documents/{id}` |
-| **Ops** | `GET /api/v1/health` · `GET /api/v1/health/detailed` · `GET /api/v1/metrics` · `GET /api/v1/models/providers` · `GET /api/v1/models/hardware` · `POST /api/v1/internal/ingest/document` · `POST /api/v1/internal/ingest/url` · `POST /api/v1/internal/search` · `POST /api/v1/internal/verify/claims` (service-token auth) |
+| **Documents** | `GET/DELETE /api/v1/documents/{id}` · `GET /api/v1/documents/{id}/pages/{page}/image` |
+| **Ops** | `GET /api/v1/health` · `GET /api/v1/health/ready` · `GET /api/v1/health/detailed` · `GET /api/v1/metrics` · `GET /api/v1/models/providers` · `GET /api/v1/models/hardware` · `POST /api/v1/models/memory/trim` |
+| **Internal** (service-token auth) | `POST /api/v1/internal/tokens` · `POST /api/v1/internal/ingest/document` · `POST /api/v1/internal/search` · `POST /api/v1/internal/verify/claims` · `GET /api/v1/internal/status` |
 
 **Analysis result contract.** `GET /api/v1/analyses/{id}` exposes the verdict as
 `reliability: { status, score }`, where `status` is one of `TRUSTED`,
@@ -733,20 +906,20 @@ staging before a public release; do not treat an unexecuted rollback as a plan.
 
 | Component | Local dev | Docker Compose | Production |
 |-----------|-----------|----------------|------------|
-| **LLM** | Ollama / llama.cpp on host | Host via `host.docker.internal` | Self-hosted Ollama or Gemini |
-| **Embeddings** | ONNX BGE-small via `scripts/setup/bootstrap.py` (~120 MB, one-time) | Host-exported ONNX via `docker cp` into the cache volume | Same as dev |
+| **LLM** | MLX on native Apple Silicon; llama.cpp elsewhere | Host via `host.docker.internal` | Reachable local server or opt-in Gemini |
+| **Embeddings** | ONNX BGE-small via `scripts/setup/bootstrap.py` (~120 MB, one-time) | Read-only mount of the host-exported ONNX cache | Same as dev |
 | **Vectors** | Qdrant embedded (`local`) | `qdrant` container + volume | Qdrant Cloud |
 | **Database** | Host MongoDB | Host via `host.docker.internal` | MongoDB Atlas |
 | **API** | `uvicorn … --reload` | `api` container (non-root, hot-reload) | Cloud Run / Render / Railway / Fly.io |
 | **Web** | `npm run dev` (HMR) | `web` container (Node 22 Alpine) | Cloudflare Pages / Vercel (`npm run build`) |
 
-Production checklist: `APP_ENV=production` (+ `QDRANT_API_KEY`), `CORS_ORIGINS` locked to your domain, `SERVICE_TOKEN` set for `/internal/*`. Full runbook: [docs/deployment/DEPLOYMENT_GUIDE.md](docs/deployment/DEPLOYMENT_GUIDE.md).
+Production checklist: `APP_ENV=production` (+ `QDRANT_API_KEY`), `CORS_ORIGINS` locked to your domain. The `/api/v1/internal/*` routes are not switched on by an environment variable — they are gated by service tokens, minted with `POST /api/v1/internal/tokens` (24 h TTL) and scoped by permission (e.g. `admin:token:create`, `kb:ingest`, `kb:search`). Full runbook: [docs/deployment/DEPLOYMENT_GUIDE.md](docs/deployment/DEPLOYMENT_GUIDE.md).
 
 ---
 
 ## Optimization
 
-TrustRAG implements extensive inference acceleration and memory optimization techniques. All options are configurable via `apps/api/config/models.yaml` (config version **1.29**) with environment variable overrides.
+TrustRAG speeds up inference and trims memory usage. Every option is configurable via `apps/api/config/models.yaml` (config version **1.30**), and environment variables override the YAML when you need a one-off change.
 
 ### Inference Acceleration
 
@@ -763,8 +936,8 @@ TrustRAG implements extensive inference acceleration and memory optimization tec
 
 | Feature | Description | Benefit |
 |---------|-------------|---------|
-| **Route-based code splitting** | `React.lazy` + `Suspense` on all 11 pages | Initial JS bundle only includes auth/landing; each route loads on demand |
-| **Vendor chunk splitting** | Vite `manualChunks` for react, recharts, motion, tanstack-query, lucide, axios | Vendors cached separately; app changes don't invalidate vendor cache |
+| **Route-based code splitting** | `React.lazy` + `Suspense` on all 13 pages | Initial JS bundle only includes auth/landing; each route loads on demand |
+| **Vendor chunk splitting** | Vite `manualChunks`: `react-vendor` (react, react-dom, react-router-dom), `query-vendor` (tanstack-query), `ui-vendor` (lucide-react, clsx, date-fns), `http-vendor` (axios) | Vendors cached separately; app changes don't invalidate vendor cache |
 | **Component memoization** | `React.memo` on `ClaimInspector`, `EvidenceViewer`, `TrustRagLogo`, `TrustRagEmblem` | List subtrees skip re-renders on parent SSE/trace ticks |
 | **Hidden sourcemaps** | `build.sourcemap = 'hidden'` | Stack traces debuggable via uploaded maps; no source shipped to visitors |
 
@@ -773,15 +946,16 @@ TrustRAG implements extensive inference acceleration and memory optimization tec
 | Feature | Description | Config Key | Default |
 |---------|-------------|------------|---------|
 | **Dynamic Context Sizing** | Token-aware `num_ctx` per request using tiktoken | `local_llm.num_ctx` (base) | `4096` |
-| **Aggressive Model Eviction** | Registry limits instances by RAM: 1 (≤8GB) / 2 (≤16GB) / 4 (32GB+) | Internal | Dynamic |
-| **ONNX Reranker (int8)** | 3-4x CPU speedup, torch-free inference | `reranker.use_onnx` | `true` |
+| **No LLM instance cache** | Each generation builds a fresh client; only embeddings and the reranker are cached | Internal | By design |
+| **Load guard** | Caps concurrent generations against the single local server | `LOCAL_LLM_MAX_CONCURRENCY` | `1` (hardware tier: 2 / 4 / 8) |
+| **ONNX Reranker (int8)** | 3-4x CPU speedup, torch-free inference (reranking itself is **off** by default) | `reranker.enabled`, `reranker.use_onnx` | `false`, `true` |
 | **ONNX Runtime (shared)** | One tuned session factory for embeddings + reranker: capped threads, full graph fusion, sequential exec | `onnx.intra_op_threads`, `onnx.graph_optimization`, `onnx.cpu_mem_arena` | `0` (auto ≤4), `all`, `true` |
 | **Reranker Batch/SeqLen** | Tokenize+infer micro-batches; max pair length | `reranker.batch_size`, `reranker.max_seq_length` | `16`, `512` |
 | **Retrieval Budgets** | Per-branch + hybrid timeouts; one hung branch degrades instead of pinning a worker | `retrieval.branch_timeout_seconds`, `retrieval.hybrid_timeout_seconds` | `0` (45s/60s fallback) |
 | **Qdrant Upsert Batch** | Points per upsert call (no network timeouts on big docs) | `ingestion.qdrant_upsert_batch` | `100` |
 | **ONNX Embeddings** | Single torch-free embedding engine, ~500-1000 MB RAM saved | `embedding.model` | `BAAI/bge-small-en-v1.5` |
 | **Context Compression** | Hierarchical summarization before LLM call | `optimization.context_compression_enabled` | `false` |
-| **Adaptive Top-K** | Reduces retrieval when confidence high (RRF > 0.02) | `optimization.adaptive_top_k` | `true` |
+| **Adaptive Top-K** | Narrows the context window to 4 chunks when the top hit is high-confidence (RRF ≥ 0.02) | Internal (no config key) | Always on |
 
 ### Environment Variable Overrides
 
@@ -792,12 +966,11 @@ All config options support env overrides:
 | KV Cache Quantization | `KV_CACHE_QUANTIZATION` |
 | Flash Attention | `FLASH_ATTENTION` |
 | Prompt Caching | `PROMPT_CACHING` |
-| Adaptive Top-K | `ADAPTIVE_TOP_K` |
-| Adaptive Threshold/Cap | `ADAPTIVE_TOP_K_THRESHOLD`, `ADAPTIVE_TOP_K_CAP` |
 | Retrieval Budgets | `RETRIEVAL_BRANCH_TIMEOUT_SECONDS`, `RETRIEVAL_HYBRID_TIMEOUT_SECONDS` |
 | Qdrant Upsert Batch | `QDRANT_UPSERT_BATCH` |
-| Context Compression | `CONTEXT_COMPRESSION_ENABLED`, `MAX_CONTEXT_TOKENS` |
+| Context Compression | `CONTEXT_COMPRESSION_ENABLED`, `CONTEXT_COMPRESSION_PROVIDER`, `CONTEXT_COMPRESSION_MIN_TOKENS` |
 | Local LLM Params | `LOCAL_LLM_NUM_CTX`, `LOCAL_LLM_NUM_BATCH`, `LOCAL_LLM_KEEP_ALIVE`, `LOCAL_LLM_MIN_P`, `LOCAL_LLM_TOP_K`, `LOCAL_LLM_EARLY_EXIT_EOS` |
+| Local LLM Load Guard | `LOCAL_LLM_MAX_CONCURRENCY` |
 | Reranker | `RERANKER_USE_ONNX`, `RERANKER_ONNX_MODEL_PATH`, `RERANKER_BATCH_SIZE`, `RERANKER_MAX_SEQ_LENGTH` |
 | ONNX Runtime | `ONNX_PROVIDERS`, `ONNX_INTRA_OP_THREADS`, `ONNX_INTER_OP_THREADS`, `ONNX_GRAPH_OPTIMIZATION`, `ONNX_CPU_MEM_ARENA`, `ONNX_MEM_PATTERN`, `ONNX_EMBED_MICRO_BATCH` |
 | Embedding model | `embedding.model` in `apps/api/config/models.yaml` (single engine, no env flag) |
@@ -810,7 +983,7 @@ All config options support env overrides:
 - **JWT** — HS256, `iss`/`aud` validation, JTI revocation denylist, 60 min expiry
 - **Passwords** — bcrypt cost 12, timing-safe comparison
 - **Login lockout** — MongoDB TTL collection (`failed_logins`), configurable attempts/window
-- **Rate limiting** — SlowAPI with Redis backend (prod) or in-memory (dev), per-endpoint caps
+- **Rate limiting** — in-process fixed window, 240 requests/minute per client per route (`RATE_LIMIT_PER_MINUTE`); auth routes add tighter caps (register 3/hour, login 5/minute)
 - **SSRF protection** — URL validation with DNS allowlist, IP pinning, host-header guard
 - **MCP auth** — Service token required for all tools, prompt/model caps
 - **CORS** — Origins from `CORS_ORIGINS`, credentials allowed
@@ -820,7 +993,7 @@ All config options support env overrides:
 
 ## Troubleshooting
 
-Full per-OS field guide (20-row failure table): [docs/ONBOARDING-TROUBLESHOOTING.md](docs/ONBOARDING-TROUBLESHOOTING.md).
+Full per-OS field guide (31-row failure table): [docs/ONBOARDING-TROUBLESHOOTING.md](docs/ONBOARDING-TROUBLESHOOTING.md).
 
 | Issue | Fix |
 |-------|-----|
@@ -851,8 +1024,7 @@ cd apps/web && npm run lint && npm test
 
 ## Note
 
-- For **macOS**, use the provided brew commands and set Ollama tuning variables on low-memory machines.
-- For **Linux**, ensure MongoDB service is enabled and started; Ollama service can be managed via systemd if preferred.
+- For **macOS**, use [MLX on native Apple Silicon](docs/PERFORMANCE-GUIDE.md#4-mlx-on-apple-silicon) or llama.cpp on Intel.
+- For **Linux**, start MongoDB and the configured inference server before launching the app.
 - For **Windows**, the native PowerShell launcher is supported (`scripts\serve.ps1`); WSL2 is optional, not required.
-- Docker setup simplifies evaluation but expects MongoDB and LLM on the host; adjust `.env` for production secrets and external services.
-- MLX is Apple‑Silicon only; ensure you have the appropriate hardware and follow the [MLX on Mac guide](docs/PERFORMANCE-GUIDE.md#4-mlx-on-mac-apple-silicon-free-fastest-toks-per-watt) if you wish to use it alongside Ollama or llama.cpp.
+- Docker Compose expects MongoDB and the configured inference server to be reachable via `host.docker.internal`; Qdrant runs in Compose.

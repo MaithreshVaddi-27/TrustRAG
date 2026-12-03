@@ -89,7 +89,7 @@ The portfolio differentiator is the **reliability → diagnosis → recovery loo
 
 - LangChain
 - LangGraph (StateGraph for adaptive recovery loop)
-- Multi-provider LLMs: llama.cpp (port 9931, default `LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M`) / Ollama (port 11434, default `gemma3:1b`) / MLX (port 8080, Apple Silicon, optional) + `langchain-google-genai` (cloud, `cloud` extra)
+- Multi-provider LLMs: MLX on native Apple Silicon macOS and llama.cpp elsewhere by default; Ollama and Gemini (`cloud` extra) are opt-in. See [Local LLM Engines](#local-llm-engines) below for model IDs and ports.
 - Local embeddings: `BAAI/bge-small-en-v1.5` via ONNX Runtime only (torch-free, sole embedding engine, `onnxruntime` provider, no HuggingFace/sentence-transformers at runtime)
 - Reranker: `cross-encoder/ms-marco-MiniLM-L-6-v2` ONNX int8 (off by default, `reranker.enabled: false`)
 - OCR fallback: RapidOCR-ONNX (per-page, <50 native chars triggers)
@@ -98,7 +98,7 @@ The portfolio differentiator is the **reliability → diagnosis → recovery loo
 
 - Qdrant (dense 384d + `sparse-text` with server-side `Modifier.IDF`, per-KB collections `kb_{kb_id}`)
 - Dense retrieval: `BAAI/bge-small-en-v1.5` 384d via ONNX Runtime, bounded query-vector LRU cache
-- Sparse/BM25 retrieval: client-side TF saturation + Qdrant server-side IDF (`Modifier.IDF`), `sparse_top_k: 20` (default 0 = disabled)
+- Sparse/BM25 retrieval: client-side TF saturation + Qdrant server-side IDF (`Modifier.IDF`), `sparse_top_k: 20` (set `0` to disable)
 - Hybrid fusion: Reciprocal Rank Fusion (RRF, `rrf_k: 60`), `fusion_top_k: 20` enforced post-RRF
 - Deterministic query router: SIMPLE / TEMPORAL / COMPARISON / COMPLEX (regex-based, no LLM, fan-out ≤3 via `max_sub_queries`)
 - Optional reranking: ONNX int8 CrossEncoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`), batched with early termination, result cache, RRF fallback; depth cap `top_k: 20` floored at `fusion_top_k`
@@ -157,21 +157,23 @@ Provider choice must be documented and verified at deployment time because free-
 
 **LangGraph**
 
-- Stateful self-healing workflow (`StateGraph` in `app/rag/agent/graph.py`)
+- Stateful self-healing workflow (`StateGraph` in the `app/rag/agent/graph/` package)
 - Adaptive recovery loop with bounded retries (`max_recovery_attempts: 2`)
 - Multi-hop Agentic-RAG (deterministic query router + bounded fan-out)
 - Workflow state/checkpointing (SSE recovery from MongoDB trace events)
 
 **Gemini / Cloud LLMs (selectable, not default, `cloud` extra)**
 
-- LLM generation / verification when `llm.provider: google_genai`
+- LLM generation / verification when the corresponding stage uses `provider: gemini`
 - Embeddings are local-only (ONNX BGE, 384d) — no cloud embedding model ever
 
-**Local LLM Engines (default, no cloud keys required)**
+#### Local LLM Engines
 
-- llama.cpp (`llama-server` on port 9931): `LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M` default
-- Ollama (port 11434): `gemma3:1b` default
-- MLX (port 8080, Apple Silicon only): `mlx-community/LFM2.5-1.2B-4bit` default
+No cloud keys are required. Both stages use `provider: auto`, which selects an engine based on the API process platform. Start that engine separately; `auto` does not start a server or fail over.
+
+- Native Apple Silicon macOS: MLX on port 8080 with `mlx-community/Llama-3.2-3B-Instruct-4bit`.
+- Other platforms, including Linux containers: llama.cpp on port 9931 with `LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M`.
+- Opt-in Ollama: port 11434 with `gemma3:1b`.
 - All use LangChain-compatible interfaces via `app/llm/local_llm.py`
 - Hardware auto-detection (`app/core/system/hardware.py`) generates optimal launch flags
 
@@ -185,7 +187,7 @@ Provider choice must be documented and verified at deployment time because free-
 **MongoDB**
 
 - Collections: `users`, `knowledge_bases`, `documents`, `document_chunks`, `analyses`, `claims`, `evidence`, `recovery_runs`, `trace_events`, `experiments`, `feedback`, `revoked_tokens`, `stream_tickets`
-- Source of truth: `Collections` in `app/persistence/mongodb.py`
+- Source of truth: `Collections` in `app/persistence/mongodb/`
 - Tracks ingestion status, analysis results, claim verification, recovery history
 - Evidence integrity audit: SHA-256 hash comparison of served chunks vs `document_chunks`
 
@@ -266,7 +268,7 @@ TRUSTRAG/
 │       │   │   └── search_service.py      # Web search orchestration (SSRF-guarded)
 │       │   └── mcp/                       # MCP server (trustrag_* tools) + client dispatcher
 │       ├── config/
-│       │   └── models.yaml                # Model IDs, thresholds, tuning params (v1.29)
+│       │   └── models.yaml                # Model IDs, thresholds, tuning params (v1.30)
 │       ├── tests/                         # Backend suite incl. tests/eval/ harness
 │       ├── pyproject.toml
 │       └── Dockerfile
@@ -349,23 +351,22 @@ LOG_LEVEL=INFO
 
 Never commit `.env`.
 
-### `config/models.yaml` (v1.29)
+### `apps/api/config/models.yaml`
 
-Example structure:
+Illustrative structure, not a drop-in replacement. See the [shipped configuration](../apps/api/config/models.yaml) for the complete settings and current tuning values.
 
 ```yaml
 llm:
-  provider: llama_cpp              # llama_cpp | ollama | mlx | google_genai
-  model_llama_cpp: "LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M"
+  provider: auto                   # auto | llama_cpp | ollama | mlx | gemini
+  model_llamacpp: "LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M"
   model_ollama: "gemma3:1b"
-  model_mlx: "mlx-community/LFM2.5-1.2B-4bit"
-  model_gemini: "gemini-2.5-flash"
-  temperature: 0.2
-  top_p: 0.9
-  max_output_tokens: 2048
-  timeout_seconds: 60
-  max_retries: 2
-  context_window: 8192             # per-model context window
+  model_mlx: "mlx-community/Llama-3.2-3B-Instruct-4bit"
+
+verification:
+  provider: auto
+  model_llamacpp: "LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M"
+  model_ollama: "gemma3:1b"
+  model_mlx: "mlx-community/Llama-3.2-3B-Instruct-4bit"
 
 embedding:
   provider: onnx                   # ONNX-only; sole embedding engine (no provider choice)
@@ -387,7 +388,7 @@ reranker:
 
 retrieval:
   dense_top_k: 20
-  sparse_top_k: 0                  # 0 = disabled; set 20 for full hybrid
+  sparse_top_k: 20                 # 0 disables the sparse query leg
   fusion_method: rrf
   rrf_k: 60
   fusion_top_k: 20                 # enforced post-RRF
@@ -424,10 +425,10 @@ observability:
   pre_request_budget_enforcement: true
 
 runtime:
-  config_version: "1.29"
+  config_version: "1.30"
 ```
 
-These are engineering defaults, not calibrated truth. Version 1.29 (2026-11-05) standardized default production mode (gemma3:1b via Ollama); config_version: "1.29" (2026-11-05).
+Version 1.30 introduced platform-based provider selection for generation and verification. A nonblank `AI_PROVIDER` overrides both stages and takes precedence over `LLM_PROVIDER`. Leave both unset to use the YAML stage settings.
 
 ### Model registry
 
