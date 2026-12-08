@@ -68,17 +68,17 @@ ENV PATH="/opt/venv/bin:$PATH"
 COPY --chown=trustrag:trustrag app/ ./app/
 COPY --chown=trustrag:trustrag config/ ./config/
 
-# Give the non-root user a writable HOME and model cache dir so HF/sentence-transformers
-# caches and the named model_cache volume (docker-compose) are writable without root.
-RUN mkdir -p /app/.model_cache && chown -R trustrag:trustrag /app
-ENV HOME=/app
-# Lean-RAM: tokenizers must not spawn its own thread pool after fork (it would
-# duplicate memory pressure next to torch + Qdrant); torch threads are already
-# capped to 1 at embedding init (see model_registry).
-ENV TOKENIZERS_PARALLELISM=false
-
-# glibc arena limit reduces fragmentation on async FastAPI workloads
-ENV MALLOC_ARENA_MAX=1
+# Give the non-root user a writable HOME, model cache, and local Qdrant dir so HF
+# caches, read-only .model_cache mounts, or embedded QDRANT_URL=local work cleanly.
+RUN mkdir -p /app/.model_cache /app/data/qdrant && chown -R trustrag:trustrag /app
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HOME=/app \
+    QDRANT_DATA_DIR=/app/data/qdrant \
+    TOKENIZERS_PARALLELISM=false \
+    OMP_NUM_THREADS=2 \
+    MALLOC_ARENA_MAX=1 \
+    WEB_CONCURRENCY=1
 
 # Drop to non-root
 USER trustrag
@@ -92,5 +92,5 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=180s --retries=3 \
     CMD curl -fsS -o /dev/null "http://127.0.0.1:${PORT:-8000}/api/v1/health/ready"
 
 # Use exec in shell form so $PORT provided by Render/Cloud Run is dynamically respected
-# Use uvloop + httptools for 10-15% latency improvement (requires uvicorn[standard])
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --log-level info --loop uvloop --http httptools"]
+# Disable forwarded proxy header trust by default (matches native serve.py hardening).
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --no-proxy-headers --log-level info --loop uvloop --http httptools"]

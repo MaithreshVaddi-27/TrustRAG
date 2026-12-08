@@ -7,6 +7,7 @@ Separates knowledge bases into independent Qdrant collections.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -55,7 +56,8 @@ async def get_qdrant_client() -> AsyncQdrantClient:
             if is_embedded:
                 storage_path: Path | str
                 if raw_url == "local":
-                    storage_path = API_ROOT / "data" / "qdrant"
+                    data_dir = os.environ.get("QDRANT_DATA_DIR")
+                    storage_path = Path(data_dir) if data_dir else (API_ROOT / "data" / "qdrant")
                 elif raw_url == ":memory:":
                     storage_path = ":memory:"
                 else:

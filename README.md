@@ -362,20 +362,19 @@ llama-server.exe --model "$gguf" `
 
 Follow [step 3](#3-fetch-model-weights-all-platforms-one-time) for the PowerShell bootstrap and startup commands. They call `python.exe` and `npm.cmd` directly, so you do not have to change PowerShell's execution policy.
 
-### 2d. Docker Compose
+### 2d. Docker Compose (Lowest Docker Load — Host DBs)
 
-Use the platform steps above to set up `.env`, the API virtualenv and host MongoDB. Run the bootstrap command in step 3 on the host, but skip the native API and web startup. Compose bind-mounts `apps/api/.model_cache` read-only; you do not need `docker cp`.
+To keep Docker memory and CPU load minimal, `docker-compose.yml` starts **only the lean application containers (`api` and `web`)** by default. MongoDB runs natively on your host (`host.docker.internal:27017`), and Qdrant runs either **embedded inside `api`** (`QDRANT_URL=local`, persisted in the `qdrant_local_data` volume) or as a separate host binary (`DOCKER_QDRANT_URL=http://host.docker.internal:6333`) with zero DB containers in Docker.
 
-The API container runs Linux, so `auto` selects llama.cpp even on an Apple Silicon host. Start llama.cpp on the host, or set `AI_PROVIDER=mlx` in `.env` to use Mac-hosted MLX. Compose connects to MongoDB and inference through `host.docker.internal`; Qdrant runs in Compose. A host loopback probe does not prove the container can reach a service. If the container cannot connect, configure a host listener reachable from Docker and restrict access to the private network. Do not expose MongoDB or an unauthenticated model server to the internet.
-
-From the repo root (Bash or PowerShell):
+1. Set up `.env` (`JWT_SECRET`, `MONGODB_URI`, `QDRANT_URL=local`), start host MongoDB (`brew services start mongodb-community` on macOS or `systemctl start mongod` on Linux), and export `.model_cache` (`python scripts/setup/bootstrap.py`). Compose bind-mounts `apps/api/.model_cache` read-only.
+2. Start the lean app containers (`api` + `web`):
 
 ```text
 docker compose up -d --build
 docker compose ps
 ```
 
-To inspect the API logs, run `docker compose logs -f api`. Press Ctrl+C to stop following the logs. When you are done, run `docker compose down` from the repo root. It keeps the Qdrant volume. Stop host inference and MongoDB separately if you started them for this session.
+The API container runs Linux, so `auto` selects `llama.cpp` even on Apple Silicon; start `llama-server` on the host, or set `AI_PROVIDER=mlx` in `.env` to reach Mac-hosted MLX. Do not expose MongoDB or an unauthenticated model server to untrusted networks. To inspect API logs, run `docker compose logs -f api`. Tear down cleanly with `docker compose down` (your `qdrant_local_data` volume is preserved).
 
 ### 3. Fetch model weights (all platforms, one-time)
 

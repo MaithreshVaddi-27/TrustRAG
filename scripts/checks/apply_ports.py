@@ -223,7 +223,7 @@ def _sync_compose(path: Path, p: dict[str, int], check: bool, failed: list[str])
             in_ports = True
         elif re.match(r"^    \S", line):
             in_ports = False
-        m = re.match(r'^(\s+- ")(\d+):(\d+)(".*)$', line)
+        m = re.match(r'^(\s+- "(?:127\.0\.0\.1:)?)(\d+):(\d+)(".*)$', line)
         if m and in_ports:
             if in_service == "qdrant":
                 if qdrant_seen == 0:

@@ -187,3 +187,22 @@ def test_subcommands_exist(command: str) -> None:
         check=False,
     )
     assert result.returncode == 0
+
+
+def test_docker_files_decouple_dbs_for_lower_load() -> None:
+    """App Compose uses host/embedded DBs by default and gates qdrant behind profiles."""
+    import yaml
+
+    root = Path(__file__).resolve().parents[3]
+    app_compose = yaml.safe_load((root / "docker-compose.yml").read_text(encoding="utf-8"))
+    dockerfile = (root / "apps" / "api" / "Dockerfile").read_text(encoding="utf-8")
+
+    assert "profiles" in app_compose["services"]["qdrant"]
+    assert "depends_on" not in app_compose["services"]["api"]
+    assert "mongodb" not in app_compose["services"]
+    for port_spec in app_compose["services"]["api"]["ports"]:
+        assert str(port_spec).startswith("127.0.0.1:")
+    assert "--no-proxy-headers" in dockerfile
+    assert "--workers 1" in dockerfile
+    assert "QDRANT_DATA_DIR=/app/data/qdrant" in dockerfile
+    assert "USER trustrag" in dockerfile

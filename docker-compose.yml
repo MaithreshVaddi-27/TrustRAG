@@ -1,22 +1,21 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# TRUSTRAG — Full-Stack Development docker-compose
+# TRUSTRAG — Lean Application Stack docker-compose
 # ─────────────────────────────────────────────────────────────────────────────
 # Provides:
-#   - FastAPI backend (Port 8000, with hot-reload & local/cloud model support)
+#   - FastAPI backend (Port 8000, low-load runtime container)
 #   - React Frontend Workbench (Port 5173, Vite)
-#   - Qdrant vector store (Port 6335 host / 6333 container, local storage)
 #
-# Connects seamlessly to host-running Ollama (:11434), llama-server (:9931),
-# and local MongoDB (:27017) via host.docker.internal.
-#
-# Usage:
-#   cp .env.example .env
-#   docker compose up
+# Uses host MongoDB (`host.docker.internal:27017`) and embedded Qdrant
+# (`QDRANT_URL=local`, persisted on a named volume) or a host Qdrant server
+# (`DOCKER_QDRANT_URL=http://host.docker.internal:6333`) by default for lowest
+# Docker load. To opt into a Qdrant container (used by CI), run:
+#   `docker compose up -d qdrant api`.
 # ─────────────────────────────────────────────────────────────────────────────
 
 services:
-  # ── Qdrant vector store ───────────────────────────────────────────────────
+  # ── Optional in-stack Qdrant (off by default for lowest Docker load) ──────
   qdrant:
+    profiles: ["qdrant"]
     image: qdrant/qdrant:v1.10.1
     container_name: trustrag_qdrant
     ports:
@@ -32,9 +31,9 @@ services:
     # the host through the API's /health/ready instead (see the compose smoke
     # job). Adding a probe tool to the image is not worth a custom build.
     restart: unless-stopped
-    mem_limit: 2g
-    cpus: 2.0
-    pids_limit: 256
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
     security_opt:
       - no-new-privileges:true
     logging:
@@ -54,11 +53,11 @@ services:
     container_name: trustrag_api
     working_dir: /app
     command: >
-      sh -c "PYTHONPATH=/app uvicorn app.main:app
+      sh -c "PYTHONPATH=/app exec uvicorn app.main:app
       --host 0.0.0.0
       --port 8000
-      --reload
-      --reload-dir /app/app
+      --workers 1
+      --no-proxy-headers
       --log-level info"
     ports:
       - "127.0.0.1:8000:8000"
@@ -74,20 +73,20 @@ services:
       # (torch/sentence-transformers are NOT in the image by design — the
       # single ONNX engine is the only embedding path.)
       - ./apps/api/.model_cache:/app/.model_cache:ro
+      - qdrant_local_data:/app/data
     env_file:
       - .env
     environment:
-      QDRANT_URL: http://qdrant:6333
+      # Lowest Docker load: connect to host MongoDB and use embedded Qdrant
+      # persisted in /app/data/qdrant (or point DOCKER_QDRANT_URL to host Qdrant).
+      QDRANT_URL: ${DOCKER_QDRANT_URL:-${QDRANT_URL:-local}}
       QDRANT_API_KEY: ${QDRANT_API_KEY:-trustrag-dev-key-change-me}
       # No database name suffix here: MONGODB_DATABASE (in .env) is the single
       # source of truth for the DB name — never encode it in the URI.
-      MONGODB_URI: mongodb://host.docker.internal:27017
-      OLLAMA_BASE_URL: http://host.docker.internal:11434
-      LLAMACPP_BASE_URL: http://host.docker.internal:9931/v1
-      MLX_BASE_URL: http://host.docker.internal:8080/v1
-    depends_on:
-      qdrant:
-        condition: service_started
+      MONGODB_URI: ${DOCKER_MONGODB_URI:-mongodb://host.docker.internal:27017}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      LLAMACPP_BASE_URL: ${LLAMACPP_BASE_URL:-http://host.docker.internal:9931/v1}
+      MLX_BASE_URL: ${MLX_BASE_URL:-http://host.docker.internal:8080/v1}
     healthcheck:
       # The runtime image installs curl, not wget.
       test: ["CMD-SHELL", "curl -fsS http://localhost:8000/api/v1/health/ready || exit 1"]
@@ -97,9 +96,9 @@ services:
       start_period: 120s
     restart: unless-stopped
     stop_grace_period: 400s
-    mem_limit: 4g
-    cpus: 4.0
-    pids_limit: 512
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 256
     security_opt:
       - no-new-privileges:true
     logging:
@@ -129,9 +128,9 @@ services:
       api:
         condition: service_healthy
     restart: unless-stopped
-    mem_limit: 1g
+    mem_limit: 512m
     cpus: 1.0
-    pids_limit: 256
+    pids_limit: 128
     security_opt:
       - no-new-privileges:true
     logging:
@@ -142,4 +141,6 @@ services:
 
 volumes:
   qdrant_storage:
+    driver: local
+  qdrant_local_data:
     driver: local
