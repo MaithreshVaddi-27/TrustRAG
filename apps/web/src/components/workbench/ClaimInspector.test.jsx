@@ -69,4 +69,40 @@ describe('ClaimInspector', () => {
     await waitFor(() => expect(copyToClipboard).toHaveBeenCalledWith('Alpha claim about RAG.'))
     await waitFor(() => expect(document.querySelector('.lucide-check')).toBeInTheDocument())
   })
+
+  it('uses a single disclosure toggle per claim, preserves stable aria-controls across filters, and surfaces full evidence IDs + UNCHECKED warnings', () => {
+    const withLongEvidence = [
+      {
+        id: 'claim-alpha-99',
+        text: 'Alpha claim about RAG.',
+        state: 'SUPPORTED',
+        explanation: 'Supported by citation 1',
+        evidence_ids: ['675f1a2b3c4d5e6f7a8b9c0d'],
+      },
+      {
+        id: 'claim-beta-88',
+        text: 'Gamma unchecked claim.',
+        state: 'UNCHECKED',
+        explanation: 'Verification skipped',
+        evidence_ids: [],
+      },
+    ]
+
+    render(<ClaimInspector claims={withLongEvidence} />)
+
+    // Single disclosure toggle per claim (S2)
+    const toggle = screen.getByRole('button', { name: /Claim 1: Expand detail/i })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveAttribute('aria-controls', 'claim-body-claim-alpha-99')
+
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+
+    // Full evidence ID tooltip and aria-label preserved (S3)
+    const chip = screen.getByLabelText('Evidence ID 675f1a2b3c4d5e6f7a8b9c0d')
+    expect(chip).toHaveAttribute('title', '675f1a2b3c4d5e6f7a8b9c0d')
+
+    // UNCHECKED claims surfaced transparently (I-14)
+    expect(screen.getByText('1 unchecked by NLI')).toBeInTheDocument()
+  })
 })

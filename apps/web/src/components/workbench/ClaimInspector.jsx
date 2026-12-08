@@ -34,13 +34,15 @@ export const ClaimInspector = memo(function ClaimInspector({ claims = [] }) {
     let supported = 0
     let contradicted = 0
     let neutral = 0
+    let unchecked = 0
     claims.forEach((claim) => {
       const state = normalizeClaimState(claim)
       if (state === 'SUPPORTED') supported += 1
       else if (state === 'CONTRADICTED') contradicted += 1
+      else if (state === 'UNCHECKED') unchecked += 1
       else neutral += 1
     })
-    return { all: claims.length, supported, contradicted, neutral }
+    return { all: claims.length, supported, contradicted, neutral, unchecked }
   }, [claims])
 
   const filteredClaims = useMemo(
@@ -93,15 +95,18 @@ export const ClaimInspector = memo(function ClaimInspector({ claims = [] }) {
             <strong>Claim entailment faithfulness</strong>
           </span>
           <span
-            className={`lx-chip${
-              entailmentPercent >= 80 ? '' : entailmentPercent >= 50 ? '' : ' lx-chip--alarm'
-            }`}
+            className={`lx-chip${entailmentPercent < 50 ? ' lx-chip--alarm' : ''}`}
           >
             {entailmentPercent}%
           </span>
           <span className="lx-micro">
             {counts.supported} of {counts.all} propositions verified against citations
           </span>
+          {counts.unchecked > 0 && (
+            <span className="lx-chip lx-chip--alarm" role="status">
+              {counts.unchecked} unchecked by NLI
+            </span>
+          )}
         </div>
 
         <div className="lx-toolbar__group">

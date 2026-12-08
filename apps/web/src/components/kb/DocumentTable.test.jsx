@@ -127,4 +127,20 @@ describe('DocumentTable', () => {
     await new Promise((resolve) => setTimeout(resolve, 80))
     expect(kbService.listDocuments.mock.calls.length).toBe(callsAfterFirstFetch)
   })
+
+  it('renders helpful duplicate guidance when upload returns 409 conflict', async () => {
+    kbService.listDocuments.mockResolvedValue([documentWith('completed')])
+    const dupErr = Object.assign(new Error('Duplicate content'), { status: 409 })
+    kbService.uploadDocument.mockRejectedValue(dupErr)
+
+    const { container } = renderTable()
+    await screen.findByRole('link', { name: 'notes.txt' })
+
+    const input = container.querySelector('input[type="file"]')
+    const file = new File(['hello'], 'notes.txt', { type: 'text/plain' })
+    fireEvent.change(input, { target: { files: [file] } })
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/identical content is already indexed/i)
+  })
 })

@@ -72,6 +72,32 @@ export default function ReliabilityAreaChart({
     onHover?.(points[nearest])
   }
 
+  const handleKeyDown = (event) => {
+    if (!points.length) return
+    let next = hovered
+    if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      next = hovered == null ? 0 : Math.min(points.length - 1, hovered + 1)
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      next = hovered == null ? points.length - 1 : Math.max(0, hovered - 1)
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      next = 0
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      next = points.length - 1
+    } else if (event.key === 'Escape') {
+      setHovered(null)
+      onHover?.(null)
+      return
+    } else {
+      return
+    }
+    setHovered(next)
+    onHover?.(points[next])
+  }
+
   return (
     <div ref={ref} className="relative w-full">
       <svg
@@ -79,12 +105,25 @@ export default function ReliabilityAreaChart({
         height={HEIGHT}
         viewBox={`0 0 ${width} ${HEIGHT}`}
         role="img"
-        aria-label={`Reliability across ${data.length} analyses, threshold ${threshold} percent`}
+        tabIndex={0}
+        aria-label={`Reliability across ${data.length} analyses, threshold ${threshold} percent. Use Left or Right Arrow keys to inspect individual runs.`}
         onMouseMove={handleMove}
         onMouseLeave={() => {
           setHovered(null)
           onHover?.(null)
         }}
+        onFocus={() => {
+          if (hovered == null && points.length) {
+            const idx = points.length - 1
+            setHovered(idx)
+            onHover?.(points[idx])
+          }
+        }}
+        onBlur={() => {
+          setHovered(null)
+          onHover?.(null)
+        }}
+        onKeyDown={handleKeyDown}
       >
         <defs>
           <linearGradient id="lxReliabilityFill" x1="0" y1="0" x2="0" y2="1">
@@ -162,7 +201,13 @@ export default function ReliabilityAreaChart({
           />
         ))}
 
-        {activePoint && (
+        <div className="sr-only" aria-live="polite">
+        {activePoint
+          ? `${activePoint.fullTime}: ${activePoint.query}, ${activePoint.score} percent reliability, ${activePoint.status}`
+          : ''}
+      </div>
+
+      {activePoint && (
           <line
             x1={activePoint.x}
             x2={activePoint.x}
@@ -200,6 +245,12 @@ export default function ReliabilityAreaChart({
           {points[points.length - 1].time}
         </text>
       </svg>
+
+      <div className="sr-only" aria-live="polite">
+        {activePoint
+          ? `${activePoint.fullTime}: ${activePoint.query}, ${activePoint.score} percent reliability, ${activePoint.status}`
+          : ''}
+      </div>
 
       {activePoint && (
         <div

@@ -19,7 +19,8 @@ export default function ClaimRow({ claim, index, isForceExpanded, onCopy, isCopi
 
   const isContradicted = claimState === 'CONTRADICTED'
 
-  const bodyId = `claim-body-${index}`
+  const stableKey = String(claim.id ?? index).replace(/[^a-zA-Z0-9_-]/g, '_')
+  const bodyId = `claim-body-${stableKey}`
 
   return (
     <article
@@ -44,11 +45,19 @@ export default function ClaimRow({ claim, index, isForceExpanded, onCopy, isCopi
           onClick={() => setOpen((previous) => !previous)}
           aria-expanded={isExpanded}
           aria-controls={bodyId}
-          className="min-w-0 flex-1 cursor-pointer bg-transparent p-0 text-left"
+          aria-label={`Claim ${index}: ${isExpanded ? 'Collapse detail' : 'Expand detail'}`}
+          className="flex min-w-0 flex-1 cursor-pointer items-start justify-between gap-3 bg-transparent p-0 text-left"
         >
-          <p className="break-words text-[var(--size-body)] leading-relaxed text-silver-100">
+          <p className="min-w-0 flex-1 break-words text-[var(--size-body)] leading-relaxed text-silver-100">
             {claim.text}
           </p>
+          <span className="lx-icon-btn mt-0.5 h-8 w-8 shrink-0" aria-hidden="true">
+            {isExpanded ? (
+              <ChevronDown size={14} strokeWidth={1.75} />
+            ) : (
+              <ChevronRight size={14} strokeWidth={1.75} />
+            )}
+          </span>
         </button>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -65,19 +74,6 @@ export default function ClaimRow({ claim, index, isForceExpanded, onCopy, isCopi
               <Check size={13} strokeWidth={2} aria-hidden="true" />
             ) : (
               <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setOpen((previous) => !previous)}
-            className="lx-icon-btn h-10 w-10"
-            aria-label={isExpanded ? 'Collapse the claim detail' : 'Expand the claim detail'}
-          >
-            {isExpanded ? (
-              <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
-            ) : (
-              <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
             )}
           </button>
         </div>
@@ -121,11 +117,20 @@ export default function ClaimRow({ claim, index, isForceExpanded, onCopy, isCopi
             <div>
               <p className="lx-section-label">Supporting citations</p>
               <div className="flex flex-wrap gap-2">
-                {claim.evidence_ids.map((id) => (
-                  <span key={id} className="lx-chip">
-                    #{String(id).slice(-6)}
-                  </span>
-                ))}
+                {claim.evidence_ids.map((id) => {
+                  const fullId = String(id)
+                  return (
+                    <span
+                      key={fullId}
+                      className="lx-chip font-mono"
+                      title={fullId}
+                      aria-label={`Evidence ID ${fullId}`}
+                      data-evidence-id={fullId}
+                    >
+                      {fullId.length > 10 ? `#…${fullId.slice(-6)}` : `#${fullId}`}
+                    </span>
+                  )
+                })}
               </div>
             </div>
           )}

@@ -213,11 +213,3 @@ export default function SettingsPage() {
     </AppLayout>
   )
 }
-
-/**
- * SettingsSkeleton — the diagnostics screen's shape, held while the
- * registry answers.
- *
- * It is a different component from the panel stack it stands in for, so
- * the panels arrive as new elements rather than as ones that moved.
- */

@@ -71,7 +71,15 @@ export default function DocumentTable({ kb, pollIntervalMs = 2000 }) {
     },
     onError: (err) => {
       setUploadStatus('error')
-      setUploadError(err.message || 'Upload failed')
+      const status = err?.response?.status ?? err?.status
+      const raw = err?.message || 'Upload failed'
+      if (status === 409 || /already exists|duplicate/i.test(raw)) {
+        setUploadError(
+          'A document with identical content is already indexed in this collection. Remove the existing revision below or upload a newer file.',
+        )
+      } else {
+        setUploadError(raw)
+      }
     },
   })
 
