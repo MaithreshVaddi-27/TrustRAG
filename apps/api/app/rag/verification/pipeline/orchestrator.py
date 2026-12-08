@@ -196,6 +196,7 @@ async def execute_claim_verification(
     model: str | None = None,
     attempt: int = 0,
     kb_id_str: str | None = None,
+    query: str | None = None,
 ) -> list[dict[str, Any]]:
     """
     Decompose answer, execute NLI verifications, and save claims to MongoDB.
@@ -328,11 +329,31 @@ async def execute_claim_verification(
             claim_top_k = int(cfg.claim_retrieval_top_k or 5)
             target_positions = neutral_positions[:retrieval_budget]
 
+            import inspect
+
+            claim_ref_time: datetime | None = None
+            if query and getattr(cfg, "router_enabled", True):
+                try:
+                    from app.rag.agent.router import route_query
+
+                    claim_ref_time = route_query(query).reference_time
+                except Exception:
+                    claim_ref_time = None
+
+            retrieve_sig = inspect.signature(retrieve_evidence_for_claim)
+            accepts_ref = "reference_time" in retrieve_sig.parameters or any(
+                p.kind is inspect.Parameter.VAR_KEYWORD
+                for p in retrieve_sig.parameters.values()
+            )
+
             async def _fetch_claim_chunks(pos: int) -> list[dict[str, Any]]:
                 try:
+                    call_kwargs: dict[str, Any] = {"top_k": claim_top_k}
+                    if claim_ref_time is not None and accepts_ref:
+                        call_kwargs["reference_time"] = claim_ref_time
                     fetched: list[dict[str, Any]] = await _await_nli_call(
                         retrieve_evidence_for_claim(
-                            claims_texts[pos - 1], kb_id_str, seen_keys, top_k=claim_top_k
+                            claims_texts[pos - 1], kb_id_str, seen_keys, **call_kwargs
                         ),
                         what="retrieve_evidence_for_claim",
                     )

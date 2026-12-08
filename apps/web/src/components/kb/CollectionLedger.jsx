@@ -133,14 +133,22 @@ function CollectionRows({ kb, isOpen, onToggle, onDelete }) {
                 <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
               )}
             </button>
-            <span className="min-w-0">
-              <span className="block truncate text-silver-100">{kb.name}</span>
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-expanded={isOpen}
+              aria-controls={bodyId}
+              className="min-w-0 flex-1 text-left focus:outline-none focus-visible:underline"
+            >
+              <span className="block truncate text-silver-100 hover:text-gold-300 transition-colors">
+                {kb.name}
+              </span>
               {kb.description && (
                 <span className="mt-0.5 block text-[var(--size-micro)] text-silver-500">
                   {kb.description}
                 </span>
               )}
-            </span>
+            </button>
           </span>
         </td>
         <td className="lx-table__num" data-label="Documents">

@@ -296,3 +296,11 @@ def test_create_analysis_calls_the_cloud_probe_with_keyword_arguments(mock_user_
         assert not probe.await_args.args
     finally:
         app.dependency_overrides.clear()
+
+
+def test_cloud_probe_blank_timeout_reports_exception_type():
+    from app.llm.providers.cloud_probe import _classify_cloud_probe_error
+
+    msg = _classify_cloud_probe_error(httpx.ReadTimeout(""), "gemini", "gemini-3.5-flash", "hint")
+    assert "ReadTimeout" in msg
+    assert "probe failed: ." not in msg

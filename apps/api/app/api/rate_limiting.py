@@ -32,6 +32,8 @@ Two decisions worth stating:
 
 from __future__ import annotations
 
+import ipaddress
+import os
 import re
 import threading
 import time
@@ -71,20 +73,48 @@ EXCLUDED_PATHS = frozenset(
 _RATE_LIMIT_BODY = {"error": {"code": "RATE_LIMITED", "message": "Too many requests. Slow down."}}
 
 
+_PRIVATE_PROXY_NETS = (
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+    ipaddress.ip_network("fc00::/7"),
+)
+
+
+def _is_trusted_proxy(peer_host: str | None) -> bool:
+    """True when direct peer is an RFC1918/ULA proxy or configured in TRUSTED_PROXIES."""
+    if not peer_host:
+        return False
+    explicit = {
+        h.strip() for h in os.environ.get("TRUSTED_PROXIES", "").split(",") if h.strip()
+    }
+    if peer_host in explicit:
+        return True
+    try:
+        ip = ipaddress.ip_address(peer_host)
+        return any(ip in net for net in _PRIVATE_PROXY_NETS)
+    except ValueError:
+        return False
+
+
 def client_key(request: Request) -> str:
     """Identify the client for rate limiting.
 
-    Prefers the forwarded client address (set by a reverse proxy) and falls
-    back to the direct peer address.
+    Only honors X-Forwarded-For when the direct TCP peer is a trusted proxy
+    (non-loopback private/VPC proxy or explicit TRUSTED_PROXIES entry), preventing
+    unauthenticated loopback or internet clients from rotating XFF headers to
+    bypass per-IP rate limits.
     """
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        # "client, proxy1, proxy2" — the left-most entry is the original client.
-        candidate = forwarded.split(",")[0].strip()
-        if candidate:
-            return candidate
-    if request.client and request.client.host:
-        return request.client.host
+    peer_host = request.client.host if request.client and request.client.host else None
+    if _is_trusted_proxy(peer_host):
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            # "client, proxy1, proxy2" — the left-most entry is the original client.
+            candidate = forwarded.split(",")[0].strip()
+            if candidate:
+                return candidate
+    if peer_host:
+        return peer_host
     return "unknown"
 
 

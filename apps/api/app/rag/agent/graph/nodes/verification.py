@@ -110,7 +110,16 @@ async def verification_node(state: AgentState) -> AgentState:
     )
 
     async def _run_verification() -> list[dict[str, Any]]:
-        return await _graph_mod.execute_claim_verification(
+        import inspect
+
+        exec_fn = _graph_mod.execute_claim_verification
+        sig = inspect.signature(exec_fn)
+        extra_kwargs: dict[str, Any] = {}
+        if "query" in sig.parameters or any(
+            p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+        ):
+            extra_kwargs["query"] = state.get("current_query") or state.get("query")
+        return await exec_fn(
             analysis_id_str=state["analysis_id"],
             answer=answer,
             chunks=state["chunks"],
@@ -120,6 +129,7 @@ async def verification_node(state: AgentState) -> AgentState:
             model=state.get("llm_model"),
             attempt=state.get("attempts", 0),
             kb_id_str=state.get("kb_id"),
+            **extra_kwargs,
         )
 
     try:

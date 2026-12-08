@@ -194,3 +194,26 @@ async def test_pre_request_budget_disabled_allows_large_query():
         schema.web_search_provider = "both"
         # Should NOT raise — enforcement disabled
         await analysis_service.create_analysis(schema, str(ObjectId()), MagicMock())
+
+
+def test_logging_preserves_numeric_token_counters_and_redacts_secrets():
+    from app.observability.logging import _scrub_sensitive
+
+    event = {
+        "input_tokens": 120,
+        "output_tokens": 32,
+        "access_token": "secret-jwt-value",
+        "token": "raw-bearer",
+    }
+    cleaned = _scrub_sensitive(None, "info", event)
+    assert cleaned["input_tokens"] == 120
+    assert cleaned["output_tokens"] == 32
+    assert cleaned["access_token"] == "[REDACTED]"
+    assert cleaned["token"] == "[REDACTED]"
+
+
+def test_tracing_middleware_records_route_not_unmatched():
+    res = client.get("/api/v1/health")
+    assert res.status_code == 200
+    snap = metrics.snapshot()
+    assert ("GET", "/api/v1/health", "200") in snap["http_requests"]

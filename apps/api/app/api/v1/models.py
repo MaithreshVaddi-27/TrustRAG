@@ -105,7 +105,15 @@ async def get_providers_endpoint(
                 "connected": ollama_info.get("connected", False),
                 "base_url": settings.ollama_base_url,
                 "default_model": ollama_info.get("default_model", ""),
-                "models": ollama_info.get("models", []),
+                "models": (
+                    [
+                        m
+                        for m in ollama_info.get("models", [])
+                        if cfg.deep_reasoning_mode or m != cfg.deep_reasoning_model
+                    ]
+                    if len(ollama_info.get("models", [])) > 1
+                    else ollama_info.get("models", [])
+                ),
                 "error": ollama_info.get("error"),
             },
             "llama_cpp": {

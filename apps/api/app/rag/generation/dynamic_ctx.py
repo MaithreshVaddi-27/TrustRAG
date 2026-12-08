@@ -107,7 +107,14 @@ def calculate_dynamic_num_ctx(
     }
     max_ctx = provider_limits.get(norm, cfg.local_llm_num_ctx)
 
-    optimal_ctx = min(max(required_ctx, 1024), max_ctx)
+    # Quantize local num_ctx to fixed buckets so single-token variations
+    # (e.g. 1630 vs 1639) do not trigger Ollama runner reloads on every query.
+    if norm in LOCAL_LLM_PROVIDERS:
+        buckets = (1024, 2048, 3072, 4096, 6144, 8192, 12288, 16384, 32768)
+        bucketed = next((b for b in buckets if b >= required_ctx), required_ctx)
+        optimal_ctx = min(max(bucketed, 1024), max_ctx)
+    else:
+        optimal_ctx = min(max(required_ctx, 1024), max_ctx)
     if required_ctx > max_ctx and norm in LOCAL_LLM_PROVIDERS:
         logger.warning(
             "Context overflows provider window; evidence will be truncated",

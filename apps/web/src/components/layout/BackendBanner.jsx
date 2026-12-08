@@ -21,13 +21,15 @@ export function BackendBanner({ isOnline, recheck }) {
       aria-hidden={!offline}
       role={offline ? 'alert' : undefined}
     >
-      <div className="lx-alarm__inner">
-        <span>Backend unreachable — start the API server to enable analysis.</span>
-        <button type="button" onClick={recheck} className="lx-alarm__retry" tabIndex={offline ? 0 : -1}>
-          <RefreshCw size={11} strokeWidth={1.5} aria-hidden="true" />
-          Retry
-        </button>
-      </div>
+      {offline && (
+        <div className="lx-alarm__inner">
+          <span>Backend unreachable — start the API server to enable analysis.</span>
+          <button type="button" onClick={recheck} className="lx-alarm__retry">
+            <RefreshCw size={11} strokeWidth={1.5} aria-hidden="true" />
+            Retry
+          </button>
+        </div>
+      )}
     </div>
   )
 }

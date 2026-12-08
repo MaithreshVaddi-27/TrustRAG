@@ -43,13 +43,9 @@ GEMINI_BASE_URL = "https://generativelanguage.googleapis.com"
 # API version segment for the native Gemini REST contract.
 GEMINI_API_VERSION = "v1beta"
 
-# A probe is a liveness check, not an inference run. Keep it short so a dead
-# provider fails fast instead of holding the request open for the full
-# generation timeout.
-# The web client aborts a POST after 10 s. Keep the preflight well under that
-# so an unreachable cloud provider answers with an actionable 503 instead of
-# racing the client into a generic "Request timed out".
-CLOUD_PROBE_TIMEOUT_SECONDS = 3.0
+# Keep below the web client's 10 s abort window while giving cloud endpoints
+# enough headroom for TLS + TLS-session/cold-route latency on generateContent.
+CLOUD_PROBE_TIMEOUT_SECONDS = 5.0
 
 # Prompt and token budget for the probe call: one word is enough to prove the
 # endpoint works, and the ceiling keeps the probe cheap.
@@ -82,7 +78,8 @@ def _classify_cloud_probe_error(exc: Exception, norm: str, model: str, hint: str
         return f"Cloud LLM '{norm}' model '{model}' rate limited (HTTP 429). {hint}"
     if status and status >= 500:
         return f"Cloud LLM '{norm}' provider error (HTTP {status}). {hint}"
-    return f"Cloud LLM '{norm}' model '{model}' probe failed: {exc}. {hint}"
+    detail = str(exc).strip() or type(exc).__name__
+    return f"Cloud LLM '{norm}' model '{model}' probe failed: {detail}. {hint}"
 
 
 def _record_probe_success(norm: str, model: str) -> None:

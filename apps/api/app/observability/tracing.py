@@ -58,8 +58,17 @@ async def tracing_middleware(request: Request, call_next: Callable[[Request], An
         duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
         response.headers["X-Response-Time"] = f"{duration_ms}ms"
 
-        # Record route templates, never attacker-controlled raw paths.
-        metric_path = getattr(request.scope.get("route"), "path", "/unmatched")
+        # Record route templates, never attacker-controlled raw 404 paths.
+        # Sub-routers under api_router emit relative route.path (e.g. "/health"),
+        # so re-attach the "/api/v1" prefix when matched under it.
+        route_path = getattr(request.scope.get("route"), "path", None)
+        if route_path:
+            if path.startswith("/api/v1") and not route_path.startswith("/api/"):
+                metric_path = f"/api/v1{route_path}"
+            else:
+                metric_path = route_path
+        else:
+            metric_path = "/unmatched"
         try:
             record_http_request(method, metric_path, response.status_code, duration_ms)
         except Exception:
@@ -86,7 +95,15 @@ async def tracing_middleware(request: Request, call_next: Callable[[Request], An
             error=str(exc),
         )
         try:
-            metric_path = getattr(request.scope.get("route"), "path", "/unmatched")
+            route_path = getattr(request.scope.get("route"), "path", None)
+            if route_path:
+                metric_path = (
+                    f"/api/v1{route_path}"
+                    if path.startswith("/api/v1") and not route_path.startswith("/api/")
+                    else route_path
+                )
+            else:
+                metric_path = "/unmatched"
             record_http_request(method, metric_path, 500, duration_ms)
         except Exception:  # noqa: S110
             pass

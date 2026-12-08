@@ -42,9 +42,9 @@ Segments:
 - NEUTRAL = the segments do not say.
 </action>
 <format>JSON only:
-{{"verdict": "SUPPORTED", "supporting_segments": [2], "explanation": "why"}}
+{{"verdict": "SUPPORTED", "supporting_segments": [1], "explanation": "why"}}
 verdict must be SUPPORTED, CONTRADICTED or NEUTRAL.
-supporting_segments must be numbers like [1, 3], never text.
+supporting_segments must be the exact 1-based segment numbers from Segments above (e.g. [1] or [1, 3]), never text or copied example numbers.
 Use [] when NEUTRAL.</format>
 <tone>Strict.</tone>
 
@@ -78,10 +78,11 @@ segments:
 <action>Determine the verification status of the Claim based ONLY on the provided
 Context segments. SUPPORTED: context explicitly supports it. CONTRADICTED:
 context explicitly refutes it. NEUTRAL: insufficient info.</action>
-<format>Raw JSON only: {{"verdict": "SUPPORTED", "supporting_segments": [2], "explanation": "..."}}.
+<format>Raw JSON only: {{"verdict": "SUPPORTED", "supporting_segments": [1], "explanation": "..."}}.
 "verdict" MUST be exactly one of SUPPORTED, CONTRADICTED, NEUTRAL — never
 VERIFIED, TRUE, FALSE, or any other word. "supporting_segments" MUST be a list
-of integers (1-based segment numbers), e.g. [1, 3]. Never evidence text. [] if NEUTRAL.</format>
+of exact 1-based integer segment numbers from Context (e.g. [1] or [1, 3]); NEVER
+evidence text and NEVER copy a placeholder index. Use [] if NEUTRAL.</format>
 <tone>Strict and evidence-bound. No generosity.</tone>
 <loop>Single verdict per call; uncertainty is NEUTRAL, never a guess.</loop>
 </craft>
@@ -101,9 +102,9 @@ Claims:
 </action>
 <format>JSON only. One object per claim, same order as the claims above:
 {{"verdicts": [{{"claim_id": 1, "verdict": "SUPPORTED",
-"supporting_segments": [2], "explanation": "why"}}]}}
+"supporting_segments": [1], "explanation": "why"}}]}}
 verdict is SUPPORTED, CONTRADICTED or NEUTRAL.
-supporting_segments is a list of numbers, never text. Use [] when NEUTRAL.</format>
+supporting_segments must be exact 1-based segment numbers from Segments above, never text. Use [] when NEUTRAL.</format>
 <tone>Strict.</tone>
 </craft>
 """
@@ -120,9 +121,9 @@ claims:
 SUPPORTED: context explicitly supports it. CONTRADICTED: context refutes it.
 NEUTRAL: insufficient info.</action>
 <format>Raw JSON only: {{"verdicts": [{{"claim_id": 1, "verdict": "SUPPORTED",
-"supporting_segments": [2], "explanation": "..."}}]}}. Each verdict object MUST
+"supporting_segments": [1], "explanation": "..."}}]}}. Each verdict object MUST
 have exactly claim_id, verdict (SUPPORTED/CONTRADICTED/NEUTRAL — never
-VERIFIED/TRUE/FALSE), supporting_segments (integers only), explanation.</format>
+VERIFIED/TRUE/FALSE), supporting_segments (exact 1-based segment integers from Context), explanation.</format>
 <tone>Strict and evidence-bound. No generosity.</tone>
 <loop>Batch verdicts in one call; any claim you cannot verify cleanly
 is NEUTRAL so the per-claim fallback can retry it.</loop>
@@ -145,11 +146,10 @@ empty items list. Then verify EACH claim against ONLY the Context segments:
 SUPPORTED (explicit support), CONTRADICTED (explicit refutation), NEUTRAL
 (insufficient info).</action>
 <format>Raw JSON only: {{"items": [{{"claim": "&lt;a single atomic fact drawn from the answer&gt;",
-"verdict": "SUPPORTED", "supporting_segments": [2], "explanation": "..."}}]}}.
+"verdict": "SUPPORTED", "supporting_segments": [1], "explanation": "..."}}]}}.
 "verdict" is exactly SUPPORTED/CONTRADICTED/NEUTRAL. "supporting_segments" holds
-1-based integers only, [] if NEUTRAL. Each explanation under 15 words. The
-example fixes SHAPE only — judge each claim against the supplied Context, never
-copy the example's subject matter.</format>
+exact 1-based segment integers from Context only, [] if NEUTRAL. Each explanation under 15 words. The
+example fixes SHAPE only — judge each claim and choose segment numbers strictly from the supplied Context.</format>
 <tone>Strict and evidence-bound. No generosity.</tone>
 <loop>Fused fast path: on any failure the caller falls back to the two-step
 decompose-then-verify path, so a partial result still beats no result.</loop>

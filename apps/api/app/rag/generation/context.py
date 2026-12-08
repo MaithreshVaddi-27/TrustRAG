@@ -89,9 +89,18 @@ def strip_stray_abstain(answer: str) -> str:
     if not answer:
         return answer
     text = answer.strip()
-    if text.partition("\n")[0].strip().rstrip(".") == "ABSTAIN":
+    first_line = _CITATION_RE.sub("", text.partition("\n")[0]).strip().lstrip("-* ").rstrip(".")
+    if first_line == "ABSTAIN":
         return "ABSTAIN"
     while text:
+        stripped_bullet = re.sub(
+            r"(?:\n|^)\s*[-*]?\s*ABSTAIN(?:\s*\[Segment\s+\d+\])?\.?\s*$",
+            "",
+            text,
+        ).rstrip()
+        if stripped_bullet != text:
+            text = stripped_bullet
+            continue
         last = text.rsplit(None, 1)[-1]
         if last.rstrip(".") != "ABSTAIN":
             return text

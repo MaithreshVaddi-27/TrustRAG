@@ -103,7 +103,7 @@ async def list_analysis_evidence(
     evidence_coll = _get_collection(Collections.EVIDENCE)
     cursor = (
         evidence_coll.find({"analysis_id": ObjectId(analysis_id_str)})
-        .sort("created_at", -1)
+        .sort("_id", 1)
         .skip(skip)
         .limit(min(limit, 200))
     )

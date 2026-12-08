@@ -7,6 +7,7 @@ Extracted from the flat ``verifier.py`` module into its own focused file.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from app.observability.logging import get_logger
@@ -28,12 +29,14 @@ async def retrieve_evidence_for_claim(
     kb_id_str: str,
     seen_keys: set[tuple[str, Any, str]],
     top_k: int = 5,
+    reference_time: datetime | None = None,
 ) -> list[dict[str, Any]]:
     """Targeted hybrid retrieval for one unverified claim."""
     try:
-        results = await retriever_mod.retrieve_hybrid_chunks(
-            claim_text, kb_id_str, top_k_override=top_k
-        )
+        kwargs: dict[str, Any] = {"top_k_override": top_k}
+        if reference_time is not None:
+            kwargs["reference_time"] = reference_time
+        results = await retriever_mod.retrieve_hybrid_chunks(claim_text, kb_id_str, **kwargs)
     except Exception:
         logger.warning("Targeted claim retrieval failed; keeping original verdict", exc_info=True)
         return []

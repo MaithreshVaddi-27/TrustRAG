@@ -711,17 +711,32 @@ async def run_analysis_pipeline(
             llm_model=llm_model,
         )
 
-        if final_state.get("diagnosis_type") == "RETRIEVAL_OUTAGE":
-            # Retrieval infrastructure outage — never present this as
-            # "no evidence found" / abstention. Store as failed with the
-            # outage detail so operators and users can tell it apart.
-            outage_failures = final_state.get("diagnosis_failures") or [
-                "Retrieval service unavailable"
-            ]
-            outage_answer = final_state.get("answer") or (
-                "The knowledge base search service is temporarily unavailable, "
-                "so I could not search for evidence. Please wait a few minutes "
-                "and try again — this is not a finding of 'no evidence'."
+        if final_state.get("diagnosis_type") in ("RETRIEVAL_OUTAGE", "GENERATION_ERROR"):
+            diag_type = str(final_state.get("diagnosis_type"))
+            if diag_type == "RETRIEVAL_OUTAGE":
+                default_fail = "Retrieval service unavailable"
+                fail_answer = (
+                    "The knowledge base search service is temporarily unavailable, "
+                    "so I could not search for evidence. Please wait a few minutes "
+                    "and try again — this is not a finding of 'no evidence'."
+                )
+                trace_evt = "analysis.outage"
+            else:
+                default_fail = "LLM generation failed"
+                fail_answer = (
+                    "Answer generation failed because the selected inference provider "
+                    "could not complete the request. Verify provider availability and retry."
+                )
+                trace_evt = "analysis.failed"
+            outage_failures = final_state.get("diagnosis_failures") or [default_fail]
+            outage_answer = (
+                final_state.get("answer")
+                if (
+                    final_state.get("answer")
+                    and final_state.get("answer") != "ABSTAIN"
+                    and diag_type == "RETRIEVAL_OUTAGE"
+                )
+                else fail_answer
             )
             await analyses_coll.update_one(
                 {"_id": analysis_id},
@@ -732,20 +747,36 @@ async def run_analysis_pipeline(
                         "error_message": outage_failures[0],
                         "reliability": {"score": 0.0, "status": "FAILED"},
                         "diagnosis": {
-                            "type": "RETRIEVAL_OUTAGE",
+                            "type": diag_type,
                             "failures": outage_failures,
                         },
                         "updated_at": datetime.now(UTC),
                     }
                 },
             )
-            await svc.add_trace_event(
-                analysis_id_str,
-                "analysis.outage",
-                {"message": outage_failures[0]},
-            )
+            try:
+                await svc.add_trace_event(
+                    analysis_id_str,
+                    trace_evt,
+                    {"message": outage_failures[0]},
+                )
+            except Exception:
+                logger.warning("Post-failure trace event failed", exc_info=True)
             _record_completed("failed")
             return
+
+        # Reconcile stored claims to the surviving verification round so
+        # prior recovery attempts never leave duplicate or stale claims.
+        kept_claims = final_state.get("claims") or []
+        kept_ids = [c.get("_id") for c in kept_claims if isinstance(c, dict) and c.get("_id") is not None]
+        if kept_ids:
+            try:
+                claims_coll = _get_collection(Collections.CLAIMS)
+                await claims_coll.delete_many(
+                    {"analysis_id": analysis_id, "_id": {"$nin": kept_ids}}
+                )
+            except Exception:
+                logger.debug("Stale recovery claim cleanup skipped", exc_info=True)
 
         answer = final_state["answer"]
         cfg = _get_model_config()
@@ -782,11 +813,14 @@ async def run_analysis_pipeline(
                     }
                 },
             )
-            await svc.add_trace_event(
-                analysis_id_str,
-                "analysis.abstained",
-                {"message": "Agent reasoning resulted in abstention"},
-            )
+            try:
+                await svc.add_trace_event(
+                    analysis_id_str,
+                    "analysis.abstained",
+                    {"message": "Agent reasoning resulted in abstention"},
+                )
+            except Exception:
+                logger.warning("Post-abstain trace event failed", exc_info=True)
             _record_completed("abstained")
         else:
             # GROUNDING GATE (audit G-1). The verdict engine has already decided
@@ -879,19 +913,22 @@ async def run_analysis_pipeline(
                     }
                 },
             )
-            await svc.add_trace_event(
-                analysis_id_str,
-                "analysis.abstained" if stored_status == "abstained" else "analysis.completed",
-                {
-                    "message": (
-                        "No answer was released"
-                        if stored_status == "abstained"
-                        else "Answer generation completed successfully"
-                    ),
-                    "answer": stored_answer,
-                    "verdict": verdict.diagnosis_type.value,
-                },
-            )
+            try:
+                await svc.add_trace_event(
+                    analysis_id_str,
+                    "analysis.abstained" if stored_status == "abstained" else "analysis.completed",
+                    {
+                        "message": (
+                            "No answer was released"
+                            if stored_status == "abstained"
+                            else "Answer generation completed successfully"
+                        ),
+                        "answer": stored_answer,
+                        "verdict": verdict.diagnosis_type.value,
+                    },
+                )
+            except Exception:
+                logger.warning("Post-completion trace event failed", exc_info=True)
             _record_completed(stored_status)
 
     except Exception as exc:

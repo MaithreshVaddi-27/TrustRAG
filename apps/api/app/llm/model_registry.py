@@ -147,6 +147,7 @@ def _create_llm(
         return ChatLlamaCppClient(
             base_url=settings.mlx_base_url,
             model=model,
+            provider_label="MLX",
             temperature=temperature,
             top_p=top_p if top_p is not None else cfg.llm_top_p,
             max_tokens=max_tokens if max_tokens is not None else cfg.llm_max_output_tokens,

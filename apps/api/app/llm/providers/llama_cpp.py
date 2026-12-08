@@ -41,6 +41,7 @@ class ChatLlamaCppClient(BaseChatModel):
 
     base_url: str = Field(default=_DEFAULT_LLAMACPP_BASE_URL)
     model: str = Field(default="LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M")
+    provider_label: str = Field(default="llama.cpp")
     temperature: float = Field(default=0.2)
     top_p: float = Field(default=0.9)
     max_tokens: int = Field(default=1024)
@@ -143,15 +144,16 @@ class ChatLlamaCppClient(BaseChatModel):
             return ChatResult(generations=[ChatGeneration(message=AIMessage(content=content))])
         except httpx.ConnectError as exc:
             raise ConfigurationError(
-                f"Cannot connect to llama.cpp server at '{self.base_url}'. "
-                f"Ensure 'llama-server' is running on port 9931 or your configured URL.",
+                f"Cannot connect to {self.provider_label} server at '{self.base_url}'. "
+                f"Ensure the inference server is running on your configured URL.",
                 detail=str(exc),
             ) from exc
         except Exception as exc:
             if isinstance(exc, ConfigurationError):
                 raise
             raise ConfigurationError(
-                f"llama.cpp generation failed for model '{self.model}'", detail=str(exc)
+                f"{self.provider_label} generation failed for model '{self.model}'",
+                detail=str(exc),
             ) from exc
 
     def with_structured_output(  # type: ignore[override]

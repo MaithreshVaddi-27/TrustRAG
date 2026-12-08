@@ -421,20 +421,23 @@ def cmd_serve(args: argparse.Namespace, ports: dict[str, int]) -> int:
 
     if only in ("all", "backend") and not probe("backend", ports):
         clear_stale_listeners("backend", ports, state)
+        uvicorn_cmd = [
+            py,
+            "-m",
+            "uvicorn",
+            "app.main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(ports["backend"]),
+            "--log-level",
+            "info",
+        ]
+        if not os.environ.get("FORWARDED_ALLOW_IPS"):
+            uvicorn_cmd.append("--no-proxy-headers")
         start_service(
             "backend",
-            [
-                py,
-                "-m",
-                "uvicorn",
-                "app.main:app",
-                "--host",
-                "127.0.0.1",
-                "--port",
-                str(ports["backend"]),
-                "--log-level",
-                "info",
-            ],
+            uvicorn_cmd,
             API_DIR,
             state,
         )

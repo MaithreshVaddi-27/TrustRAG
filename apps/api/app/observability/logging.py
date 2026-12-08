@@ -45,6 +45,18 @@ _SECRET_VALUE_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"hf_[A-Za-z0-9]{20,}"),  # HuggingFace token
 )
 
+_SAFE_METRIC_KEYS = frozenset(
+    {
+        "input_tokens",
+        "output_tokens",
+        "prompt_tokens",
+        "completion_tokens",
+        "total_tokens",
+        "max_output_tokens",
+        "max_completion_tokens",
+    }
+)
+
 _REDACTED = "[REDACTED]"
 
 
@@ -64,7 +76,9 @@ def scrub_secret_values(text: str) -> str:
 def _scrub_sensitive(logger: Any, method_name: str, event_dict: dict[str, Any]) -> dict[str, Any]:
     """Structlog processor: redact sensitive keys AND secret-shaped values."""
     for key in list(event_dict.keys()):
-        if any(sensitive in key.lower() for sensitive in _SENSITIVE_KEYS):
+        if key.lower() not in _SAFE_METRIC_KEYS and any(
+            sensitive in key.lower() for sensitive in _SENSITIVE_KEYS
+        ):
             event_dict[key] = _REDACTED
             continue
         value = event_dict[key]
@@ -75,7 +89,9 @@ def _scrub_sensitive(logger: Any, method_name: str, event_dict: dict[str, Any]) 
         elif isinstance(value, dict):
             scrubbed = {}
             for k, v in value.items():
-                if any(s in str(k).lower() for s in _SENSITIVE_KEYS):
+                if str(k).lower() not in _SAFE_METRIC_KEYS and any(
+                    s in str(k).lower() for s in _SENSITIVE_KEYS
+                ):
                     scrubbed[k] = _REDACTED
                 elif isinstance(v, str):
                     scrubbed[k] = scrub_secret_values(v)

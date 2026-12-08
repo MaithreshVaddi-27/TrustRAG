@@ -33,11 +33,15 @@ _REFUSAL_REGEXES = (
 )
 
 
+_SEGMENT_CITE_RE = re.compile(r"\[Segment\s+\d+\]")
+
+
 def is_refusal_answer(answer: str | None) -> bool:
     """True for ABSTAIN and hedged-refusal prose no verifier can use."""
     if not answer:
         return False
-    if answer.strip() == "ABSTAIN":
+    normalized = _SEGMENT_CITE_RE.sub("", answer).strip().lstrip("-* ").rstrip(".")
+    if normalized == "ABSTAIN":
         return True
     lowered = answer.lower()
     return any(rx.search(lowered) for rx in _REFUSAL_REGEXES)
@@ -234,13 +238,18 @@ def is_responsive_answer(query: str | None, answer: str | None) -> bool:
         return True
 
     # Stem / substring match: e.g. "tokens" in query vs "token" in answer,
-    # "retention" vs "retained"
+    # "retention" vs "retained". Guard against compound gibberish tokens like
+    # "tokenlifetime" matching unrelated short answer words via a 4-char prefix.
     for q_tok in query_tokens:
         if len(q_tok) >= 4:
             if q_tok.endswith("s") and q_tok[:-1] in answer_tokens:
                 return True
             stem = q_tok[:4]
-            if any(a_tok.startswith(stem) for a_tok in answer_tokens if len(a_tok) >= 4):
+            if any(
+                a_tok.startswith(stem) and abs(len(q_tok) - len(a_tok)) <= 4
+                for a_tok in answer_tokens
+                if len(a_tok) >= 4
+            ):
                 return True
         elif q_tok in answer_tokens:
             return True

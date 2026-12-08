@@ -162,6 +162,41 @@ def test_strip_stray_abstain_matrix():
     )
     # Nothing substantive left behind the token means genuine refusal.
     assert strip_stray_abstain("ABSTAIN\nsee above") == "ABSTAIN"
+    assert strip_stray_abstain("ABSTAIN [Segment 3]") == "ABSTAIN"
+    assert strip_stray_abstain(f"{good}\n- ABSTAIN [Segment 3]") == good
+
+
+def test_abstain_with_segment_citation_is_refusal_and_gibberish_not_responsive():
+    from app.rag.verification.verdict import (
+        ReliabilityStatus,
+        Thresholds,
+        compute_verdict,
+        is_refusal_answer,
+        is_responsive_answer,
+    )
+
+    assert is_refusal_answer("ABSTAIN [Segment 3]") is True
+    verdict = compute_verdict(
+        supported=0,
+        contradicted=0,
+        neutral=0,
+        total=0,
+        thresholds=Thresholds(
+            minimum_evidence_coverage=0.8,
+            maximum_contradiction_rate=0.2,
+            abstain_below=0.5,
+        ),
+        answer="ABSTAIN [Segment 3]",
+        query="What is the Wi-Fi password?",
+    )
+    assert verdict.reliability_status == ReliabilityStatus.ABSTAINED
+    assert (
+        is_responsive_answer(
+            "flibbertygibbet zzzwarranty tokenlifetime",
+            "- Default token lifetime is 30 days.",
+        )
+        is False
+    )
 
 
 def test_strip_think_blocks_matrix():

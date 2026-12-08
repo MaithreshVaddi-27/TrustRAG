@@ -38,7 +38,12 @@ export function usePlaygroundEngine() {
   const serverProvider = providersData?.active_provider
   const serverModel = providersData?.active_model
   const effProvider = playgroundEngine?.provider || serverProvider
-  const effModel = playgroundEngine?.model || serverModel
+  const hasExplicitProvider = Boolean(
+    playgroundEngine?.provider && playgroundEngine.provider !== serverProvider,
+  )
+  const effModel = hasExplicitProvider
+    ? playgroundEngine.model || ''
+    : playgroundEngine?.model || serverModel
   const isEngineOverride = Boolean(
     playgroundEngine?.model && playgroundEngine.model !== serverModel,
   )

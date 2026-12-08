@@ -157,3 +157,18 @@ def test_dynamic_object_ids_share_one_rate_limit_bucket(limited_client):
     codes = [client.get(f"/api/v1/analyses/{oid}").status_code for oid in ids]
     assert codes[:3] != [429] * 3
     assert codes[3] == 429, f"path-ID rotation bypassed rate limit: {codes}"
+
+
+def test_untrusted_peers_cannot_spoof_x_forwarded_for():
+    """Loopback and public peers must not bypass rate limits by rotating XFF."""
+
+    class _Request:
+        def __init__(self, headers, host):
+            self.headers = headers
+            self.client = type("C", (), {"host": host})()
+
+    loopback = _Request({"x-forwarded-for": "203.0.113.77"}, "127.0.0.1")
+    assert client_key(loopback) == "127.0.0.1"
+
+    public_peer = _Request({"x-forwarded-for": "203.0.113.77"}, "198.51.100.5")
+    assert client_key(public_peer) == "198.51.100.5"
