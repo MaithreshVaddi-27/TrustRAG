@@ -212,6 +212,37 @@ def test_status_code_is_read_from_the_httpx_response():
     assert _status_code_of(exc) == 429
 
 
+def test_cloud_probe_timeout_includes_exception_type():
+    """Timeouts with empty ``str(exc)`` must fall back to the exception class name."""
+    from app.llm.providers import cloud_probe
+
+    class _TimeoutClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def post(self, *args, **kwargs):
+            raise httpx.ReadTimeout("")
+
+    with (
+        patch.object(cloud_probe.httpx, "AsyncClient", MagicMock(return_value=_TimeoutClient())),
+        patch.object(cloud_probe, "_gemini_api_key", return_value="test-key"),
+    ):
+        with pytest.raises(LLMUnavailableError) as excinfo:
+            asyncio.run(
+                cloud_probe.probe_cloud_llm(
+                    norm="gemini",
+                    model="gemini-2.5-flash",
+                    base_url=cloud_probe.GEMINI_BASE_URL,
+                    timeout=5.0,
+                    hint="Check GEMINI_API_KEY.",
+                )
+            )
+    assert "ReadTimeout" in excinfo.value.message
+
+
 # ─── The call site ───────────────────────────────────────────────────────────
 
 

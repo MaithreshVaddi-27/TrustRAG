@@ -131,9 +131,7 @@ async def _probe_gemini(*, norm: str, model: str, base_url: str, timeout: float,
         try:
             res = await client.post(url, headers=headers, json=payload)
         except httpx.HTTPError as exc:
-            raise LLMUnavailableError(
-                f"Cloud LLM '{norm}' model '{model}' probe failed: {exc}. {hint}"
-            ) from exc
+            raise LLMUnavailableError(_classify_cloud_probe_error(exc, norm, model, hint)) from exc
 
     if res.status_code >= 400:
         _raise_for_status(res, norm, model, hint)
@@ -155,9 +153,7 @@ async def _probe_openai_compatible(
                 },
             )
         except httpx.HTTPError as exc:
-            raise LLMUnavailableError(
-                f"Cloud LLM '{norm}' model '{model}' probe failed: {exc}. {hint}"
-            ) from exc
+            raise LLMUnavailableError(_classify_cloud_probe_error(exc, norm, model, hint)) from exc
 
     if res.status_code >= 400:
         _raise_for_status(res, norm, model, hint)
