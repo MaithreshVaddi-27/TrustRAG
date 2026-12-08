@@ -149,7 +149,7 @@ TrustRAG/
 ├── config/ports.yaml           # canonical port registry
 ├── scripts/                    # bootstrap.py, setup.sh, start_local_llm.sh, start_mlx_server.sh,
 │                               #   eval_provider.sh, apply_ports.py, ensure_onnx_models.py, ...
-├── docs/                       # specs, architecture, ADRs, evaluation, deployment, backend log
+├── docs/                       # specs, architecture, ADRs, evaluation, research-readiness, deployment, backend log
 ├── load-test/smoke.js          # k6 smoke test
 ├── ruff.toml                   # the lint rules, shared by the whole repository
 ├── docker-compose.yml          # api + web + qdrant
@@ -516,7 +516,7 @@ MONGODB_DATABASE=trustrag_db
 # apps/api/config/models.yaml `embedding.model` — no provider choice, no env flag.
 QDRANT_URL=local                  # local (embedded) | http://localhost:6335 (Docker) | cloud URL
 TAVILY_API_KEY=                   # optional; web search also needs the cloud extra
-VITE_API_URL=http://localhost:8000
+# VITE_API_URL=                   # leave blank in local dev to use Vite /api proxy
 APP_ENV=production                # production requires QDRANT_API_KEY
 CORS_ORIGINS=https://your-domain.com
 ```
@@ -789,7 +789,7 @@ Interactive docs: <http://localhost:8000/docs> (Swagger) · `/redoc`. Base URL `
 | **Knowledge bases** | `POST/GET /api/v1/knowledge-bases` · `GET/DELETE /api/v1/knowledge-bases/{id}` · `GET …/{id}/documents` · `POST …/{id}/documents` · `POST …/{id}/snapshots` · `POST …/{id}/rollback/{snapshot_id}` |
 | **Analyses** | `POST/GET /api/v1/analyses` · `GET /api/v1/analyses/{id}` · `…/{id}/claims` · `…/{id}/evidence` · `…/{id}/trace` · `…/{id}/detail` · `…/{id}/export` · `POST …/{id}/stream-ticket` · `GET …/{id}/stream` (SSE) |
 | **Evidence & claims** | `GET /api/v1/evidence` · `GET /api/v1/claims` · `GET /api/v1/conflicts` |
-| **Documents** | `GET/DELETE /api/v1/documents/{id}` · `GET /api/v1/documents/{id}/pages/{page}/image` |
+| **Documents** | `GET/DELETE /api/v1/documents/{id}` · `GET /api/v1/documents/{id}/chunks` · `GET /api/v1/documents/{id}/pages/{page}/image` |
 | **Ops** | `GET /api/v1/health` · `GET /api/v1/health/ready` · `GET /api/v1/health/detailed` · `GET /api/v1/metrics` · `GET /api/v1/models/providers` · `GET /api/v1/models/hardware` · `POST /api/v1/models/memory/trim` |
 | **Internal** (service-token auth) | `POST /api/v1/internal/tokens` · `POST /api/v1/internal/ingest/document` · `POST /api/v1/internal/search` · `POST /api/v1/internal/verify/claims` · `GET /api/v1/internal/status` |
 
@@ -799,6 +799,9 @@ Interactive docs: <http://localhost:8000/docs> (Swagger) · `/redoc`. Base URL `
 `diagnosis: { type, failures }` explains any non-trusted result. Internal
 pipeline keys such as `verdict_status` and `reliability_score` are not part of
 the public response; `GET …/{id}/detail` adds claims, evidence and trace.
+Document endpoints (`GET /api/v1/documents/{id}` and
+`GET /api/v1/knowledge-bases/{id}/documents`) include `chunk_count`, and
+`GET /api/v1/documents/{id}/chunks` returns ordered indexed text segments.
 
 ---
 
@@ -896,6 +899,15 @@ Service-layer contracts and acceptance criteria are specified in
 tracked in the living
 [`backend changelog`](docs/backend/BACKEND_CHANGELOG_AND_RECOMMENDATIONS.md).
 
+Research-readiness verification, model compatibility, manual UI/API audits,
+and benchmark/evaluation plans live in [`docs/research-readiness/`](docs/research-readiness/):
+
+- [`PHASE1_ENVIRONMENT.md`](docs/research-readiness/PHASE1_ENVIRONMENT.md)
+- [`MODEL_COMPATIBILITY_REPORT.md`](docs/research-readiness/MODEL_COMPATIBILITY_REPORT.md)
+- [`MANUAL_TEST_REPORT.md`](docs/research-readiness/MANUAL_TEST_REPORT.md)
+- [`QUALITY_PERFORMANCE_SECURITY_REPORT.md`](docs/research-readiness/QUALITY_PERFORMANCE_SECURITY_REPORT.md)
+- [`RESEARCH_GAP_AND_EVALUATION_PLAN.md`](docs/research-readiness/RESEARCH_GAP_AND_EVALUATION_PLAN.md)
+
 ---
 
 ## Deployment
@@ -971,6 +983,9 @@ All config options support env overrides:
 | Context Compression | `CONTEXT_COMPRESSION_ENABLED`, `CONTEXT_COMPRESSION_PROVIDER`, `CONTEXT_COMPRESSION_MIN_TOKENS` |
 | Local LLM Params | `LOCAL_LLM_NUM_CTX`, `LOCAL_LLM_NUM_BATCH`, `LOCAL_LLM_KEEP_ALIVE`, `LOCAL_LLM_MIN_P`, `LOCAL_LLM_TOP_K`, `LOCAL_LLM_EARLY_EXIT_EOS` |
 | Local LLM Load Guard | `LOCAL_LLM_MAX_CONCURRENCY` |
+| Verification Thinking | `LLM_VERIFICATION_THINKING` |
+| Rate Limiting & Proxy Trust | `RATE_LIMIT_PER_MINUTE`, `TRUSTED_PROXIES` |
+| Tracing Opt-In | `TRUSTRAG_TRACING`, `LANGSMITH_API_KEY` |
 | Reranker | `RERANKER_USE_ONNX`, `RERANKER_ONNX_MODEL_PATH`, `RERANKER_BATCH_SIZE`, `RERANKER_MAX_SEQ_LENGTH` |
 | ONNX Runtime | `ONNX_PROVIDERS`, `ONNX_INTRA_OP_THREADS`, `ONNX_INTER_OP_THREADS`, `ONNX_GRAPH_OPTIMIZATION`, `ONNX_CPU_MEM_ARENA`, `ONNX_MEM_PATTERN`, `ONNX_EMBED_MICRO_BATCH` |
 | Embedding model | `embedding.model` in `apps/api/config/models.yaml` (single engine, no env flag) |
@@ -983,7 +998,8 @@ All config options support env overrides:
 - **JWT** — HS256, `iss`/`aud` validation, JTI revocation denylist, 60 min expiry
 - **Passwords** — bcrypt cost 12, timing-safe comparison
 - **Login lockout** — MongoDB TTL collection (`failed_logins`), configurable attempts/window
-- **Rate limiting** — in-process fixed window, 240 requests/minute per client per route (`RATE_LIMIT_PER_MINUTE`); auth routes add tighter caps (register 3/hour, login 5/minute)
+- **Rate limiting** — in-process fixed window, 240 requests/minute per client per route (`RATE_LIMIT_PER_MINUTE`); auth routes add tighter caps (register 3/hour, login 5/minute); `X-Forwarded-For` is honored only from RFC1918/ULA proxies or `TRUSTED_PROXIES`
+- **Prompt-injection defense** — separates `<premise>` and `<query>` XML fences, strips query override/exfiltration clauses (`ABSTAIN` on pure overrides), redacts imperative directives in retrieved context, and filters echoed directives in NLI claim verification
 - **SSRF protection** — URL validation with DNS allowlist, IP pinning, host-header guard
 - **MCP auth** — Service token required for all tools, prompt/model caps
 - **CORS** — Origins from `CORS_ORIGINS`, credentials allowed

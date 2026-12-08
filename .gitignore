@@ -296,6 +296,8 @@ audit-*.png
 *.db-wal
 *.db-shm
 *.rdb
+*.ses
+:memory:.ses
 
 # ─── Evaluation run artifacts (runner JSON output; methodology stays tracked) ──
 docs/evaluation/results/
