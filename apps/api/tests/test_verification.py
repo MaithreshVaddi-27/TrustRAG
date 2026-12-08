@@ -1437,3 +1437,30 @@ def test_every_verification_prompt_has_a_small_model_route():
     assert "NLI_PROMPT_TEMPLATE_SMALL" in nli_src
     assert "BATCH_NLI_PROMPT_TEMPLATE_SMALL" in nli_src
     assert "is_small_model(model, provider)" in nli_src
+
+
+def test_reconcile_verdict_with_explanation_downgrades_contradiction_q011():
+    """Explanation saying the evidence contradicts the hypothesis must never stay SUPPORTED."""
+    from app.rag.verification.verifier import reconcile_verdict_with_explanation
+
+    assert (
+        reconcile_verdict_with_explanation(
+            "SUPPORTED",
+            "Stated as 30 days, which contradicts the hypothesis that it was 14 days.",
+        )
+        == "CONTRADICTED"
+    )
+    assert (
+        reconcile_verdict_with_explanation(
+            "SUPPORTED",
+            "The context does not support the claim.",
+        )
+        == "NEUTRAL"
+    )
+    assert (
+        reconcile_verdict_with_explanation(
+            "SUPPORTED",
+            "Segment 1 explicitly confirms 30 days and there is no contradiction.",
+        )
+        == "SUPPORTED"
+    )

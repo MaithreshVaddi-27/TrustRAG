@@ -50,6 +50,7 @@ from app.llm.providers.base import (
 )
 from app.llm.providers.capabilities import (
     _is_embedding_model_name,
+    is_tiny_verifier_model,
 )
 from app.llm.providers.discovery import discover_hf_hub_gguf_models
 
@@ -101,6 +102,7 @@ __all__ = [
     "httpx",
     "is_reasoning_model",
     "is_small_model",
+    "is_tiny_verifier_model",
     "load_discovery_snapshot",
     "local_cap_kwargs",
     "merge_discovered_llms",

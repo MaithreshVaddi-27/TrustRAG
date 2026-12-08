@@ -20,6 +20,7 @@ __all__ = [
     "_coerce_segment_list",
     "_normalize_verdict_value",
     "_usable_batch_verdict_item",
+    "reconcile_verdict_with_explanation",
 ]
 
 # Canonical verdict vocabulary.
@@ -162,3 +163,39 @@ def _usable_batch_verdict_item(item: dict[str, Any]) -> dict[str, Any] | None:
     if bare in _CANONICAL_VERDICTS or bare in _VERDICT_ALIASES:
         return item
     return None
+
+
+_BENIGN_NEGATION_RE = re.compile(
+    r"\b(?:does\s+not|do\s+not|didn't|doesn't|no|not)\s+(?:contradict|refute|oppose)\b"
+    r"|\bnot\s+incompatible\b",
+    re.IGNORECASE,
+)
+_CONTRADICTION_EXPLANATION_RE = re.compile(
+    r"\b(?:contradicts?|refutes?|incompatible\s+with|inconsistent\s+with|directly\s+opposes?)\b",
+    re.IGNORECASE,
+)
+_UNSUPPORTED_EXPLANATION_RE = re.compile(
+    r"\b(?:does\s+not\s+support|fails?\s+to\s+support|not\s+supported\s+by|"
+    r"no\s+evidence\s+(?:in\s+(?:the\s+)?(?:context|segments?)\s+)?(?:to\s+)?support)\b",
+    re.IGNORECASE,
+)
+
+
+def reconcile_verdict_with_explanation(verdict: str, explanation: str | None) -> str:
+    """Downgrade SUPPORTED verdicts whose explanation states conflict or refutation."""
+    if verdict != "SUPPORTED" or not explanation:
+        return verdict
+    cleaned = _BENIGN_NEGATION_RE.sub("", explanation)
+    if _CONTRADICTION_EXPLANATION_RE.search(cleaned):
+        logger.warning(
+            "Downgrading SUPPORTED verdict whose explanation states contradiction",
+            explanation=explanation[:120],
+        )
+        return "CONTRADICTED"
+    if _UNSUPPORTED_EXPLANATION_RE.search(cleaned):
+        logger.warning(
+            "Downgrading SUPPORTED verdict whose explanation states lack of support",
+            explanation=explanation[:120],
+        )
+        return "NEUTRAL"
+    return verdict

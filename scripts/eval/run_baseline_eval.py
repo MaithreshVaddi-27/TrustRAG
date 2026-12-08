@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """TRUSTRAG Phase-0 baseline runner — live evaluation against a running API.
 
-Reads the frozen dataset (apps/api/tests/eval/datasets/baseline_v1.jsonl),
-runs one analysis per query, scores each with tests/eval/metrics.py, and
-writes a results JSON (docs/evaluation/results/). Optionally records the
-aggregate as an experiment via POST /api/v1/experiments.
+Runs one analysis per frozen fixture and writes a results JSON. The live
+API does not supply trusted rerank or prompt provenance; unsupported scores
+are null. Optionally submits aggregates via POST /api/v1/experiments.
 
 Prerequisites (operator):
   1. API + MongoDB + Qdrant + an LLM provider running (see docker-compose.yml).
@@ -16,9 +15,9 @@ Example:
   python scripts/eval/run_baseline_eval.py \\
       --email ops@example.com --password '...' --kb-id <KB_ID> --post-experiment
 
-Stdlib only. Respects the 10-analyses/minute rate limit via --delay-seconds.
-Exit codes: 0 = results written, 1 = usage/service error, 2 = run incomplete
-(some queries timed out; partial results still written).
+Uses --delay-seconds to pace submissions.
+Exit codes: 0 = results written, 1 = service error, 2 = run incomplete
+(submission, observation or diagnostic errors; partial results still written).
 """
 
 from __future__ import annotations
@@ -43,6 +42,7 @@ from eval import metrics  # noqa: E402  (sys.path wired above)
 DATASET_DEFAULT = REPO_ROOT / "apps" / "api" / "tests" / "eval" / "datasets" / "baseline_v1.jsonl"
 RESULTS_DIR_DEFAULT = REPO_ROOT / "docs" / "evaluation" / "results"
 TERMINAL_STATUSES = {"completed", "failed", "abstained"}
+RETRIEVAL_RANK_STAGE = "reranked_kb_pre_integrity"
 EVAL_PROFILES = {
     "local-providers": (
         REPO_ROOT / "apps" / "api" / "config" / "evaluation" / "local-providers.yaml"
@@ -183,12 +183,111 @@ def parse_trace_span_ms(trace: list[dict]) -> float | None:
         if not raw:
             continue
         try:
-            stamps.append(datetime.fromisoformat(str(raw).replace("Z", "+00:00")))
+            ts = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=UTC)
+            stamps.append(ts)
         except ValueError:
             continue
     if len(stamps) < 2:
         return None
     return max(0.0, (max(stamps) - min(stamps)).total_seconds() * 1000.0)
+
+
+def _excluded_retrieval(attempt_id: str | None, reason: str) -> dict:
+    return {
+        "recall_at_k": None,
+        "hit_rate_at_k": None,
+        "rr_at_k": None,
+        "retrieval_attempt_id": attempt_id,
+        "retrieval_exclusion": reason,
+    }
+
+
+def score_retrieval(
+    snapshot: dict | None,
+    gold: list[dict] | None,
+    *,
+    corpus_id: str | None = None,
+    k: int = 5,
+) -> dict:
+    """Deterministically score reranked KB retrieval prior to integrity/web steps."""
+    if not isinstance(k, int) or k <= 0:
+        raise ValueError("Cutoff k must be positive")
+
+    attempt_id = snapshot.get("attempt_id") if isinstance(snapshot, dict) else None
+
+    if gold is not None and len(gold) == 0:
+        return _excluded_retrieval(attempt_id, "no_positive_judgments")
+    if gold is None:
+        return _excluded_retrieval(attempt_id, "gold_identity_unresolved")
+
+    if not isinstance(snapshot, dict):
+        return _excluded_retrieval(None, "rank_snapshot_unavailable")
+    if corpus_id is not None and snapshot.get("corpus_id") != corpus_id:
+        return _excluded_retrieval(attempt_id, "corpus_identity_mismatch")
+
+    candidates = snapshot.get("candidates")
+    if (
+        snapshot.get("stage") != RETRIEVAL_RANK_STAGE
+        or not attempt_id
+        or candidates is None
+        or not isinstance(candidates, list)
+    ):
+        return _excluded_retrieval(attempt_id, "rank_snapshot_unavailable")
+
+    unique_gold: list[tuple[str, str, str]] = []
+    seen_gold: set[tuple[str, str, str]] = set()
+    for item in gold:
+        if not isinstance(item, dict):
+            return _excluded_retrieval(attempt_id, "gold_identity_unresolved")
+        doc_id = item.get("document_id") or item.get("document")
+        ver_id = item.get("version_id")
+        snippet = item.get("snippet")
+        if not doc_id or not ver_id or not snippet:
+            return _excluded_retrieval(attempt_id, "gold_identity_unresolved")
+        key = (str(doc_id), str(ver_id), str(snippet).strip().lower())
+        if key not in seen_gold:
+            seen_gold.add(key)
+            unique_gold.append(key)
+
+    for cand in candidates:
+        if (
+            not isinstance(cand, dict)
+            or not cand.get("document_id")
+            or not cand.get("version_id")
+            or cand.get("text") is None
+        ):
+            return _excluded_retrieval(attempt_id, "candidate_identity_unavailable")
+
+    if not candidates:
+        return {
+            "recall_at_k": 0.0,
+            "hit_rate_at_k": 0.0,
+            "rr_at_k": 0.0,
+            "retrieval_attempt_id": attempt_id,
+            "retrieval_exclusion": None,
+        }
+
+    hit_keys: set[tuple[str, str, str]] = set()
+    first_hit_rank: int | None = None
+    for pos, cand in enumerate(candidates[:k], start=1):
+        cand_doc = str(cand["document_id"])
+        cand_ver = str(cand["version_id"])
+        cand_text = str(cand["text"]).lower()
+        for g_key in unique_gold:
+            if cand_doc == g_key[0] and cand_ver == g_key[1] and g_key[2] in cand_text:
+                hit_keys.add(g_key)
+                if first_hit_rank is None:
+                    first_hit_rank = pos
+
+    return {
+        "recall_at_k": len(hit_keys) / len(unique_gold),
+        "hit_rate_at_k": 1.0 if hit_keys else 0.0,
+        "rr_at_k": (1.0 / first_hit_rank) if first_hit_rank is not None else 0.0,
+        "retrieval_attempt_id": attempt_id,
+        "retrieval_exclusion": None,
+    }
 
 
 def repo_config_version() -> str:
@@ -198,158 +297,327 @@ def repo_config_version() -> str:
     return match.group(1) if match else "unknown"
 
 
-def run_query(args: argparse.Namespace, token: str, row: dict, eval_profile: dict | None) -> dict:
+def _classify_terminal_outcome(analysis: dict) -> str:
+    status = str(analysis.get("status") or "unknown")
+    if status == "failed":
+        diag_type = ((analysis.get("diagnosis") or {}).get("type") or "").upper()
+        if diag_type == "RETRIEVAL_OUTAGE":
+            return "retrieval_outage"
+        return "failed"
+    return status
+
+
+def _judge_claims_against_profile(
+    claims: list[dict],
+    evidence: list[dict],
+    eval_profile: dict,
+) -> tuple[list[dict], float | None, dict[str, int], str | None]:
+    evidence_by_id = {str(item.get("id")): item.get("text", "") for item in evidence}
+    judge_results: list[dict] = []
+    exclusions: dict[str, int] = {}
+    judge_error: str | None = None
+
+    for claim in claims:
+        raw_state = claim.get("state")
+        if raw_state == "UNCHECKED" or not raw_state:
+            exclusions["no_semantic_verifier_label"] = (
+                exclusions.get("no_semantic_verifier_label", 0) + 1
+            )
+            continue
+        claim_evidence = [
+            evidence_by_id[eid] for eid in claim.get("evidence_ids", []) if eid in evidence_by_id
+        ]
+        context = "\n".join(claim_evidence)
+        try:
+            predicted = local_judge_label(eval_profile, context, claim.get("text", ""))
+        except (ApiError, ValueError) as exc:
+            judge_error = str(exc)
+            exclusions["judge_error"] = exclusions.get("judge_error", 0) + 1
+            continue
+        expected = {"NEUTRAL": "INSUFFICIENT"}.get(raw_state, raw_state)
+        judge_results.append(
+            {
+                "claim": claim.get("text", ""),
+                "expected": expected,
+                "predicted": predicted,
+                "matched": predicted == expected,
+            }
+        )
+
+    agreement = (
+        sum(item["matched"] for item in judge_results) / len(judge_results)
+        if judge_results
+        else None
+    )
+    return judge_results, agreement, exclusions, judge_error
+
+
+def run_query(
+    args: argparse.Namespace, token: str, row: dict, eval_profile: dict | None
+) -> tuple[dict, dict]:
     started = time.monotonic()
     payload = {"knowledge_base_id": args.kb_id, "query": row["query"]}
     if getattr(args, "llm_provider", None):
         payload["llm_provider"] = args.llm_provider
     if getattr(args, "llm_model", None):
         payload["llm_model"] = args.llm_model
-    created = api_request(
-        "POST",
-        args.api_url,
-        "/api/v1/analyses",
-        token,
-        payload,
-    )
-    analysis_id = created["id"]
-    deadline = time.monotonic() + args.poll_timeout
-    analysis: dict = created
-    while time.monotonic() < deadline:
-        time.sleep(args.poll_interval)
-        analysis = api_request("GET", args.api_url, f"/api/v1/analyses/{analysis_id}", token, None)
-        if analysis.get("status") in TERMINAL_STATUSES:
-            break
-    wall_ms = (time.monotonic() - started) * 1000.0
-    status = analysis.get("status", "unknown")
-    timed_out = status not in TERMINAL_STATUSES
 
-    claims: list[dict] = []
-    evidence: list[dict] = []
-    trace: list[dict] = []
+    analysis_id: str | None = None
+    analysis: dict = {}
+    acceptance_ms: float | None = None
+    observed_terminal_ms: float | None = None
+    outcome = "submission_error"
+    status = "submission_error"
     detail: dict = {}
-    if not timed_out:
-        detail = api_request(
-            "GET", args.api_url, f"/api/v1/analyses/{analysis_id}/detail", token, None
-        )
-        claims = detail.get("claims", [])
-        evidence = detail.get("evidence", [])
-        trace = detail.get("trace", [])
-        server_snapshot = (detail.get("analysis") or {}).get("config_snapshot") or {}
-    else:
-        server_snapshot = {}
+    detail_error: str | None = None
+    submission_error: str | None = None
+    observation_error: str | None = None
 
-    evidence_texts = [e.get("text", "") for e in evidence]
-    retrieved_ids = [str(e.get("id", "")) for e in evidence]
-    snippets = [ev["snippet"] for ev in row.get("gold_evidence", [])]
-    resolved = metrics.resolve_snippets(evidence_texts, snippets)
-    # Honest ID-space mapping: a gold id is "retrieved" iff some evidence chunk
-    # containing that gold snippet was retrieved. Snippet text is the stable key
-    # (chunk ids change across re-indexes; see methodology §Baseline dataset).
-    gold_ids = {f"gold:{i}" for i, r in enumerate(resolved) if r["found"]}
-    ranked_gold_hits = [
-        f"gold:{i}"
-        for rank, text in enumerate(evidence_texts)
-        for i, snip in enumerate(snippets)
-        if snip.lower() in text.lower()
-    ]
-    # De-duplicate preserving rank order for rank metrics.
-    ranked_gold_hits = list(dict.fromkeys(ranked_gold_hits))
-    _ = retrieved_ids  # raw chunk ids kept in the per-query record below, not scored
+    try:
+        created = api_request("POST", args.api_url, "/api/v1/analyses", token, payload)
+        acceptance_ms = (time.monotonic() - started) * 1000.0
+        analysis = created
+        analysis_id = created.get("id")
+        status = str(analysis.get("status") or "pending")
+    except ApiError as exc:
+        submission_error = str(exc)
 
-    claim_states = [c.get("state", "NEUTRAL") for c in claims]
-    # Phase-4 existence check: every [Segment N] the model emitted must name a
-    # served segment (1..len(evidence) approximates the served range). This
-    # measures provenance honesty, NOT entailment — the entailment check lands
-    # in Phase 5. No refs (e.g. abstentions) → [] → citation None, never a
-    # penalty.
-    #
-    # Read `answer_cited` (marker-bearing form kept for audit). The user-facing
-    # `answer` has [Segment N] stripped at finalize, so parsing it would always
-    # yield zero refs and silently zero out this metric. Fall back to `answer`
-    # for pre-strip analyses so old runs stay scoreable.
-    _analysis = detail.get("analysis") or {}
-    answer_text = _analysis.get("answer_cited") or _analysis.get("answer") or ""
-    cited = [int(n) for n in re.findall(r"\[Segment\s+(\d+)\]", answer_text)]
-    citation_supporting = [1 <= n <= len(evidence) for n in cited]
-    linked = sum(1 for c in claims if c.get("evidence_ids"))
-    trace_span_ms = parse_trace_span_ms(trace)
+    if analysis_id is not None:
+        if status in TERMINAL_STATUSES:
+            observed_terminal_ms = (time.monotonic() - started) * 1000.0
+            outcome = _classify_terminal_outcome(analysis)
+        else:
+            deadline = time.monotonic() + args.poll_timeout
+            while time.monotonic() < deadline:
+                time.sleep(args.poll_interval)
+                try:
+                    analysis = api_request(
+                        "GET", args.api_url, f"/api/v1/analyses/{analysis_id}", token, None
+                    )
+                except ApiError as exc:
+                    observation_error = str(exc)
+                    status = "observation_error"
+                    outcome = "observation_error"
+                    break
+                status = str(analysis.get("status") or "unknown")
+                if status in TERMINAL_STATUSES:
+                    observed_terminal_ms = (time.monotonic() - started) * 1000.0
+                    outcome = _classify_terminal_outcome(analysis)
+                    break
+            else:
+                outcome = "observation_timeout"
 
-    scored = metrics.score_query(
-        query_id=row["id"],
-        query_class=row["query_class"],
-        retrieved_ids=ranked_gold_hits,
-        gold_ids=gold_ids,
-        evidence_texts=evidence_texts,
-        gold_snippets=snippets,
-        claim_states=claim_states,
-        citation_supporting=citation_supporting,
-        status=status,
-        latency_ms=trace_span_ms if trace_span_ms is not None else wall_ms,
-        k=args.top_k,
+        if status in TERMINAL_STATUSES:
+            try:
+                detail = api_request(
+                    "GET", args.api_url, f"/api/v1/analyses/{analysis_id}/detail", token, None
+                )
+            except ApiError as exc:
+                detail_error = str(exc)
+
+    claims: list[dict] = detail.get("claims", []) if isinstance(detail, dict) else []
+    evidence: list[dict] = detail.get("evidence", []) if isinstance(detail, dict) else []
+    trace: list[dict] = detail.get("trace", []) if isinstance(detail, dict) else []
+    detail_analysis = (detail.get("analysis") or {}) if isinstance(detail, dict) else {}
+    server_snapshot = detail_analysis.get("config_snapshot") or {}
+
+    gold_items = row.get("gold_evidence")
+    retrieval_score = score_retrieval(
+        detail.get("retrieval_rank_snapshot") if isinstance(detail, dict) else None,
+        gold_items,
+        corpus_id=row.get("corpus_id") or args.kb_id,
+        k=getattr(args, "top_k", metrics.DEFAULT_TOP_K),
     )
-    if args.judge_profile and not timed_out:
-        evidence_by_id = {str(item.get("id")): item.get("text", "") for item in evidence}
-        judge_results = []
-        for claim in claims:
-            claim_evidence = [
-                evidence_by_id[evidence_id]
-                for evidence_id in claim.get("evidence_ids", [])
-                if evidence_id in evidence_by_id
-            ]
-            context = "\n".join(claim_evidence)
-            predicted = local_judge_label(eval_profile, context, claim.get("text", ""))
-            expected = claim.get("state", "NEUTRAL")
-            expected = {"NEUTRAL": "INSUFFICIENT"}.get(expected, expected)
-            judge_results.append(
-                {
-                    "claim": claim.get("text", ""),
-                    "expected": expected,
-                    "predicted": predicted,
-                    "matched": predicted == expected,
-                }
-            )
-        scored["judge_claims"] = judge_results
-        scored["judge_claim_agreement"] = (
-            sum(item["matched"] for item in judge_results) / len(judge_results)
-            if judge_results
-            else None
-        )
-    scored["expected_outcome"] = row.get("expected_outcome")
-    scored["cited_segments"] = cited
-    scored["outcome_match"] = status == row.get("expected_outcome")
-    scored["claims_with_evidence_rate"] = (linked / len(claims)) if claims else None
-    scored["evidence_count"] = len(evidence)
-    # Keep the actual model answer and served evidence in the benchmark artifact.
-    # RAGAS must score this run, not the dataset's gold proxy fields.
-    scored["evaluation_sample"] = {
-        "user_input": row["query"],
-        "response": answer_text,
-        "retrieved_contexts": evidence_texts,
-        "reference": " ".join(row.get("gold_answer_keywords", [])),
+
+    answer_text = (
+        detail_analysis.get("answer_cited")
+        or analysis.get("answer_cited")
+        or detail_analysis.get("answer")
+        or analysis.get("answer")
+        or ""
+    )
+    cited = [int(n) for n in re.findall(r"\[Segment\s+(\d+)\]", answer_text)]
+    segment_provenance = (
+        detail.get("segment_provenance") if isinstance(detail, dict) else None
+    )
+    citation_correctness_score: float | None = None
+    served_contexts: list[str] | None = None
+    if isinstance(segment_provenance, list) and segment_provenance:
+        served_contexts = [
+            str(seg.get("text") or "") for seg in segment_provenance if isinstance(seg, dict)
+        ] or None
+        if cited and gold_items:
+            seg_by_num = {
+                int(seg["segment"]): seg
+                for seg in segment_provenance
+                if isinstance(seg, dict) and seg.get("segment") is not None
+            }
+            flags: list[bool] = []
+            for seg_num in cited:
+                seg = seg_by_num.get(seg_num)
+                if not seg:
+                    flags.append(False)
+                    continue
+                seg_text = str(seg.get("text") or "").lower()
+                seg_doc = str(seg.get("document_id") or "")
+                seg_file = str(seg.get("filename") or "")
+                matched = any(
+                    str(g.get("snippet") or "").lower() in seg_text
+                    and (
+                        not (g.get("document_id") or g.get("document"))
+                        or (g.get("document_id") and str(g["document_id"]) == seg_doc)
+                        or (g.get("document") and str(g["document"]) in (seg_file, seg_doc))
+                    )
+                    for g in gold_items
+                    if isinstance(g, dict) and g.get("snippet")
+                )
+                flags.append(matched)
+            citation_correctness_score = metrics.citation_correctness(flags)
+    trace_span_ms = parse_trace_span_ms(trace)
+    linked = sum(1 for c in claims if c.get("evidence_ids"))
+
+    expected_outcome = row.get("expected_outcome")
+    outcome_match: bool | None = (
+        (status == expected_outcome)
+        if status in TERMINAL_STATUSES and expected_outcome is not None
+        else None
+    )
+
+    record: dict = {
+        "query_id": row["id"],
+        "query_class": row.get("query_class", "unknown"),
+        "analysis_id": analysis_id,
+        "status": status,
+        "outcome": outcome,
+        "expected_outcome": expected_outcome,
+        "outcome_match": outcome_match,
+        "abstention_correctness": None,
+        "cited_segments": cited,
+        "citation_correctness": citation_correctness_score,
+        "semantic_support": None,
+        "recall_at_k": retrieval_score["recall_at_k"],
+        "hit_rate_at_k": retrieval_score["hit_rate_at_k"],
+        "rr_at_k": retrieval_score["rr_at_k"],
+        "retrieval_attempt_id": retrieval_score["retrieval_attempt_id"],
+        "retrieval_exclusion": retrieval_score["retrieval_exclusion"],
+        "claims_with_evidence_rate": (linked / len(claims)) if claims else None,
+        "evidence_count": len(evidence),
+        "acceptance_ms": acceptance_ms,
+        "observed_terminal_ms": observed_terminal_ms,
+        "trace_span_ms": trace_span_ms,
+        "timed_out": outcome == "observation_timeout",
+        "submission_error": submission_error,
+        "observation_error": observation_error,
+        "detail_error": detail_error,
+        "evaluation_sample": {
+            "user_input": row["query"],
+            "response": answer_text or None,
+            "retrieved_contexts": served_contexts,
+            "reference": None,
+        },
     }
-    scored["wall_ms"] = wall_ms
-    scored["trace_span_ms"] = trace_span_ms
-    scored["timed_out"] = timed_out
-    scored["analysis_id"] = analysis_id
-    return scored, server_snapshot
+
+    if eval_profile and status in TERMINAL_STATUSES and not detail_error:
+        judge_results, agreement, exclusions, j_err = _judge_claims_against_profile(
+            claims, evidence, eval_profile
+        )
+        record["judge_claims"] = judge_results
+        record["judge_claim_agreement"] = agreement
+        record["judge_exclusions"] = exclusions
+        if j_err:
+            record["judge_error"] = j_err
+
+    return record, server_snapshot
+
+
+def _mean_or_none(values: list[float]) -> float | None:
+    return (sum(values) / len(values)) if values else None
+
+
+def aggregate_runner_scores(query_scores: list[dict]) -> dict:
+    """Aggregate query scores preserving exclusions and separated latency metrics."""
+    outcomes: dict[str, int] = {}
+    retrieval_exclusions: dict[str, int] = {}
+    recall_vals: list[float] = []
+    hit_vals: list[float] = []
+    rr_vals: list[float] = []
+    outcome_matches: list[bool] = []
+    outcome_excluded = 0
+    citation_vals: list[float] = []
+
+    accept_ms: list[float] = []
+    obs_ms: list[float] = []
+    trace_ms: list[float] = []
+    judge_agreements: list[float] = []
+
+    for s in query_scores:
+        out_label = s["outcome"]
+        outcomes[out_label] = outcomes.get(out_label, 0) + 1
+
+        if s.get("recall_at_k") is not None:
+            recall_vals.append(float(s["recall_at_k"]))
+            hit_vals.append(float(s["hit_rate_at_k"]))
+            rr_vals.append(float(s["rr_at_k"]))
+        elif s.get("retrieval_exclusion"):
+            reason = str(s["retrieval_exclusion"])
+            retrieval_exclusions[reason] = retrieval_exclusions.get(reason, 0) + 1
+
+        if s.get("outcome_match") is not None:
+            outcome_matches.append(bool(s["outcome_match"]))
+        else:
+            outcome_excluded += 1
+
+        if s.get("citation_correctness") is not None:
+            citation_vals.append(float(s["citation_correctness"]))
+
+        if s.get("acceptance_ms") is not None:
+            accept_ms.append(float(s["acceptance_ms"]))
+        if s.get("observed_terminal_ms") is not None:
+            obs_ms.append(float(s["observed_terminal_ms"]))
+        if s.get("trace_span_ms") is not None:
+            trace_ms.append(float(s["trace_span_ms"]))
+        if s.get("judge_claim_agreement") is not None:
+            judge_agreements.append(float(s["judge_claim_agreement"]))
+
+    return {
+        "n_queries": len(query_scores),
+        "outcomes": outcomes,
+        "recall_at_k": _mean_or_none(recall_vals),
+        "hit_rate_at_k": _mean_or_none(hit_vals),
+        "mrr": _mean_or_none(rr_vals),
+        "citation_correctness": _mean_or_none(citation_vals),
+        "outcome_match_rate": (
+            sum(1 for m in outcome_matches if m) / len(outcome_matches) if outcome_matches else None
+        ),
+        "judge_claim_agreement": _mean_or_none(judge_agreements),
+        "judge_claims_evaluated": sum(len(s.get("judge_claims", [])) for s in query_scores),
+        "eligibility": {
+            "recall_at_k": {"scored": len(recall_vals), "excluded": retrieval_exclusions},
+            "outcome_match": {"scored": len(outcome_matches), "excluded": outcome_excluded},
+        },
+        "latency": {
+            "acceptance_ms": metrics.latency_summary(accept_ms),
+            "observed_terminal_ms": metrics.latency_summary(obs_ms),
+            "trace_span_ms": metrics.latency_summary(trace_ms),
+        },
+    }
 
 
 def print_table(agg: dict) -> None:
+    def _fmt(val: float | None) -> str:
+        return "null" if val is None else str(round(val, 4))
+
+    lat = agg.get("latency", {})
     rows = [
         ("queries", agg["n_queries"]),
-        ("recall@k", round(agg["recall_at_k"], 4)),
-        ("hit_rate@k", round(agg["hit_rate_at_k"], 4)),
-        ("mrr", round(agg["mrr"], 4)),
-        ("nDCG@k", round(agg["ndcg_at_k"], 4)),
-        ("snippet_recall", round(agg["snippet_recall"], 4)),
-        ("evidence_coverage", round(agg["evidence_coverage"], 4)),
-        ("claim_support_rate", round(agg["claim_support_rate"], 4)),
-        ("contradiction_rate", round(agg["contradiction_rate"], 4)),
-        ("citation_correctness", agg["citation_correctness"]),
-        ("abstention_rate", round(agg["abstention_rate"], 4)),
-        ("p50_ms", round(agg["latency"]["p50_ms"], 1)),
-        ("p95_ms", round(agg["latency"]["p95_ms"], 1)),
+        ("recall@k", _fmt(agg.get("recall_at_k"))),
+        ("hit_rate@k", _fmt(agg.get("hit_rate_at_k"))),
+        ("mrr", _fmt(agg.get("mrr"))),
+        ("citation_correctness", _fmt(agg.get("citation_correctness"))),
+        ("outcome_match_rate", _fmt(agg.get("outcome_match_rate"))),
+        ("accept_p50_ms", round((lat.get("acceptance_ms") or {}).get("p50_ms", 0.0), 1)),
+        ("terminal_p50_ms", round((lat.get("observed_terminal_ms") or {}).get("p50_ms", 0.0), 1)),
+        ("trace_p50_ms", round((lat.get("trace_span_ms") or {}).get("p50_ms", 0.0), 1)),
     ]
     width = max(len(k) for k, _ in rows)
     for key, value in rows:
@@ -382,7 +650,9 @@ def main() -> int:
     args = parser.parse_args()
 
     dataset_rows = [
-        json.loads(line) for line in Path(args.dataset).read_text(encoding="utf-8").splitlines()
+        json.loads(line)
+        for line in Path(args.dataset).read_text(encoding="utf-8").splitlines()
+        if line.strip()
     ]
     print(f"Dataset: {args.dataset} ({len(dataset_rows)} queries)")
     eval_profile = load_eval_profile(args.judge_profile) if args.judge_profile else None
@@ -424,35 +694,21 @@ def main() -> int:
     incomplete = 0
     for i, row in enumerate(dataset_rows):
         print(f"[{i + 1}/{len(dataset_rows)}] {row['id']} ({row['query_class']}) …", flush=True)
-        try:
-            scored, snapshot = run_query(args, token, row, eval_profile)
-        except (ApiError, ValueError, json.JSONDecodeError) as exc:
-            print(f"  ERROR: {exc}", file=sys.stderr)
-            incomplete += 1
-            continue
+        scored, snapshot = run_query(args, token, row, eval_profile)
         if snapshot.get("config_version"):
             server_versions.add(str(snapshot["config_version"]))
         query_scores.append(scored)
-        print(
-            f"  status={scored['status']} recall={scored['recall_at_k']:.3f} "
-            f"lat={scored['latency_ms']:.0f}ms"
-        )
-        if i < len(dataset_rows) - 1:
+        if any(
+            scored.get(k)
+            for k in ("submission_error", "observation_error", "detail_error", "timed_out")
+        ):
+            incomplete += 1
+        rec_s = "null" if scored["recall_at_k"] is None else f"{scored['recall_at_k']:.3f}"
+        print(f"  status={scored['status']} outcome={scored['outcome']} recall={rec_s}")
+        if i < len(dataset_rows) - 1 and args.delay_seconds > 0:
             time.sleep(args.delay_seconds)
 
-    agg = metrics.aggregate_scores(query_scores)
-    judged = [
-        s["judge_claim_agreement"]
-        for s in query_scores
-        if s.get("judge_claim_agreement") is not None
-    ]
-    agg["judge_claim_agreement"] = sum(judged) / len(judged) if judged else None
-    agg["judge_claims_evaluated"] = sum(len(s.get("judge_claims", [])) for s in query_scores)
-    agg["outcome_match_rate"] = (
-        sum(1 for s in query_scores if s["outcome_match"]) / len(query_scores)
-        if query_scores
-        else 0.0
-    )
+    agg = aggregate_runner_scores(query_scores)
     config_version = next(iter(server_versions), None) or repo_config_version()
     if len(server_versions) > 1:
         print(
@@ -481,7 +737,6 @@ def main() -> int:
 
     print("\nAggregate:")
     print_table(agg)
-    print(f"outcome_match_rate  {agg['outcome_match_rate']:.4f}")
     if eval_profile:
         print(f"judge_claim_agreement  {agg['judge_claim_agreement']}")
         print(f"judge_claims_evaluated  {agg['judge_claims_evaluated']}")
@@ -501,12 +756,8 @@ def main() -> int:
         )
         print(f"Recorded experiment id={recorded.get('id')}")
 
-    if incomplete or any(s["timed_out"] for s in query_scores):
-        print(
-            f"INCOMPLETE: {incomplete} errors, "
-            f"{sum(1 for s in query_scores if s['timed_out'])} timeouts",
-            file=sys.stderr,
-        )
+    if incomplete:
+        print(f"INCOMPLETE: {incomplete} attempted queries had errors/timeouts", file=sys.stderr)
         return 2
     return 0
 

@@ -15,6 +15,7 @@ module at call time.
 from __future__ import annotations
 
 import asyncio
+import os
 from collections.abc import AsyncGenerator, Mapping
 from datetime import UTC, datetime
 from typing import Any, cast
@@ -373,6 +374,77 @@ async def create_analysis(
     effective_llm_model = schema.llm_model or cfg.llm_model_for(effective_llm_provider)
     effective_embedding_model = cfg.embedding_model
 
+    # Resolve EFFECTIVE verification runtime: matches the active engine unless
+    # decoupled via explicit config, OR upgraded away from an unsafe tiny <=2.6B
+    # local generator when a non-tiny verifier for the same provider is ready.
+    raw_verif_provider = (
+        cfg._get("verification", "provider", required=False)
+        if hasattr(cfg, "_get")
+        else None
+    )
+    has_explicit_verifier = bool(
+        (
+            isinstance(raw_verif_provider, str)
+            and raw_verif_provider.strip()
+            and raw_verif_provider.strip().lower() != "auto"
+        )
+        or os.environ.get("VERIFICATION_MODEL")
+        or os.environ.get("GEMINI_VERIFICATION_MODEL")
+    )
+    if has_explicit_verifier:
+        effective_verification_provider = normalize_provider(
+            getattr(cfg, "verification_provider", None) or effective_llm_provider
+        )
+        verif_fn = getattr(cfg, "verification_model_for", None)
+        effective_verification_model = (
+            verif_fn(effective_verification_provider)
+            if callable(verif_fn)
+            else effective_llm_model
+        )
+    else:
+        effective_verification_provider = effective_llm_provider
+        effective_verification_model = effective_llm_model
+        if local_llm_mod.is_tiny_verifier_model(
+            effective_verification_model, effective_verification_provider
+        ):
+            verif_fn = getattr(cfg, "verification_model_for", None)
+            candidate_v_model = (
+                verif_fn(effective_verification_provider) if callable(verif_fn) else None
+            )
+            discovered_v = (
+                local_llm_mod.get_discovered_llms(effective_verification_provider)
+                if effective_verification_provider in local_llm_mod.LOCAL_LLM_PROVIDERS
+                else ()
+            )
+            if (
+                candidate_v_model
+                and candidate_v_model != effective_verification_model
+                and not local_llm_mod.is_tiny_verifier_model(
+                    candidate_v_model, effective_verification_provider
+                )
+                and (
+                    effective_verification_provider not in local_llm_mod.LOCAL_LLM_PROVIDERS
+                    or candidate_v_model in discovered_v
+                )
+            ):
+                logger.info(
+                    "Decoupled tiny generator from self-verification onto stronger verifier",
+                    provider=effective_verification_provider,
+                    generator_model=effective_llm_model,
+                    verifier_model=candidate_v_model,
+                )
+                effective_verification_model = candidate_v_model
+
+    self_verification_warning = local_llm_mod.is_tiny_verifier_model(
+        effective_verification_model, effective_verification_provider
+    )
+    if self_verification_warning:
+        logger.warning(
+            "Tiny local model assigned as claim verifier; self-verification risk elevated",
+            provider=effective_verification_provider,
+            model=effective_verification_model,
+        )
+
     # LOCAL-LLM PREFLIGHT: when the effective provider is a local inference
     # server, verify it answers in ~3s. Without this, a stopped ollama /
     # llama-server burns minutes of 120s timeouts across ~9 sequential calls
@@ -428,6 +500,9 @@ async def create_analysis(
             **cfg.as_snapshot(),
             "llm_provider": effective_llm_provider,
             "llm_model": effective_llm_model,
+            "verification_provider": effective_verification_provider,
+            "verification_model": effective_verification_model,
+            "self_verification_warning": self_verification_warning,
         },
         "web_search_enabled": schema.enable_web_search,
         "web_search_provider": schema.web_search_provider,
@@ -455,6 +530,8 @@ async def create_analysis(
         web_search_provider=schema.web_search_provider,
         llm_provider=effective_llm_provider,
         llm_model=effective_llm_model,
+        verification_provider=effective_verification_provider,
+        verification_model=effective_verification_model,
     )
 
     # Emit initial started trace event (best-effort after background task is queued)
@@ -566,6 +643,24 @@ async def get_analysis_trace(analysis_id_str: str, user_id_str: str) -> list[Tra
     return results
 
 
+async def _fetch_provenance(
+    analysis_id_str: str,
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]] | None]:
+    """Fetch bounded retrieval-rank and prompt-segment provenance on detail reads."""
+    doc = await _get_collection(Collections.ANALYSES).find_one(
+        {"_id": ObjectId(analysis_id_str)},
+        {"retrieval_rank_snapshot": 1, "segment_provenance": 1},
+    )
+    if not isinstance(doc, Mapping):
+        return None, None
+    rank_snap = doc.get("retrieval_rank_snapshot")
+    seg_prov = doc.get("segment_provenance")
+    return (
+        rank_snap if isinstance(rank_snap, dict) else None,
+        seg_prov if isinstance(seg_prov, list) else None,
+    )
+
+
 async def get_analysis_detail(analysis_id_str: str, user_id_str: str) -> dict[str, Any]:
     """Fetch analysis + claims + evidence + trace in one round trip.
 
@@ -574,16 +669,20 @@ async def get_analysis_detail(analysis_id_str: str, user_id_str: str) -> dict[st
     """
     svc = _ensure_svc()
     analysis = await svc.get_analysis(analysis_id_str, user_id_str)
-    claims, evidence, trace = await asyncio.gather(
+    claims, evidence, trace, provenance = await asyncio.gather(
         _fetch_claims(analysis_id_str),
         _fetch_evidence(analysis_id_str),
         _fetch_trace(analysis_id_str),
+        _fetch_provenance(analysis_id_str),
     )
+    rank_snap, seg_prov = provenance
     return {
         "analysis": analysis,
         "claims": claims,
         "evidence": evidence,
         "trace": trace,
+        "retrieval_rank_snapshot": rank_snap,
+        "segment_provenance": seg_prov,
     }
 
 
@@ -680,6 +779,8 @@ async def run_analysis_pipeline(
     web_search_provider: str = "both",
     llm_provider: str | None = None,
     llm_model: str | None = None,
+    verification_provider: str | None = None,
+    verification_model: str | None = None,
 ) -> None:
     """
     Execute RAG retrieval and generation pipeline in the background.
@@ -708,16 +809,23 @@ async def run_analysis_pipeline(
         # 1. Execute Agentic LangGraph workflow (retrieval, NLI verify, and recovery loop)
         from app.rag.agent.graph import execute_agentic_rag_flow
 
-        final_state = await execute_agentic_rag_flow(
-            analysis_id_str=analysis_id_str,
-            kb_id_str=kb_id_str,
-            query=query,
-            user_id_str=user_id_str,
-            web_search_enabled=web_search_enabled,
-            web_search_provider=web_search_provider,
-            llm_provider=llm_provider,
-            llm_model=llm_model,
-        )
+        flow_kwargs: dict[str, Any] = {
+            "analysis_id_str": analysis_id_str,
+            "kb_id_str": kb_id_str,
+            "query": query,
+            "user_id_str": user_id_str,
+            "web_search_enabled": web_search_enabled,
+            "web_search_provider": web_search_provider,
+            "llm_provider": llm_provider,
+            "llm_model": llm_model,
+        }
+        import inspect
+
+        if "verification_provider" in inspect.signature(execute_agentic_rag_flow).parameters:
+            flow_kwargs["verification_provider"] = verification_provider
+            flow_kwargs["verification_model"] = verification_model
+
+        final_state = await execute_agentic_rag_flow(**flow_kwargs)
 
         if final_state.get("diagnosis_type") in ("RETRIEVAL_OUTAGE", "GENERATION_ERROR"):
             diag_type = str(final_state.get("diagnosis_type"))
@@ -758,6 +866,8 @@ async def run_analysis_pipeline(
                             "type": diag_type,
                             "failures": outage_failures,
                         },
+                        "retrieval_rank_snapshot": final_state.get("retrieval_rank_snapshot"),
+                        "segment_provenance": [],
                         "updated_at": datetime.now(UTC),
                     }
                 },
@@ -776,7 +886,11 @@ async def run_analysis_pipeline(
         # Reconcile stored claims to the surviving verification round so
         # prior recovery attempts never leave duplicate or stale claims.
         kept_claims = final_state.get("claims") or []
-        kept_ids = [c.get("_id") for c in kept_claims if isinstance(c, dict) and c.get("_id") is not None]
+        kept_ids = [
+            c.get("_id")
+            for c in kept_claims
+            if isinstance(c, dict) and c.get("_id") is not None
+        ]
         if kept_ids:
             try:
                 claims_coll = _get_collection(Collections.CLAIMS)
@@ -817,6 +931,8 @@ async def run_analysis_pipeline(
                             "type": verdict.diagnosis_type.value,
                             "failures": verdict.diagnosis_failures,
                         },
+                        "retrieval_rank_snapshot": final_state.get("retrieval_rank_snapshot"),
+                        "segment_provenance": final_state.get("segment_provenance") or [],
                         "updated_at": datetime.now(UTC),
                     }
                 },
@@ -917,6 +1033,8 @@ async def run_analysis_pipeline(
                             "type": verdict.diagnosis_type.value,
                             "failures": verdict.diagnosis_failures,
                         },
+                        "retrieval_rank_snapshot": final_state.get("retrieval_rank_snapshot"),
+                        "segment_provenance": final_state.get("segment_provenance") or [],
                         "updated_at": datetime.now(UTC),
                     }
                 },

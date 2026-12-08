@@ -12,6 +12,7 @@ from typing import cast
 from app.config import get_model_config
 from app.observability.logging import get_logger
 from app.rag.agent.graph.state import AgentState
+from app.rag.generation.generator import build_segment_provenance
 from app.rag.verification.verifier import is_refusal_answer
 
 logger = get_logger(__name__)
@@ -66,6 +67,15 @@ async def generation_node(state: AgentState) -> AgentState:
         )
 
         state["answer"] = answer
+        state["segment_provenance"] = (
+            build_segment_provenance(
+                state.get("chunks") or [],
+                state.get("evidence_ids"),
+                provider=state.get("llm_provider"),
+            )
+            if answer and answer.strip() != "ABSTAIN"
+            else []
+        )
         return state
 
     fallback_state: AgentState = cast(

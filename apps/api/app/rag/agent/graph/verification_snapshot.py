@@ -48,6 +48,8 @@ def capture_verification_snapshot(state: AgentState) -> None:
         "diagnosis_failures": list(state.get("diagnosis_failures") or []),
         "answer": state.get("answer"),
         "claims": list(state.get("claims") or []),
+        "retrieval_rank_snapshot": state.get("retrieval_rank_snapshot"),
+        "segment_provenance": list(state.get("segment_provenance") or []),
     }
 
 
@@ -79,6 +81,10 @@ def restore_verification_snapshot(state: AgentState) -> bool:
     state["reliability_score"] = snapshot.get("reliability_score")
     state["answer"] = snapshot.get("answer")
     state["claims"] = list(snapshot.get("claims") or [])
+    if snapshot.get("retrieval_rank_snapshot") is not None:
+        state["retrieval_rank_snapshot"] = snapshot.get("retrieval_rank_snapshot")
+    if "segment_provenance" in snapshot:
+        state["segment_provenance"] = list(snapshot.get("segment_provenance") or [])
 
     # A terminal recovery diagnosis describes why the run stopped; it survives.
     if state.get("diagnosis_type") not in _TERMINAL_RECOVERY_DIAGNOSES:

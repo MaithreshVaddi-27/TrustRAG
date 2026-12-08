@@ -44,6 +44,7 @@ from app.rag.generation.prompt import (
     strip_query_injection_directives,
 )
 from app.rag.generation.runtime import (
+    build_segment_provenance,
     generate_grounded_answer,
 )
 
@@ -52,6 +53,7 @@ __all__ = [
     "GROUNDING_SYSTEM_PROMPT_SMALL",
     "_grounding_prompt",
     "_invoke_kwargs_for_provider",
+    "build_segment_provenance",
     "calculate_dynamic_num_ctx",
     "encode_tokens",
     "extract_citations",

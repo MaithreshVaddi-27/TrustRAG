@@ -35,6 +35,8 @@ class AgentState(TypedDict):
     chunks: list[dict[str, Any]]
     evidence_ids: list[ObjectId]
     claims: list[dict[str, Any]]
+    retrieval_rank_snapshot: dict[str, Any] | None
+    segment_provenance: list[dict[str, Any]]
     attempts: int
     verdict_status: str  # "PASS" | "FAIL"
     recovery_strategy: str | None  # "query_rewrite" | "re_retrieve" | "regenerate" | None
@@ -45,6 +47,8 @@ class AgentState(TypedDict):
     web_search_provider: str  # accepted for API compat; grounding is Tavily-only
     llm_provider: str | None
     llm_model: str | None
+    verification_provider: str | None
+    verification_model: str | None
     node_errors: list[dict[str, Any]]
     # Recovery budget tracking
     recovery_tokens_used: int
@@ -78,6 +82,8 @@ def initial_state(
     web_search_provider: str = "both",
     llm_provider: str | None = None,
     llm_model: str | None = None,
+    verification_provider: str | None = None,
+    verification_model: str | None = None,
     analysis_deadline_monotonic: float | None = None,
 ) -> AgentState:
     """Build a fresh AgentState for a new analysis run."""
@@ -91,6 +97,8 @@ def initial_state(
         chunks=[],
         evidence_ids=[],
         claims=[],
+        retrieval_rank_snapshot=None,
+        segment_provenance=[],
         attempts=0,
         verdict_status="FAIL",
         recovery_strategy=None,
@@ -101,6 +109,8 @@ def initial_state(
         web_search_provider=web_search_provider,
         llm_provider=llm_provider,
         llm_model=llm_model,
+        verification_provider=verification_provider,
+        verification_model=verification_model,
         node_errors=[],
         recovery_tokens_used=0,
         recovery_latency_ms=0,

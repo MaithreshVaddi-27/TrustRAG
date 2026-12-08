@@ -38,7 +38,51 @@ from app.security.exceptions import ConfigurationError
 
 logger = get_logger(__name__)
 
-__all__ = ["generate_grounded_answer"]
+__all__ = ["build_segment_provenance", "generate_grounded_answer"]
+
+
+def build_segment_provenance(
+    chunks: list[dict[str, Any]],
+    evidence_ids: list[Any] | None = None,
+    max_chars: int | None = None,
+    provider: str | None = None,
+) -> list[dict[str, Any]]:
+    """Resolve exact 1-based ``[Segment N]`` -> chunk identity mapping used by generation."""
+    if not chunks:
+        return []
+    _, chunk_indices = format_context_with_chunk_indices(
+        chunks, max_chars=max_chars, provider=provider
+    )
+    provenance: list[dict[str, Any]] = []
+    for seg_num, chunk_idx in enumerate(chunk_indices, start=1):
+        c = chunks[chunk_idx]
+        eff_from = c.get("effective_from")
+        eff_from_str = eff_from.isoformat() if hasattr(eff_from, "isoformat") else eff_from
+        version_id = (
+            c.get("document_version")
+            or c.get("version_id")
+            or eff_from_str
+            or c.get("content_hash")
+            or (str(c["document_id"]) if c.get("document_id") else None)
+        )
+        ev_id = (
+            str(evidence_ids[chunk_idx])
+            if evidence_ids and 0 <= chunk_idx < len(evidence_ids)
+            else None
+        )
+        provenance.append(
+            {
+                "segment": seg_num,
+                "chunk_index": c.get("chunk_index", chunk_idx),
+                "chunk_id": str(c.get("chunk_id") or c.get("_id") or ""),
+                "document_id": str(c["document_id"]) if c.get("document_id") else None,
+                "filename": c.get("filename"),
+                "version_id": str(version_id) if version_id else None,
+                "evidence_id": ev_id,
+                "text": c.get("text") or "",
+            }
+        )
+    return provenance
 
 
 async def generate_grounded_answer(

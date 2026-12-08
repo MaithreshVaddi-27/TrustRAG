@@ -280,3 +280,39 @@ def test_strip_citation_markers_leaves_bracketless_prose():
     cleaned = strip_citation_markers(text)
     assert "Segment 2 states" in cleaned
     assert "[Segment 3]" not in cleaned
+
+
+def test_build_segment_provenance_preserves_score_order_and_identity():
+    from bson import ObjectId
+
+    from app.rag.generation.generator import build_segment_provenance
+
+    ev_a = ObjectId()
+    ev_b = ObjectId()
+    chunks = [
+        {
+            "chunk_id": "c-low",
+            "document_id": "doc-low",
+            "filename": "old.txt",
+            "version_id": "2025",
+            "chunk_index": 0,
+            "rrf_score": 0.1,
+            "text": "Default token lifetime: 14 days.",
+        },
+        {
+            "chunk_id": "c-high",
+            "document_id": "doc-high",
+            "filename": "current.txt",
+            "version_id": "2026",
+            "chunk_index": 1,
+            "rrf_score": 0.9,
+            "text": "Default token lifetime: 30 days.",
+        },
+    ]
+    prov = build_segment_provenance(chunks, [ev_a, ev_b])
+    assert [p["segment"] for p in prov] == [1, 2]
+    assert prov[0]["chunk_id"] == "c-high"
+    assert prov[0]["evidence_id"] == str(ev_b)
+    assert prov[0]["version_id"] == "2026"
+    assert prov[1]["chunk_id"] == "c-low"
+    assert prov[1]["evidence_id"] == str(ev_a)

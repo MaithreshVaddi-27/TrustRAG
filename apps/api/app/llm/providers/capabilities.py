@@ -20,6 +20,7 @@ __all__ = [
     "_is_embedding_model_name",
     "is_reasoning_model",
     "is_small_model",
+    "is_tiny_verifier_model",
     "local_cap_kwargs",
     "verification_cap_kwargs",
 ]
@@ -73,6 +74,11 @@ _SMALL_MODEL_FAMILIES = ("tiny", "smol", "micro", "minicpm", "lapce")
 _NEVER_SMALL_PROVIDERS = ("gemini", "google_genai", "google")
 
 
+_TINY_VERIFIER_SIZE_RE = re.compile(
+    r"(?<![0-9.])(?:0\.5|1(?:\.[0-9])?|2(?:\.[0-6])?)b(?![0-9])", re.IGNORECASE
+)
+
+
 def is_small_model(model: str | None, provider: str | None = None) -> bool:
     """True for ≤3B-class models that need the compact prompt + two-step path."""
     if (provider or "").strip().lower() in _NEVER_SMALL_PROVIDERS:
@@ -81,6 +87,18 @@ def is_small_model(model: str | None, provider: str | None = None) -> bool:
     if not name:
         return False
     if _SMALL_MODEL_SIZE_RE.search(name):
+        return True
+    return any(fam in name for fam in _SMALL_MODEL_FAMILIES)
+
+
+def is_tiny_verifier_model(model: str | None, provider: str | None = None) -> bool:
+    """True for <=2.6B / tiny models unsafe to self-verify without decoupling."""
+    if isinstance(provider, str) and provider.strip().lower() in _NEVER_SMALL_PROVIDERS:
+        return False
+    if not isinstance(model, str) or not model:
+        return False
+    name = model.lower()
+    if _TINY_VERIFIER_SIZE_RE.search(name):
         return True
     return any(fam in name for fam in _SMALL_MODEL_FAMILIES)
 

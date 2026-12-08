@@ -1006,3 +1006,93 @@ async def test_create_analysis_queues_task_even_if_started_trace_fails(mock_kb_d
     assert res.status == "pending"
     assert len(bg.tasks) == 1
     assert bg.tasks[0].func is svc.run_analysis_pipeline
+
+
+@pytest.mark.asyncio
+async def test_create_analysis_decouples_tiny_generator_and_records_runtime_verifier(
+    mock_kb_doc, monkeypatch
+):
+    """Tiny <=2.6B local generator decouples verification onto stronger local verifier."""
+    from fastapi import BackgroundTasks
+
+    from app.api.v1.schemas.analysis import AnalysisCreate
+    from app.api.v1.schemas.kb import KBResponse
+    from app.services import analysis_service as svc
+
+    kb_id = str(mock_kb_doc["_id"])
+    user_id = str(mock_kb_doc["user_id"])
+    inserted_id = ObjectId()
+    saved_docs: list[dict] = []
+
+    async def _insert(doc):
+        saved_docs.append(doc)
+        return MagicMock(inserted_id=inserted_id)
+
+    analyses_coll = MagicMock()
+    analyses_coll.insert_one = AsyncMock(side_effect=_insert)
+
+    monkeypatch.setattr(svc, "get_collection", lambda _name: analyses_coll)
+    monkeypatch.setattr(
+        svc,
+        "get_kb",
+        AsyncMock(
+            return_value=KBResponse(
+                id=kb_id,
+                user_id=user_id,
+                name="Test KB",
+                description="",
+                embedding_model="BAAI/bge-small-en-v1.5",
+                document_count=1,
+                created_at=mock_kb_doc["created_at"],
+            )
+        ),
+    )
+    monkeypatch.setattr(svc, "add_trace_event", AsyncMock())
+    monkeypatch.setattr(
+        "app.config.get_model_config",
+        lambda: MagicMock(
+            max_input_tokens=8192,
+            llm_provider="mlx",
+            llm_model="mlx-community/Llama-3.2-3B-Instruct-4bit",
+            llm_model_for=lambda _p: "mlx-community/Llama-3.2-3B-Instruct-4bit",
+            verification_provider="mlx",
+            verification_model_for=lambda _p: "mlx-community/Llama-3.2-3B-Instruct-4bit",
+            deep_reasoning_mode=False,
+            deep_reasoning_model="qwen3:1.7b",
+            embedding_model="BAAI/bge-small-en-v1.5",
+            supported_gemini_models=["gemini-3.5-flash-lite"],
+            providers={},
+            _get=lambda _s, _k, required=False: "auto",
+            as_snapshot=lambda: {"verification_provider": "ollama", "verification_model": "stale"},
+        ),
+    )
+    monkeypatch.setattr(
+        "app.llm.local_llm.get_discovered_llms",
+        lambda _p: [
+            "mlx-community/Llama-3.2-1B-Instruct-4bit",
+            "mlx-community/Llama-3.2-3B-Instruct-4bit",
+        ],
+    )
+    monkeypatch.setattr(
+        "app.llm.local_llm.probe_local_llm_server",
+        AsyncMock(return_value=None),
+    )
+
+    bg = BackgroundTasks()
+    await svc.create_analysis(
+        AnalysisCreate(
+            knowledge_base_id=kb_id,
+            query="What is the retention window?",
+            llm_provider="mlx",
+            llm_model="mlx-community/Llama-3.2-1B-Instruct-4bit",
+        ),
+        user_id,
+        bg,
+    )
+
+    snap = saved_docs[0]["config_snapshot"]
+    assert snap["llm_model"] == "mlx-community/Llama-3.2-1B-Instruct-4bit"
+    assert snap["verification_provider"] == "mlx"
+    assert snap["verification_model"] == "mlx-community/Llama-3.2-3B-Instruct-4bit"
+    assert snap["self_verification_warning"] is False
+    assert bg.tasks[0].kwargs["verification_model"] == "mlx-community/Llama-3.2-3B-Instruct-4bit"

@@ -44,6 +44,8 @@ async def execute_agentic_rag_flow(
     web_search_provider: str = "both",
     llm_provider: str | None = None,
     llm_model: str | None = None,
+    verification_provider: str | None = None,
+    verification_model: str | None = None,
     analysis_deadline_monotonic: float | None = None,
 ) -> AgentState:
     """Compile and execute the full agent graph pipeline."""
@@ -66,6 +68,8 @@ async def execute_agentic_rag_flow(
         web_search_provider=web_search_provider,
         llm_provider=llm_provider,
         llm_model=llm_model,
+        verification_provider=verification_provider,
+        verification_model=verification_model,
         analysis_deadline_monotonic=analysis_deadline_monotonic,
     )
 

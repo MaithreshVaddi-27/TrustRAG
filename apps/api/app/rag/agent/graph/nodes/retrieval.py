@@ -42,6 +42,48 @@ def _get_self_heal_lock(kb_id: str) -> asyncio.Lock:
     return lock
 
 
+def _build_retrieval_rank_snapshot(
+    state: AgentState, ranked_chunks: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Build bounded pre-integrity reranked KB candidate provenance."""
+    attempt_num = int(state.get("attempts", 0))
+    attempt_id = "initial" if attempt_num == 0 else f"retry_{attempt_num}"
+    candidates_payload: list[dict[str, Any]] = []
+    for idx, c in enumerate(ranked_chunks[:20], start=1):
+        eff_from = c.get("effective_from")
+        eff_from_str = eff_from.isoformat() if hasattr(eff_from, "isoformat") else eff_from
+        version_id = (
+            c.get("document_version")
+            or c.get("version_id")
+            or eff_from_str
+            or c.get("content_hash")
+            or (str(c["document_id"]) if c.get("document_id") else None)
+        )
+        candidates_payload.append(
+            {
+                "rank": idx,
+                "chunk_id": str(c.get("chunk_id") or c.get("_id") or ""),
+                "document_id": str(c["document_id"]) if c.get("document_id") else None,
+                "filename": c.get("filename"),
+                "version_id": str(version_id) if version_id else None,
+                "chunk_index": c.get("chunk_index"),
+                "score": (
+                    c.get("rerank_score")
+                    if c.get("rerank_score") is not None
+                    else c.get("rrf_score")
+                ),
+                "text": c.get("text") or "",
+            }
+        )
+    return {
+        "stage": "reranked_kb_pre_integrity",
+        "attempt_id": attempt_id,
+        "corpus_id": state["kb_id"],
+        "empty": len(candidates_payload) == 0,
+        "candidates": candidates_payload,
+    }
+
+
 async def retrieval_node(state: AgentState) -> AgentState:
     """Execute hybrid retrieval, evidence integrity audit, and evidence persistence."""
     cfg = get_model_config()
@@ -338,6 +380,7 @@ async def retrieval_node(state: AgentState) -> AgentState:
                         state["chunks"] = []
                         state["evidence_ids"] = []
                         state["claims"] = []
+                        state["retrieval_rank_snapshot"] = _build_retrieval_rank_snapshot(state, [])
                         state["verdict_status"] = "PASS"
                         state["reliability_score"] = 0.0
                         state["diagnosis_type"] = "RETRIEVAL_FAILURE"
@@ -371,6 +414,7 @@ async def retrieval_node(state: AgentState) -> AgentState:
         top_chunks = await _graph_mod.rerank_candidate_chunks(
             state["current_query"], candidates, max_context_override=max_context_override
         )
+        state["retrieval_rank_snapshot"] = _build_retrieval_rank_snapshot(state, top_chunks)
 
         # 3. Evidence Integrity Audit
         audited_chunks = await _graph_mod.audit_evidence_integrity(top_chunks)

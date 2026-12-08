@@ -22,7 +22,10 @@ from __future__ import annotations
 
 from app.llm.model_registry import get_verification_model
 from app.persistence import mongodb as _mongodb
-from app.rag.verification.coercion import _normalize_verdict_value
+from app.rag.verification.coercion import (
+    _normalize_verdict_value,
+    reconcile_verdict_with_explanation,
+)
 from app.rag.verification.meta import (
     _PREDICATE_VERBS,
     _filter_degenerate_claims,
@@ -125,5 +128,6 @@ __all__ = [
     "get_nli_metrics",
     "get_verification_model",
     "is_refusal_answer",
+    "reconcile_verdict_with_explanation",
     "verify_claim_nli",
 ]

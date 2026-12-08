@@ -27,6 +27,7 @@ from app.persistence.mongodb import Collections
 from app.persistence.mongodb import get_collection as _mongodb_get_collection
 from app.rag.generation.context import extract_citations
 from app.rag.generation.generator import format_context_with_chunk_indices
+from app.rag.verification.coercion import reconcile_verdict_with_explanation
 from app.rag.verification.meta import (
     _filter_degenerate_claims,
     _fused_claims_cover_answer,
@@ -486,7 +487,10 @@ async def execute_claim_verification(
             if extra_id not in supporting_evidence_ids:
                 supporting_evidence_ids.append(extra_id)
 
-        state = nli_res.get("verdict", "NEUTRAL")
+        state = reconcile_verdict_with_explanation(
+            nli_res.get("verdict", "NEUTRAL"),
+            nli_res.get("explanation", ""),
+        )
         explanation = nli_res.get("explanation", "")
         if state in ("SUPPORTED", "CONTRADICTED") and not supporting_evidence_ids:
             # A generator citation is not a substitute for the verifier's evidence.
