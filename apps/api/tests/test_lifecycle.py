@@ -12,9 +12,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from bson import ObjectId
 from fastapi.testclient import TestClient
+from qdrant_client.http import models
 
 from app.api.deps import get_current_user
 from app.main import app
+from app.rag.ingestion.pipeline import hashlib_qdrant_id
+from app.services.kb_service import _snapshot_manifest
 
 client = TestClient(app)
 
@@ -57,6 +60,44 @@ def _kb_doc(kb_id: str, **overrides):
     return doc
 
 
+@pytest.mark.parametrize("source", ["pending", "processing", "too_many_documents", "too_many_chunks"])
+def test_snapshot_rejects_ineligible_source_before_copy(source):
+    coll = MagicMock()
+    coll.find_one = AsyncMock(return_value=_kb_doc(KB_ID))
+    coll.insert_one = AsyncMock()
+    docs = [{"ingestion_status": source}] if source in {"pending", "processing"} else []
+    if source == "too_many_documents":
+        docs = [{"ingestion_status": "completed"}] * 10_001
+    chunks = [{}] * 10_001 if source == "too_many_chunks" else []
+    coll.find.side_effect = [_FakeCursor(docs), _FakeCursor(chunks)]
+
+    with patch("app.services.kb_service.get_collection", return_value=coll):
+        response = client.post(f"/api/v1/knowledge-bases/{KB_ID}/snapshots")
+
+    assert response.status_code == 409
+    coll.insert_one.assert_not_awaited()
+
+
+def test_snapshot_vector_outage_does_not_mark_copy_complete():
+    coll = MagicMock()
+    coll.find_one = AsyncMock(return_value=_kb_doc(KB_ID))
+    coll.insert_one = AsyncMock(return_value=MagicMock(inserted_id=ObjectId(SNAP_ID)))
+    coll.update_one = AsyncMock()
+    coll.find.return_value = _FakeCursor([])
+    qdrant = MagicMock()
+    qdrant.collection_exists = AsyncMock(side_effect=RuntimeError("store unavailable"))
+
+    with (
+        patch("app.services.kb_service.get_collection", return_value=coll),
+        patch("app.services.kb_service.get_qdrant_client", return_value=qdrant),
+    ):
+        response = client.post(f"/api/v1/knowledge-bases/{KB_ID}/snapshots")
+
+    assert response.status_code == 503
+    assert "snapshot_manifest" not in coll.insert_one.await_args.args[0]
+    coll.update_one.assert_not_awaited()
+
+
 # ── Routes ───────────────────────────────────────────────────────────────────
 
 
@@ -64,17 +105,10 @@ def _kb_doc(kb_id: str, **overrides):
 @patch("app.persistence.mongodb.create_indexes")
 def test_snapshot_route_end_to_end_shape(mock_create_indexes, mock_connect, mock_user_doc):
     """POST /knowledge-bases/{id}/snapshots → 201 with the snapshot KB payload."""
-    snap_doc = _kb_doc(SNAP_ID, is_snapshot=True, parent_kb_id=ObjectId(KB_ID))
     mock_collection = MagicMock()
-    mock_collection.find_one = AsyncMock(
-        side_effect=[
-            _kb_doc(KB_ID),  # get_kb ownership check
-            _kb_doc(KB_ID),  # current_kb fetch
-            snap_doc,  # (unused by create path, guards ordering)
-        ]
-    )
+    mock_collection.find_one = AsyncMock(return_value=_kb_doc(KB_ID))
     mock_collection.insert_one = AsyncMock(return_value=MagicMock(inserted_id=ObjectId(SNAP_ID)))
-    mock_collection.update_one = AsyncMock()
+    mock_collection.update_one = AsyncMock(return_value=MagicMock(matched_count=1))
     mock_collection.count_documents = AsyncMock(return_value=0)
 
     mock_collection.find = MagicMock(side_effect=lambda *a, **k: _FakeCursor([]))
@@ -98,28 +132,49 @@ class _FakeCursor:
         self._rows = rows
 
     async def to_list(self, n):
-        return self._rows
+        return self._rows[:n]
+
+
+def _completed_target(coll, qdrant, *, empty=False):
+    doc_id = ObjectId()
+    docs = [] if empty else [{"_id": doc_id, "ingestion_status": "completed"}]
+    chunks = [] if empty else [{"document_id": doc_id, "chunk_index": 0}]
+    refs = {} if empty else {(str(doc_id), 0): None}
+    manifest = _snapshot_manifest([str(doc["_id"]) for doc in docs], refs)
+    snapshot = _kb_doc(
+        SNAP_ID, is_snapshot=True, parent_kb_id=ObjectId(KB_ID), snapshot_manifest=manifest
+    )
+    coll.find_one = AsyncMock(side_effect=[_kb_doc(KB_ID), snapshot])
+    coll.find = MagicMock(side_effect=[_FakeCursor(docs), _FakeCursor(chunks)])
+    qdrant.collection_exists = AsyncMock(return_value=not empty)
+    qdrant.count = AsyncMock(return_value=MagicMock(count=len(chunks)))
+    qdrant.scroll = AsyncMock(return_value=([] if empty else [_point(SNAP_ID, doc_id)], None))
+    return manifest
+
+
+def _point(kb_id, doc_id, *, index=0, ref=None):
+    return MagicMock(
+        id=hashlib_qdrant_id(str(doc_id), index),
+        payload={
+            "knowledge_base_id": kb_id, "document_id": str(doc_id),
+            "chunk_index": index, "page_image_ref": ref,
+        },
+        vector={"dense": [0.1]},
+    )
 
 
 @patch("app.persistence.mongodb.connect_db")
 @patch("app.persistence.mongodb.create_indexes")
 def test_rollback_route_returns_new_live_id(mock_create_indexes, mock_connect):
     """POST /knowledge-bases/{id}/rollback/{snap} → 200; id CHANGES to the snapshot's."""
-    live_doc = _kb_doc(KB_ID)
-    snap_doc = _kb_doc(SNAP_ID, is_snapshot=True, parent_kb_id=ObjectId(KB_ID))
-    promoted_doc = _kb_doc(SNAP_ID, is_snapshot=False, parent_kb_id=None)
-
     mock_collection = MagicMock()
-    mock_collection.find_one = AsyncMock(side_effect=[live_doc, snap_doc, promoted_doc])
-    mock_collection.count_documents = AsyncMock(return_value=0)
     mock_collection.delete_many = AsyncMock()
     mock_collection.delete_one = AsyncMock()
     mock_collection.update_one = AsyncMock(return_value=MagicMock(matched_count=1))
 
     mock_qdrant = MagicMock()
-    mock_qdrant.collection_exists = AsyncMock(return_value=True)
     mock_qdrant.delete_collection = AsyncMock()
-    mock_qdrant.count = AsyncMock(return_value=MagicMock(count=5))
+    _completed_target(mock_collection, mock_qdrant)
 
     with (
         patch("app.services.kb_service.get_collection", return_value=mock_collection),
@@ -155,6 +210,51 @@ def test_rollback_route_rejects_foreign_snapshot_with_409(mock_create_indexes, m
         assert response.status_code == 409
 
 
+@pytest.mark.parametrize("damage", ["unverified", "missing_vector", "wrong_vector", "missing_image"])
+def test_rollback_rejects_unverified_or_partial_snapshot(damage, tmp_path, monkeypatch):
+    monkeypatch.setenv("PAGE_IMAGES_DIR", str(tmp_path))
+    coll = MagicMock()
+    coll.update_one = AsyncMock(return_value=MagicMock(matched_count=1))
+    coll.delete_many = AsyncMock()
+    coll.delete_one = AsyncMock()
+    qdrant = MagicMock()
+    doc_id = ObjectId()
+    image_ref = f"{SNAP_ID}/{doc_id}/1.png" if damage == "missing_image" else None
+    refs = {(str(doc_id), 0): image_ref, (str(doc_id), 1): None}
+    snapshot = _kb_doc(SNAP_ID, is_snapshot=True, parent_kb_id=ObjectId(KB_ID))
+    if damage != "unverified":
+        snapshot["snapshot_manifest"] = _snapshot_manifest([str(doc_id)], refs)
+    coll.find_one = AsyncMock(side_effect=[_kb_doc(KB_ID), snapshot])
+    coll.find = MagicMock(side_effect=[
+        _FakeCursor([{"_id": doc_id, "ingestion_status": "completed"}]),
+        _FakeCursor([
+            {"document_id": doc_id, "chunk_index": i, "page_image_ref": ref}
+            for (_, i), ref in refs.items()
+        ]),
+    ])
+    qdrant.collection_exists = AsyncMock(return_value=True)
+    qdrant.count = AsyncMock(return_value=MagicMock(count=1 if damage == "missing_vector" else 2))
+    qdrant.scroll = AsyncMock(return_value=(
+        [_point(SNAP_ID, doc_id, ref=image_ref),
+         _point(SNAP_ID, doc_id, index=2 if damage == "wrong_vector" else 1)], None
+    ))
+
+    with (
+        patch("app.services.kb_service.get_collection", return_value=coll),
+        patch("app.services.kb_service.get_qdrant_client", return_value=qdrant),
+        patch("app.services.kb_service.delete_kb_collection", AsyncMock()) as drop_vectors,
+        patch("app.services.kb_service.page_images_mod.delete_kb_page_images") as purge_images,
+    ):
+        response = client.post(f"/api/v1/knowledge-bases/{KB_ID}/rollback/{SNAP_ID}")
+
+    assert response.status_code == 409
+    coll.update_one.assert_not_awaited()
+    coll.delete_many.assert_not_awaited()
+    coll.delete_one.assert_not_awaited()
+    drop_vectors.assert_not_awaited()
+    purge_images.assert_not_called()
+
+
 # ── Service: empty-snapshot guard ────────────────────────────────────────────
 
 
@@ -163,15 +263,10 @@ async def test_rollback_refuses_snapshot_without_vectors():
     """Pre-vector-copy snapshots roll back to an empty KB → 409, not silent loss."""
     from app.services import kb_service
 
-    live_doc = _kb_doc(KB_ID)
-    snap_doc = _kb_doc(SNAP_ID, is_snapshot=True, parent_kb_id=ObjectId(KB_ID))
     mock_collection = MagicMock()
-    mock_collection.find_one = AsyncMock(side_effect=[live_doc, snap_doc])
-    # Snapshot holds Mongo chunks (2) but ZERO Qdrant points.
-    mock_collection.count_documents = AsyncMock(return_value=2)
     mock_qdrant = MagicMock()
-    mock_qdrant.collection_exists = AsyncMock(return_value=True)
-    mock_qdrant.count = AsyncMock(return_value=MagicMock(count=0))
+    _completed_target(mock_collection, mock_qdrant)
+    mock_qdrant.count.return_value = MagicMock(count=0)
 
     with (
         patch.object(kb_service, "get_collection", return_value=mock_collection),
@@ -179,7 +274,7 @@ async def test_rollback_refuses_snapshot_without_vectors():
     ):
         from app.security.exceptions import ConflictError
 
-        with pytest.raises(ConflictError, match="no searchable vectors"):
+        with pytest.raises(ConflictError, match="vector count does not match"):
             await kb_service.rollback_kb_to_snapshot(KB_ID, SNAP_ID, USER_ID)
 
 
@@ -192,20 +287,11 @@ async def test_rollback_does_not_delete_live_data_until_snapshot_is_promoted(fai
     from app.services import kb_service
 
     coll = MagicMock()
-    coll.find_one = AsyncMock(
-        side_effect=[
-            _kb_doc(KB_ID),
-            _kb_doc(SNAP_ID, is_snapshot=True, parent_kb_id=ObjectId(KB_ID)),
-            _kb_doc(SNAP_ID),
-        ]
-    )
-    coll.count_documents = AsyncMock(return_value=1)
     coll.delete_many = AsyncMock()
     coll.delete_one = AsyncMock()
     coll.update_one = AsyncMock(return_value=MagicMock(matched_count=0))
     qdrant = MagicMock()
-    qdrant.collection_exists = AsyncMock(return_value=True)
-    qdrant.count = AsyncMock(return_value=MagicMock(count=1))
+    manifest = _completed_target(coll, qdrant)
 
     if failure == "vector_exists":
         qdrant.collection_exists.side_effect = TimeoutError("vector existence check timed out")
@@ -240,25 +326,19 @@ async def test_rollback_does_not_delete_live_data_until_snapshot_is_promoted(fai
             "user_id": ObjectId(USER_ID),
             "is_snapshot": True,
             "parent_kb_id": ObjectId(KB_ID),
+            "snapshot_manifest": manifest,
         }
 
 
 @pytest.mark.parametrize("chunk_count", [0, 1])
 def test_rollback_distinguishes_empty_snapshot_from_missing_vectors(chunk_count):
     coll = MagicMock()
-    coll.find_one = AsyncMock(
-        side_effect=[
-            _kb_doc(KB_ID),
-            _kb_doc(SNAP_ID, is_snapshot=True, parent_kb_id=ObjectId(KB_ID)),
-            _kb_doc(SNAP_ID),
-        ]
-    )
-    coll.count_documents = AsyncMock(side_effect=[1, 0, chunk_count, 0])
     coll.update_one = AsyncMock(return_value=MagicMock(matched_count=1))
     coll.delete_many = AsyncMock()
     coll.delete_one = AsyncMock()
     qdrant = MagicMock()
-    qdrant.collection_exists = AsyncMock(return_value=False)
+    _completed_target(coll, qdrant, empty=not chunk_count)
+    qdrant.collection_exists.return_value = False
     qdrant.count = AsyncMock(side_effect=ValueError("collection does not exist"))
 
     with (
@@ -285,19 +365,11 @@ def test_rollback_route_reports_cleanup_failure_after_promotion():
     from app.security.exceptions import VectorStoreError
 
     coll = MagicMock()
-    coll.find_one = AsyncMock(
-        side_effect=[
-            _kb_doc(KB_ID),
-            _kb_doc(SNAP_ID, is_snapshot=True, parent_kb_id=ObjectId(KB_ID)),
-        ]
-    )
-    coll.count_documents = AsyncMock(return_value=1)
     coll.update_one = AsyncMock(return_value=MagicMock(matched_count=1))
     coll.delete_many = AsyncMock()
     coll.delete_one = AsyncMock()
     qdrant = MagicMock()
-    qdrant.collection_exists = AsyncMock(return_value=True)
-    qdrant.count = AsyncMock(return_value=MagicMock(count=1))
+    _completed_target(coll, qdrant)
 
     async def fail_drop(kb_id):
         assert kb_id == KB_ID
@@ -354,6 +426,7 @@ async def test_snapshot_of_restored_kb_copies_documents_and_chunks():
     kb = MagicMock()
     kb.find_one = AsyncMock(return_value=_kb_doc(KB_ID))
     kb.insert_one = AsyncMock(return_value=MagicMock(inserted_id=ObjectId(SNAP_ID)))
+    kb.update_one = AsyncMock(return_value=MagicMock(matched_count=1))
     docs = MagicMock()
     docs.count_documents = AsyncMock(return_value=1)
     docs.find.side_effect = lambda query: find_rows(restored_doc, query)
@@ -381,7 +454,8 @@ async def test_snapshot_of_restored_kb_copies_documents_and_chunks():
     assert copied_chunk["document_id"] == copied_doc["_id"]
     assert copied_doc["knowledge_base_id"] == copied_chunk["knowledge_base_id"] == ObjectId(SNAP_ID)
     copy_vectors.assert_awaited_once_with(
-        KB_ID, SNAP_ID, {str(restored_doc["_id"]): str(copied_doc["_id"])}
+        KB_ID, SNAP_ID, {str(restored_doc["_id"]): str(copied_doc["_id"])},
+        {(str(restored_doc["_id"]), 0): None},
     )
 
 
@@ -435,13 +509,10 @@ async def test_snapshot_chunk_copies_keep_ocr_provenance():
 
     mock_collection.insert_one = AsyncMock(side_effect=capture_insert)
     mock_collection.insert_many = AsyncMock(side_effect=capture_insert_many)
-    mock_collection.update_one = AsyncMock()
-    mock_qdrant = MagicMock()
-    mock_qdrant.collection_exists = AsyncMock(return_value=False)
-
+    mock_collection.update_one = AsyncMock(return_value=MagicMock(matched_count=1))
     with (
         patch.object(kb_service, "get_collection", return_value=mock_collection),
-        patch.object(kb_service, "get_qdrant_client", return_value=mock_qdrant),
+        patch.object(kb_service, "_copy_kb_vectors", AsyncMock()),
     ):
         await kb_service.create_kb_snapshot(KB_ID, USER_ID, version="1.1")
 
@@ -496,13 +567,14 @@ async def test_delete_document_purges_qdrant_points_by_document_id():
 
 
 @pytest.mark.asyncio
-async def test_snapshot_copies_page_images_with_remapped_refs():
-    """Snapshot chunk copies carry page_image_ref pointing at COPIED files."""
-    import os
-
+async def test_snapshot_copies_page_images_with_remapped_refs(tmp_path, monkeypatch):
+    """Both stores reference the same copied file under the new document ID."""
+    from app.rag.ingestion import page_images
     from app.services import kb_service
 
+    monkeypatch.setenv("PAGE_IMAGES_DIR", str(tmp_path))
     live_doc_id = "64ee39d09c6292376e191999"
+    source_ref = page_images.save_page_image(KB_ID, live_doc_id, 2, b"synthetic PNG bytes")
     live_doc = _kb_doc(KB_ID)
     img_chunk = {
         "_id": ObjectId(),
@@ -517,7 +589,7 @@ async def test_snapshot_copies_page_images_with_remapped_refs():
         "text_hash": "abc",
         "ocr_used": True,
         "ocr_confidence": 0.87,
-        "page_image_ref": os.path.join(KB_ID, live_doc_id, "p2.png"),
+        "page_image_ref": source_ref,
     }
     live_text_doc = {
         "_id": img_chunk["document_id"],
@@ -546,21 +618,27 @@ async def test_snapshot_copies_page_images_with_remapped_refs():
 
     mock_collection.insert_one = AsyncMock(side_effect=capture_insert)
     mock_collection.insert_many = AsyncMock(side_effect=capture_insert_many)
-    mock_collection.update_one = AsyncMock()
+    mock_collection.update_one = AsyncMock(return_value=MagicMock(matched_count=1))
     mock_qdrant = MagicMock()
-    mock_qdrant.collection_exists = AsyncMock(return_value=False)
+    mock_qdrant.collection_exists = AsyncMock(return_value=True)
+    mock_qdrant.scroll = AsyncMock(return_value=([_point(KB_ID, live_doc_id, ref=source_ref)], None))
+    mock_qdrant.upsert = AsyncMock(return_value=MagicMock(status=models.UpdateStatus.COMPLETED))
 
     with (
         patch.object(kb_service, "get_collection", return_value=mock_collection),
         patch.object(kb_service, "get_qdrant_client", return_value=mock_qdrant),
-        patch("app.rag.ingestion.page_images.copy_page_image", return_value="NEWREF") as mock_copy,
+        patch("app.persistence.qdrant.init_kb_collection", AsyncMock()),
     ):
-        await kb_service.create_kb_snapshot(KB_ID, USER_ID, version="1.1")
+        result = await kb_service.create_kb_snapshot(KB_ID, USER_ID, version="1.1")
 
-    mock_copy.assert_called_once()
-    chunk_copies = [d for d in inserted if d.get("text") == "scanned record text"]
-    assert len(chunk_copies) == 1
-    assert chunk_copies[0]["page_image_ref"] == "NEWREF"
+    chunk, = [d for d in inserted if d.get("text") == "scanned record text"]
+    point, = mock_qdrant.upsert.await_args.kwargs["points"]
+    assert point.id == hashlib_qdrant_id(str(chunk["document_id"]), 0)
+    assert point.payload["page_image_ref"] == chunk["page_image_ref"]
+    assert chunk["page_image_ref"] != source_ref
+    assert page_images.resolve_page_image_path(chunk["page_image_ref"]).read_bytes() == b"synthetic PNG bytes"
+    assert result.document_count == 1
+    mock_collection.update_one.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -599,20 +677,13 @@ async def test_rollback_purges_live_kb_page_images():
     """Rollback discards the live KB's OCR page images from disk too."""
     from app.services import kb_service
 
-    live_doc = _kb_doc(KB_ID)
-    snap_doc = _kb_doc(SNAP_ID, is_snapshot=True, parent_kb_id=ObjectId(KB_ID))
-    restored_doc = _kb_doc(SNAP_ID, is_snapshot=False, parent_kb_id=None)
-
     mock_coll = MagicMock()
-    mock_coll.find_one = AsyncMock(side_effect=[live_doc, snap_doc, restored_doc])
-    mock_coll.count_documents = AsyncMock(return_value=1)
     mock_coll.delete_many = AsyncMock()
     mock_coll.delete_one = AsyncMock()
     mock_coll.update_one = AsyncMock(return_value=MagicMock(matched_count=1))
 
     mock_qdrant = MagicMock()
-    mock_qdrant.collection_exists = AsyncMock(return_value=True)
-    mock_qdrant.count = AsyncMock(return_value=MagicMock(count=1))
+    _completed_target(mock_coll, mock_qdrant)
 
     with (
         patch.object(kb_service, "get_collection", return_value=mock_coll),

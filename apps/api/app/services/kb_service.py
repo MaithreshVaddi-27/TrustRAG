@@ -6,7 +6,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from typing import Any, cast
+from hashlib import sha256
+from json import dumps
+from typing import Any
 
 import pymongo.errors
 from bson import ObjectId
@@ -88,6 +90,14 @@ async def get_kb(kb_id_str: str, user_id_str: str) -> KBResponse:
 
     Raises NotFoundError or AuthorizationError on security check failure.
     """
+    kb = await _get_owned_kb_doc(kb_id_str, user_id_str)
+    doc_count = await get_collection(Collections.DOCUMENTS).count_documents(
+        {"knowledge_base_id": kb["_id"]}
+    )
+    return serialize_kb(kb, doc_count)
+
+
+async def _get_owned_kb_doc(kb_id_str: str, user_id_str: str) -> Mapping[str, Any]:
     try:
         kb_id = ObjectId(kb_id_str)
     except Exception as exc:
@@ -96,16 +106,9 @@ async def get_kb(kb_id_str: str, user_id_str: str) -> KBResponse:
     kb = await get_collection(Collections.KNOWLEDGE_BASES).find_one({"_id": kb_id})
     if not kb:
         raise NotFoundError("Knowledge Base not found")
-
     if str(kb["user_id"]) != user_id_str:
         raise AuthorizationError("Access denied", detail="You do not own this knowledge base")
-
-    # Count documents
-    doc_count = await get_collection(Collections.DOCUMENTS).count_documents(
-        {"knowledge_base_id": kb_id}
-    )
-
-    return serialize_kb(kb, doc_count)
+    return kb
 
 
 async def list_kbs(user_id_str: str, limit: int = 200, skip: int = 0) -> list[KBResponse]:
@@ -290,15 +293,18 @@ async def create_kb_snapshot(kb_id_str: str, user_id_str: str, version: str = "1
     Creates a new KB that is a copy of the current state, with version tracking.
     The original KB remains unchanged, and the snapshot can be used for rollback.
     """
-    # Verify owner
-    await get_kb(kb_id_str, user_id_str)
-
-    # Get current KB details
+    current_kb = await _get_owned_kb_doc(kb_id_str, user_id_str)
     kb_coll = get_collection(Collections.KNOWLEDGE_BASES)
-    current_kb = await kb_coll.find_one({"_id": ObjectId(kb_id_str)})
-
-    if not current_kb:
-        raise NotFoundError("Knowledge Base not found")
+    source_rows = {"knowledge_base_id": current_kb["_id"]}
+    doc_coll = get_collection(Collections.DOCUMENTS)
+    chunks_coll = get_collection(Collections.DOCUMENT_CHUNKS)
+    # Keep the existing memory bound, but reject instead of truncating.
+    existing_docs = await doc_coll.find(source_rows).to_list(10_001)
+    existing_chunks = await chunks_coll.find(source_rows).to_list(10_001)
+    if len(existing_docs) > 10_000 or len(existing_chunks) > 10_000:
+        raise ConflictError("Snapshot exceeds the 10,000 document or chunk copy limit")
+    if any(d.get("ingestion_status", "pending") in {"pending", "processing"} for d in existing_docs):
+        raise ConflictError("Wait for document ingestion to finish before taking a snapshot")
 
     # Create snapshot KB with incremented version
     snapshot_name = f"{current_kb['name']} - Snapshot {version}"
@@ -321,12 +327,6 @@ async def create_kb_snapshot(kb_id_str: str, user_id_str: str, version: str = "1
     # Live doc id -> snapshot doc id, so chunk/vector references stay valid
     # after rollback (snapshot docs are re-inserted with fresh ObjectIds).
     doc_id_map: dict[str, str] = {}
-
-    # The KB ID separates live and snapshot rows. Promoted snapshots retain
-    # the provenance flag on their document and chunk records.
-    source_rows = {"knowledge_base_id": ObjectId(kb_id_str)}
-    doc_coll = get_collection(Collections.DOCUMENTS)
-    existing_docs = await doc_coll.find(source_rows).to_list(10000)
 
     now_snap = datetime.now(UTC)
     doc_copies: list[dict[str, Any]] = []
@@ -353,23 +353,28 @@ async def create_kb_snapshot(kb_id_str: str, user_id_str: str, version: str = "1
     if doc_copies:
         await doc_coll.insert_many(doc_copies)
 
-    # Also copy document chunks
-    chunks_coll = get_collection(Collections.DOCUMENT_CHUNKS)
-    existing_chunks = await chunks_coll.find(source_rows).to_list(10000)
-
     doc_version_map = {str(d["_id"]): d.get("version", "1.0") for d in existing_docs}
-
     chunk_copies: list[dict[str, Any]] = []
+    image_refs: dict[tuple[str, int], str | None] = {}
+    copied_images: dict[tuple[str, str], str] = {}
     for chunk in existing_chunks:
-        remapped_doc_id = doc_id_map.get(str(chunk["document_id"]), str(chunk["document_id"]))
-        # page-image chain: snapshot owns COPIES of page images (live files may
-        # be deleted later); copy failures fail open with a warning, never
-        # fail the snapshot.
-        new_image_ref: str | None = None
-        if chunk.get("page_image_ref"):
-            new_image_ref = page_images_mod.copy_page_image(
-                chunk["page_image_ref"], snapshot_id_str, remapped_doc_id
-            )
+        source_doc_id = str(chunk["document_id"])
+        remapped_doc_id = doc_id_map.get(source_doc_id)
+        chunk_key = (source_doc_id, chunk["chunk_index"])
+        if remapped_doc_id is None or chunk_key in image_refs:
+            raise ConflictError("Source has orphaned or duplicate chunks; snapshot not completed")
+        new_image_ref = None
+        if source_ref := chunk.get("page_image_ref"):
+            image_key = (remapped_doc_id, source_ref)
+            new_image_ref = copied_images.get(image_key)
+            if new_image_ref is None:
+                new_image_ref = page_images_mod.copy_page_image(
+                    source_ref, snapshot_id_str, remapped_doc_id
+                )
+                if new_image_ref is None:
+                    raise ConflictError("Could not copy OCR page image; snapshot not completed")
+                copied_images[image_key] = new_image_ref
+        image_refs[chunk_key] = new_image_ref
         chunk_copies.append(
             {
                 "document_id": ObjectId(remapped_doc_id),
@@ -393,24 +398,46 @@ async def create_kb_snapshot(kb_id_str: str, user_id_str: str, version: str = "1
 
     # Copy Qdrant vectors into the snapshot collection so a later rollback
     # restores searchable state (Mongo copies alone would leave retrieval empty).
-    await _copy_kb_vectors(kb_id_str, snapshot_id_str, doc_id_map)
+    await _copy_kb_vectors(str(current_kb["_id"]), snapshot_id_str, doc_id_map, image_refs)
 
-    # Carry over the embedding-space pin so the guard keeps working post-rollback.
+    # Write completion last. An interrupted copy cannot be promoted, even if empty.
+    complete_fields: dict[str, Any] = {
+        "snapshot_manifest": _snapshot_manifest(list(doc_id_map.values()), _chunk_refs(chunk_copies)),
+    }
     if current_kb.get("embedding_model"):
-        await kb_coll.update_one(
-            {"_id": ObjectId(snapshot_id_str)},
-            {
-                "$set": {
-                    "embedding_model": current_kb.get("embedding_model"),
-                    "embedding_dim": current_kb.get("embedding_dim"),
-                }
-            },
+        complete_fields.update(
+            embedding_model=current_kb["embedding_model"], embedding_dim=current_kb.get("embedding_dim")
         )
+    completed = await kb_coll.update_one(
+        {"_id": result.inserted_id, "is_snapshot": True}, {"$set": complete_fields}
+    )
+    if completed.matched_count != 1:
+        raise ConflictError("Snapshot changed before the copy completed")
 
-    return serialize_kb(snapshot_doc)
+    return serialize_kb(snapshot_doc, len(doc_copies))
 
 
-async def _copy_kb_vectors(source_kb_id: str, dest_kb_id: str, doc_id_map: dict[str, str]) -> None:
+def _chunk_refs(chunks: list[dict[str, Any]]) -> dict[tuple[str, int], str | None]:
+    return {(str(row["document_id"]), row["chunk_index"]): row.get("page_image_ref") for row in chunks}
+
+
+def _snapshot_manifest(
+    docs: list[str], refs: dict[tuple[str, int], str | None]
+) -> dict[str, int | str]:
+    identities = [sorted(docs), [(key, refs[key]) for key in sorted(refs)]]
+    return {
+        "documents": len(docs),
+        "chunks": len(refs),
+        "identity_sha256": sha256(dumps(identities, separators=(",", ":")).encode()).hexdigest(),
+    }
+
+
+async def _copy_kb_vectors(
+    source_kb_id: str,
+    dest_kb_id: str,
+    doc_id_map: dict[str, str],
+    image_refs: dict[tuple[str, int], str | None],
+) -> None:
     """Duplicate all Qdrant points from one KB collection into another.
 
     Payloads are rewritten to the destination KB (and remapped snapshot doc
@@ -425,85 +452,134 @@ async def _copy_kb_vectors(source_kb_id: str, dest_kb_id: str, doc_id_map: dict[
     from app.persistence.qdrant import get_collection_name, init_kb_collection
     from app.rag.ingestion.pipeline import hashlib_qdrant_id
 
-    client = await get_qdrant_client()
     source_name = get_collection_name(source_kb_id)
-    try:
-        if not await client.collection_exists(source_name):
-            return
-    except Exception as exc:
-        logger.warning("Snapshot vector copy skipped (collection check failed)", error=str(exc))
-        return
-
-    await init_kb_collection(dest_kb_id)
     dest_name = get_collection_name(dest_kb_id)
-
-    offset: Any = None
-    total = 0
-    while True:
-        points, offset = await client.scroll(
-            collection_name=source_name,
-            limit=256,
-            offset=offset,
-            with_payload=True,
-            with_vectors=True,
-        )
-        if not points:
-            break
-        batch = []
-        for pt in points:
-            payload = dict(pt.payload or {})
-            live_doc_id = str(payload.get("document_id", ""))
-            new_doc_id = doc_id_map.get(live_doc_id, live_doc_id)
-            chunk_index = int(payload.get("chunk_index", 0))
-            payload["document_id"] = new_doc_id
-            payload["knowledge_base_id"] = dest_kb_id
-            batch.append(
-                models.PointStruct(
-                    id=hashlib_qdrant_id(new_doc_id, chunk_index),
-                    vector=cast(Any, pt.vector),
-                    payload=payload,
+    remaining = image_refs.copy()
+    try:
+        client = await get_qdrant_client()
+        if await client.collection_exists(source_name):
+            if remaining:
+                await init_kb_collection(dest_kb_id)
+            offset: Any = None
+            while True:
+                points, offset = await client.scroll(
+                    collection_name=source_name, limit=256, offset=offset,
+                    with_payload=True, with_vectors=True,
                 )
-            )
-        if batch:
-            await client.upsert(collection_name=dest_name, points=batch)
-            total += len(batch)
-        if offset is None:
-            break
-    logger.info("Snapshot vector copy completed", points=total, dest=dest_name)
+                batch = []
+                for pt in points:
+                    payload = dict(pt.payload or {})
+                    key = _vector_chunk_key(payload, source_kb_id)
+                    if key not in remaining or pt.vector is None:
+                        raise ConflictError("Source vectors do not match the stored chunks")
+                    doc_id, index = key
+                    new_doc_id = doc_id_map[doc_id]
+                    payload.update(
+                        document_id=new_doc_id, knowledge_base_id=dest_kb_id,
+                        page_image_ref=remaining.pop(key),
+                    )
+                    batch.append(models.PointStruct(
+                        id=hashlib_qdrant_id(new_doc_id, index), vector=pt.vector, payload=payload,
+                    ))
+                if batch:
+                    write = await client.upsert(collection_name=dest_name, points=batch, wait=True)
+                    if write.status != models.UpdateStatus.COMPLETED:
+                        raise VectorStoreError("Snapshot vector write did not complete")
+                if offset is None or not points:
+                    break
+    except (ConflictError, VectorStoreError):
+        raise
+    except Exception as exc:
+        raise VectorStoreError("Could not copy snapshot vectors", detail=str(exc)) from exc
+
+    if remaining:
+        raise ConflictError("Source has missing vectors; snapshot not completed")
+
+
+def _vector_chunk_key(payload: Mapping[str, Any], kb_id: str) -> tuple[str, int]:
+    doc_id = payload.get("document_id")
+    index = payload.get("chunk_index")
+    if payload.get("knowledge_base_id") != kb_id or not isinstance(doc_id, str) or type(index) is not int:
+        raise ConflictError("Vector payload has an invalid KB, document, or chunk identity")
+    return doc_id, index
+
+
+async def _verify_snapshot_vectors(
+    kb_id: str, refs: dict[tuple[str, int], str | None]
+) -> None:
+    from app.rag.ingestion.pipeline import hashlib_qdrant_id
+
+    remaining = refs.copy()
+    name = get_collection_name(kb_id)
+    offset: Any = None
+    try:
+        client = await get_qdrant_client()
+        if await client.collection_exists(name):
+            if (await client.count(name, exact=True)).count != len(refs):
+                raise ConflictError("Snapshot vector count does not match the completed copy")
+            while remaining:
+                points, offset = await client.scroll(
+                    collection_name=name, limit=256, offset=offset,
+                    with_payload=True, with_vectors=False,
+                )
+                for point in points:
+                    payload = point.payload or {}
+                    key = _vector_chunk_key(payload, kb_id)
+                    if (
+                        key not in remaining
+                        or str(point.id) != hashlib_qdrant_id(*key)
+                        or payload.get("page_image_ref") != remaining.pop(key)
+                    ):
+                        raise ConflictError("Snapshot vectors do not match the completed copy")
+                if offset is None or not points:
+                    break
+    except ConflictError:
+        raise
+    except Exception as exc:
+        raise VectorStoreError("Could not verify snapshot vectors", detail=str(exc)) from exc
+    if remaining or (refs and offset is not None):
+        raise ConflictError("Snapshot vectors do not match the completed copy")
 
 
 async def rollback_kb_to_snapshot(
     kb_id_str: str, snapshot_kb_id_str: str, user_id_str: str
 ) -> KBRollbackResponse:
     """Promote a verified snapshot under its own ID, then clean up the original KB."""
-    current_kb = await get_kb(kb_id_str, user_id_str)
-    snapshot_kb = await get_kb(snapshot_kb_id_str, user_id_str)
+    current_kb = serialize_kb(await _get_owned_kb_doc(kb_id_str, user_id_str))
+    target = await _get_owned_kb_doc(snapshot_kb_id_str, user_id_str)
+    kb_id = ObjectId(current_kb.id)
+    snapshot_kb_id = target["_id"]
 
-    if not snapshot_kb.is_snapshot:
+    if not target.get("is_snapshot"):
         raise ConflictError("Rollback target is not a snapshot of this knowledge base")
-
-    if snapshot_kb.parent_kb_id != current_kb.id or snapshot_kb.id == current_kb.id:
+    if target.get("parent_kb_id") != kb_id or snapshot_kb_id == kb_id:
         raise ConflictError("Snapshot does not belong to this knowledge base")
 
-    kb_id = ObjectId(current_kb.id)
-    snapshot_kb_id = ObjectId(snapshot_kb.id)
-    snap_collection = get_collection_name(snapshot_kb.id)
-    try:
-        snap_client = await get_qdrant_client()
-        snap_points = 0
-        if await snap_client.collection_exists(snap_collection):
-            snap_points = (await snap_client.count(snap_collection, exact=True)).count
-    except Exception as exc:
-        raise VectorStoreError("Could not verify snapshot vectors", detail=str(exc)) from exc
-
-    if snap_points == 0:
-        snap_chunks = await get_collection(Collections.DOCUMENT_CHUNKS).count_documents(
-            {"knowledge_base_id": snapshot_kb_id}
-        )
-        if snap_chunks > 0:
-            raise ConflictError(
-                "Snapshot has no searchable vectors; re-upload or take a new snapshot"
-            )
+    manifest = target.get("snapshot_manifest")
+    if not isinstance(manifest, dict) or not manifest.get("identity_sha256"):
+        raise ConflictError("Snapshot copy was not verified; take a new snapshot")
+    rows = {"knowledge_base_id": snapshot_kb_id}
+    docs = await get_collection(Collections.DOCUMENTS).find(
+        rows, {"_id": 1, "ingestion_status": 1}
+    ).to_list(10_001)
+    chunks = await get_collection(Collections.DOCUMENT_CHUNKS).find(
+        rows, {"document_id": 1, "chunk_index": 1, "page_image_ref": 1}
+    ).to_list(10_001)
+    doc_ids = [str(doc["_id"]) for doc in docs]
+    refs = _chunk_refs(chunks)
+    known_docs = set(doc_ids)
+    if (
+        len(docs) > 10_000 or len(chunks) > 10_000 or len(refs) != len(chunks)
+        or any(doc["ingestion_status"] in {"pending", "processing"} for doc in docs)
+        or any(doc_id not in known_docs for doc_id, _ in refs)
+        or manifest != _snapshot_manifest(doc_ids, refs)
+    ):
+        raise ConflictError("Snapshot documents or chunks no longer match the completed copy")
+    for ref in set(refs.values()) - {None}:
+        if ref is not None and page_images_mod.resolve_page_image_path(ref) is None:
+            raise ConflictError("Snapshot is missing an OCR page image")
+    await _verify_snapshot_vectors(str(snapshot_kb_id), refs)
+    snapshot_kb = serialize_kb(target, len(docs))
 
     # MongoDB, Qdrant and OCR files do not share a transaction. Never remove
     # the original before the promotion is acknowledged.
@@ -522,8 +598,9 @@ async def rollback_kb_to_snapshot(
             "user_id": owner_id,
             "is_snapshot": True,
             "parent_kb_id": kb_id,
+            "snapshot_manifest": manifest,
         },
-        {"$set": promoted_fields},
+        {"$set": promoted_fields, "$unset": {"snapshot_manifest": ""}},
     )
     if promotion.matched_count != 1:
         raise ConflictError("Snapshot changed before rollback; refresh the knowledge bases")

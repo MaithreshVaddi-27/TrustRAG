@@ -100,6 +100,23 @@ async def test_verify_claim_contradicted(mock_get_model):
     assert res["supporting_segments"] == [1]
 
 
+@pytest.mark.parametrize("unavailable", [False, True])
+async def test_single_claim_distinguishes_neutral_from_unavailable(unavailable):
+    response = NLIVerdict(verdict="NEUTRAL", supporting_segments=[], explanation="No evidence.")
+    invoke = AsyncMock(return_value=response)
+    if unavailable:
+        invoke.side_effect = RuntimeError("provider unavailable")
+    with (
+        patch("app.rag.verification.pipeline.nli.get_verification_model"),
+        patch("app.rag.verification.pipeline.nli.invoke_counted", invoke),
+    ):
+        result = await verify_claim_nli("The retention window is 30 days.", [], context_str="")
+
+    invoke.assert_awaited_once()
+    assert result["verdict"] == ("UNCHECKED" if unavailable else "NEUTRAL")
+    assert result["supporting_segments"] == []
+
+
 @patch("app.rag.verification.verifier.fused_decompose_verify", new=AsyncMock(return_value=None))
 @patch("app.rag.verification.pipeline.orchestrator.batch_verify_claims_nli", new_callable=AsyncMock)
 @patch(

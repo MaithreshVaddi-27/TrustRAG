@@ -112,6 +112,30 @@ def test_parse_pdf_scanned_page_uses_ocr():
     mock_ocr.assert_called_once()
 
 
+@pytest.mark.parametrize(("pixel_cap", "render_dpis"), [(3_000_000, [150]), (1_000, [])])
+def test_parse_pdf_checks_pixel_cap_before_rasterizing(monkeypatch, pixel_cap, render_dpis):
+    from app.rag.ingestion import parser
+
+    monkeypatch.setattr(parser, "MAX_RENDER_PIXELS", pixel_cap)
+    # Use an ordinary page and a reduced cap so even the pre-fix renders are small.
+    actual_get_pixmap = fitz.Page.get_pixmap
+    attempted_dpis = []
+
+    def record_render(page, *, dpi):
+        attempted_dpis.append(dpi)
+        return actual_get_pixmap(page, dpi=dpi)
+
+    monkeypatch.setattr(fitz.Page, "get_pixmap", record_render)
+    ocr_result = OCRPageResult(text="scanned hello", confidence=0.9, used=True)
+    with patch.object(ocr_module, "ocr_image_bytes", return_value=ocr_result):
+        (page,) = parse_pdf(io.BytesIO(_pdf_bytes("ab")))
+
+    assert attempted_dpis == render_dpis
+    assert page["text"] == ("scanned hello" if render_dpis else "ab")
+    assert page["ocr_attempted"] is True
+    assert page["ocr_failed"] is (not render_dpis)
+
+
 def test_parse_pdf_mixed_pages_route_independently():
     ocr_result = OCRPageResult(text="scanned hello", confidence=0.9, used=True)
     with patch.object(ocr_module, "ocr_image_bytes", return_value=ocr_result):

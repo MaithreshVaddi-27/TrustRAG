@@ -710,6 +710,9 @@ async def test_finalize_withholds_unverified_answer_from_user(
     assert set_arg["answer"] == svc._UNVERIFIED_ANSWER
     # It is an abstention, not a completed synthesis.
     assert set_arg["status"] == "abstained"
+    _, event, payload = svc.add_trace_event.await_args.args
+    assert event == "analysis.abstained"
+    assert payload["message"] == "No answer was released"
     # Score and diagnosis survive so the UI can still explain what happened.
     assert set_arg["reliability"]["status"] == reliability_status.value
     assert set_arg["reliability"]["score"] == score

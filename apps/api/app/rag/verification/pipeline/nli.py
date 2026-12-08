@@ -20,6 +20,7 @@ from app.rag.generation.generator import (
     neutralize_prompt_fences,
 )
 from app.rag.verification.pipeline.infra import (
+    UNCHECKED_CLAIM_STATE,
     _structured_verifier,
 )
 from app.rag.verification.prompts import (
@@ -85,7 +86,7 @@ async def verify_claim_nli(
     except Exception as exc:
         logger.error("NLI verification failed", claim=claim, error=str(exc))
         return {
-            "verdict": "NEUTRAL",
+            "verdict": UNCHECKED_CLAIM_STATE,
             "supporting_segments": [],
             "explanation": "Verification could not be completed.",
         }

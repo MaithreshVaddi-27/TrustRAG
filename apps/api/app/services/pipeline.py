@@ -883,7 +883,11 @@ async def run_analysis_pipeline(
                 analysis_id_str,
                 "analysis.abstained" if stored_status == "abstained" else "analysis.completed",
                 {
-                    "message": "Answer generation completed successfully",
+                    "message": (
+                        "No answer was released"
+                        if stored_status == "abstained"
+                        else "Answer generation completed successfully"
+                    ),
                     "answer": stored_answer,
                     "verdict": verdict.diagnosis_type.value,
                 },

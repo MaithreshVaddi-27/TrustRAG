@@ -26,9 +26,8 @@ from app.services import analysis_service
 
 router = APIRouter(prefix="/analyses", tags=["analyses"])
 
-# SSE stream tickets live in MongoDB (stream_tickets, TTL janitor), NOT in
-# process memory — ticket issuance and stream consumption can land on different
-# uvicorn workers. Single-use (atomic find-and-delete) with 60s validity.
+# MongoDB stores single-use stream tickets with a 60s lifetime. A ticket is
+# bound to the issuing worker; live trace queues are process-local.
 _STREAM_TICKET_TTL_SECONDS = 60
 
 
@@ -176,8 +175,8 @@ async def create_stream_ticket_endpoint(
 
     Use this instead of passing the full JWT in the query string,
     which would expose it in server logs and browser history.
-    The ticket is cryptographically random, single-use, and Mongo-backed so
-    any uvicorn worker can consume it.
+    The ticket is cryptographically random, single-use, and stored in MongoDB.
+    The stream rejects a worker PID mismatch. Run a single worker for live traces.
     """
     # SEC: verify ownership before issuing a ticket so ticket/Mongo cannot be
     # spammed for foreign analysis IDs (previously unchecked).

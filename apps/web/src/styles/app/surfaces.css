@@ -161,6 +161,10 @@
   letter-spacing: var(--tracking-micro);
   color: var(--color-silver-400);
   white-space: nowrap;
+  /* A chip packs its content to the start, so the text must read from the
+   * same edge. The UA stylesheet centres text in a button, which is
+   * invisible on a one-line chip and wrong the moment the label wraps. */
+  text-align: left;
 }
 
 /* Chips used as controls keep the quiet surface, but grow to a real touch

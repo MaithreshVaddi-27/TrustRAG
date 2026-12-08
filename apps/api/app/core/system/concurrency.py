@@ -38,16 +38,18 @@ _semaphore_lock = threading.Lock()
 
 def _compute_concurrency() -> int:
     """Compute the hardware-aware concurrency limit."""
-    # Allow env var override (same as before)
     env_override = os.getenv("LOCAL_LLM_MAX_CONCURRENCY")
     if env_override:
         try:
-            return int(env_override)
+            limit = int(env_override)
         except ValueError:
-            logger.warning(
-                "Invalid LOCAL_LLM_MAX_CONCURRENCY value, using hardware default",
-                value=env_override,
-            )
+            limit = 0
+        if limit > 0:
+            return limit
+        logger.warning(
+            "Invalid LOCAL_LLM_MAX_CONCURRENCY value, using hardware default",
+            value=env_override,
+        )
 
     # Hardware-aware default
     try:

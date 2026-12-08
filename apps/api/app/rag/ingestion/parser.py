@@ -157,18 +157,14 @@ def parse_pdf(stream: BinaryIO) -> list[dict[str, Any]]:
                 ):
                     ocr_attempted = True
                     try:
-                        pix = page.get_pixmap(dpi=cfg.ocr_dpi)
-                        if pix.w * pix.h > MAX_RENDER_PIXELS:
-                            # Downscale render: huge pages (e.g. A0 at 300dpi)
-                            # would spike RAM. Halve DPI and re-render.
-                            pix = page.get_pixmap(dpi=max(72, cfg.ocr_dpi // 2))
-                            if pix.w * pix.h > MAX_RENDER_PIXELS:
-                                logger.warning(
-                                    "OCR render exceeds pixel cap; keeping native text",
-                                    page=i + 1,
-                                    pixels=pix.w * pix.h,
-                                )
-                                raise ValueError("OCR render exceeds pixel cap")
+                        # Use the same transform and integer bounds as PyMuPDF.
+                        for dpi in (cfg.ocr_dpi, max(72, cfg.ocr_dpi // 2)):
+                            bounds = (page.rect * fitz.Matrix(dpi / 72, dpi / 72)).irect
+                            if bounds.width * bounds.height <= MAX_RENDER_PIXELS:
+                                break
+                        else:
+                            raise ValueError("OCR render exceeds pixel cap")
+                        pix = page.get_pixmap(dpi=dpi)
                         png_bytes = pix.tobytes("png")
                         ocr_result = ocr_module.ocr_image_bytes(
                             png_bytes,

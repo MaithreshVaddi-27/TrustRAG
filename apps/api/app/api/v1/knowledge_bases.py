@@ -88,7 +88,11 @@ async def create_snapshot_endpoint(
     version: str = Query("1.0", min_length=1, max_length=32),
     current_user: Mapping[str, Any] = Depends(get_current_user),
 ) -> KBResponse:
-    """Copy documents, chunks, and vectors into a versioned snapshot KB."""
+    """Copy documents, chunks, vectors, and referenced OCR images.
+
+    The source may have at most 10,000 documents and 10,000 chunks, and
+    must have no pending or processing uploads.
+    """
     return await kb_service.create_kb_snapshot(kb_id, str(current_user["_id"]), version=version)
 
 
@@ -106,7 +110,8 @@ async def rollback_kb_endpoint(
 
     Use the returned ID even if cleanup_incomplete is true. In that case the
     original needs separate cleanup; do not repeat the rollback.
-    A snapshot with stored chunks but no searchable vectors returns 409.
+    An unverified or inconsistent snapshot returns 409 without removing the
+    live KB. Legacy snapshots without a completion record cannot be promoted.
     """
     return await kb_service.rollback_kb_to_snapshot(kb_id, snapshot_id, str(current_user["_id"]))
 

@@ -78,7 +78,7 @@ export function QueryInput({ query, setQuery, loading, handleSubmit, handlePrese
 
       <div className="space-y-1.5">
         <span className="lx-workbench__label">Quick prompts</span>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
           {SAMPLE_PRESETS.map((preset) => {
             const Icon = preset.icon
             return (
@@ -89,10 +89,10 @@ export function QueryInput({ query, setQuery, loading, handleSubmit, handlePrese
                 disabled={loading}
                 title={preset.full}
                 aria-label={preset.full}
-                className="lx-chip lx-chip--control transition-colors hover:border-[color:var(--rule-strong)] hover:text-silver-200"
+                className="lx-chip lx-chip--control min-w-0 items-start justify-start whitespace-normal leading-snug transition-colors hover:border-[color:var(--rule-strong)] hover:text-silver-200"
               >
-                <Icon size={11} strokeWidth={1.75} aria-hidden="true" />
-                {preset.text}
+                <Icon size={11} strokeWidth={1.75} aria-hidden="true" className="mt-[3px] shrink-0" />
+                <span className="min-w-0">{preset.text}</span>
               </button>
             )
           })}
