@@ -212,3 +212,77 @@ async def test_conflicts_endpoint_never_leaks_foreign_analyses():
     for row in rows:
         assert row["analysis_id"] == ANALYSIS_A
     assert claims.find_filter["analysis_id"] == {"$in": [ObjectId(ANALYSIS_A)]}
+
+
+@pytest.mark.asyncio
+async def test_corpus_conflicts_detects_cross_document_divergence_and_skips_expired():
+    """I-12: active cross-doc divergence ($25 vs $40) surfaces cleanly; expired docs ignored."""
+    from datetime import UTC, datetime
+
+    kb_id = ObjectId()
+    doc_a = ObjectId()
+    doc_b = ObjectId()
+    doc_expired = ObjectId()
+
+    kbs = _Coll(docs=[{"_id": kb_id, "user_id": ObjectId(USER_A), "name": "Security Policies"}])
+    docs = _Coll(
+        docs=[
+            {
+                "_id": doc_a,
+                "knowledge_base_id": kb_id,
+                "filename": "aurora_security_charter_2026.txt",
+                "effective_until": None,
+                "created_at": datetime(2026, 1, 1, tzinfo=UTC),
+            },
+            {
+                "_id": doc_b,
+                "knowledge_base_id": kb_id,
+                "filename": "aurora_conflicting_memo.txt",
+                "effective_until": None,
+                "created_at": datetime(2026, 2, 1, tzinfo=UTC),
+            },
+            {
+                "_id": doc_expired,
+                "knowledge_base_id": kb_id,
+                "filename": "aurora_legacy_2022.txt",
+                "effective_until": datetime(2023, 1, 1, tzinfo=UTC),
+                "created_at": datetime(2022, 1, 1, tzinfo=UTC),
+            },
+        ]
+    )
+    chunks = _Coll(
+        docs=[
+            {
+                "document_id": doc_a,
+                "knowledge_base_id": kb_id,
+                "text": "The employee badge replacement fee is $25 per lost card.",
+            },
+            {
+                "document_id": doc_b,
+                "knowledge_base_id": kb_id,
+                "text": "The employee badge replacement fee is $40 per lost card.",
+            },
+            {
+                "document_id": doc_expired,
+                "knowledge_base_id": kb_id,
+                "text": "The employee badge replacement fee is $10 per lost card.",
+            },
+        ]
+    )
+
+    def _collection(name):
+        return {
+            "knowledge_bases": kbs,
+            "documents": docs,
+            "document_chunks": chunks,
+        }[name]
+
+    with patch.object(svc, "get_collection", side_effect=_collection):
+        rows = await svc.list_corpus_conflicts(USER_A, limit=50, skip=0)
+
+    assert len(rows) == 1
+    assert rows[0]["type"] == "corpus_divergence"
+    assert set(rows[0]["document_ids"]) == {str(doc_a), str(doc_b)}
+    assert "$25" in rows[0]["explanation"]
+    assert "$40" in rows[0]["explanation"]
+    assert "$10" not in rows[0]["explanation"]

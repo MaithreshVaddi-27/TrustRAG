@@ -545,10 +545,10 @@ def create_app() -> FastAPI:
         # NOTE: no custom default_response_class — FastAPI ≥0.115 serializes
         # typed endpoints directly to JSON bytes via Pydantic (faster than a
         # custom ORJSONResponse, which is deprecated and warns per request).
-        # Disable automatic /docs in production to reduce attack surface
-        docs_url="/docs" if not settings.is_production() else None,
-        redoc_url="/redoc" if not settings.is_production() else None,
-        openapi_url="/openapi.json" if not settings.is_production() else None,
+        # Disable automatic /docs outside development to reduce attack surface
+        docs_url="/docs" if settings.is_development() else None,
+        redoc_url="/redoc" if settings.is_development() else None,
+        openapi_url="/openapi.json" if settings.is_development() else None,
     )
 
     # ── Rate limiting (P1-19) ────────────────────────────────────────────

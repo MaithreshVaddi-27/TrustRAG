@@ -7,12 +7,15 @@ Read operations for claims, evidence, and conflicts across analyses.
 from __future__ import annotations
 
 import asyncio
+import re
+from datetime import UTC, datetime
 from typing import Any, cast
 
 from bson import ObjectId
 
 from app.api.v1.schemas.analysis import ClaimResponse, EvidenceResponse
 from app.persistence.mongodb import Collections
+from app.rag.verification.verdict import extract_content_tokens
 
 # Lazy reference to the analysis_service shim, resolved at call time so tests
 # that monkeypatch app.services.analysis_service.get_collection take effect.
@@ -40,6 +43,7 @@ __all__ = [
     "list_all_user_evidence",
     "list_analysis_claims",
     "list_analysis_evidence",
+    "list_corpus_conflicts",
 ]
 
 
@@ -269,3 +273,118 @@ async def list_all_user_conflicts(
 
     conflicts.sort(key=lambda r: str(r.get("created_at", "")), reverse=True)
     return conflicts[skip : skip + limit]
+
+
+_CORPUS_SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\n+")
+_CORPUS_QUANTITY_RE = re.compile(
+    r"(?:(?:\$|€|£)\s*\d[\d,]*(?:\.\d+)?|\b\d[\d,]*(?:\.\d+)?\s*(?:%|days?|hours?|minutes?|seconds?|months?|years?|gb|mb|ms)\b|\b\d[\d,]*(?:\.\d+)?\b)",
+    re.IGNORECASE,
+)
+
+
+def _extract_quantities(sentence: str) -> set[str]:
+    """Return normalized numeric/unit quantities, excluding bare calendar years."""
+    out: set[str] = set()
+    for raw in _CORPUS_QUANTITY_RE.findall(sentence):
+        norm = re.sub(r"[\s,]+", "", raw.lower())
+        if norm.isdigit() and 1900 <= int(norm) <= 2100:
+            continue
+        out.add(norm)
+    return out
+
+
+async def list_corpus_conflicts(
+    user_id_str: str, limit: int = 50, skip: int = 0
+) -> list[dict[str, Any]]:
+    """Detect divergent factual values across active documents within user KBs."""
+    kb_coll = _get_collection(Collections.KNOWLEDGE_BASES)
+    user_kbs = (
+        await kb_coll.find({"user_id": ObjectId(user_id_str)}, {"_id": 1, "name": 1})
+        .to_list(200)
+    )
+    if not user_kbs:
+        return []
+
+    now = datetime.now(UTC)
+    kb_names = {str(kb["_id"]): kb.get("name", "Knowledge Base") for kb in user_kbs}
+    kb_ids = [kb["_id"] for kb in user_kbs]
+
+    docs_coll = _get_collection(Collections.DOCUMENTS)
+    chunks_coll = _get_collection(Collections.DOCUMENT_CHUNKS)
+    raw_docs, raw_chunks = await asyncio.gather(
+        docs_coll.find(
+            {"knowledge_base_id": {"$in": kb_ids}},
+            {"_id": 1, "filename": 1, "effective_until": 1, "created_at": 1},
+        ).to_list(500),
+        chunks_coll.find(
+            {"knowledge_base_id": {"$in": kb_ids}},
+            {"document_id": 1, "knowledge_base_id": 1, "text": 1},
+        ).to_list(300),
+    )
+
+    active_docs: dict[str, dict[str, Any]] = {}
+    for d in raw_docs:
+        eff_until = d.get("effective_until")
+        if eff_until is not None:
+            if getattr(eff_until, "tzinfo", None) is None:
+                eff_until = eff_until.replace(tzinfo=UTC)
+            if eff_until < now:
+                continue
+        active_docs[str(d["_id"])] = d
+
+    by_kb: dict[str, list[tuple[str, str, set[str], set[str]]]] = {}
+    for ch in raw_chunks:
+        doc_id = str(ch.get("document_id") or "")
+        kb_id = str(ch.get("knowledge_base_id") or "")
+        if not doc_id or doc_id not in active_docs:
+            continue
+        for sent in _CORPUS_SENTENCE_RE.split(ch.get("text") or ""):
+            s = sent.strip()
+            if len(s) < 20:
+                continue
+            quantities = _extract_quantities(s)
+            if not quantities:
+                continue
+            topics = {t for t in extract_content_tokens(s) if not t.isdigit()}
+            if len(topics) < 3:
+                continue
+            by_kb.setdefault(kb_id, []).append((doc_id, s, topics, quantities))
+
+    divergences: list[dict[str, Any]] = []
+    seen_pairs: set[tuple[str, str, tuple[str, ...], tuple[str, ...]]] = set()
+    for kb_id, entries in by_kb.items():
+        kb_name = kb_names.get(kb_id, "Knowledge Base")
+        for idx_a, (doc_a, sent_a, topics_a, qty_a) in enumerate(entries):
+            for doc_b, sent_b, topics_b, qty_b in entries[idx_a + 1 :]:
+                if doc_a == doc_b or qty_a == qty_b:
+                    continue
+                if len(topics_a & topics_b) < 3:
+                    continue
+                pair_docs = tuple(sorted((doc_a, doc_b)))
+                pair_vals = (tuple(sorted(qty_a)), tuple(sorted(qty_b)))
+                sig = (pair_docs[0], pair_docs[1], min(pair_vals), max(pair_vals))
+                if sig in seen_pairs:
+                    continue
+                seen_pairs.add(sig)
+                file_a = active_docs[doc_a].get("filename") or doc_a
+                file_b = active_docs[doc_b].get("filename") or doc_b
+                divergences.append(
+                    {
+                        "id": f"corpus:{pair_docs[0]}:{pair_docs[1]}:{len(divergences)}",
+                        "type": "corpus_divergence",
+                        "title": f"Cross-Document Divergence: {file_a} vs {file_b}",
+                        "claim": f'{file_a}: "{sent_a}" vs {file_b}: "{sent_b}"',
+                        "explanation": (
+                            f"Active documents in '{kb_name}' report conflicting values "
+                            f"({', '.join(sorted(qty_a))} vs {', '.join(sorted(qty_b))})."
+                        ),
+                        "kb_id": kb_id,
+                        "kb_name": kb_name,
+                        "document_ids": list(pair_docs),
+                        "created_at": active_docs[doc_b].get("created_at")
+                        or active_docs[doc_a].get("created_at"),
+                    }
+                )
+
+    divergences.sort(key=lambda r: str(r.get("created_at", "")), reverse=True)
+    return divergences[skip : skip + limit]

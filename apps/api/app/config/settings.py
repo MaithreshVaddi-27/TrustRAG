@@ -171,6 +171,11 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("RATE_LIMIT_PER_MINUTE"),
         description="API requests per minute per client (0 disables the limit)",
     )
+    metrics_token: str = Field(
+        default="",
+        validation_alias=AliasChoices("METRICS_TOKEN"),
+        description="Optional bearer/header token for /api/v1/metrics when APP_ENV != development",
+    )
 
     # ── Local LLM Providers (Ollama & llama.cpp) ──────────────────────────────
     # Defaults derive from config/ports.yaml (see _DEFAULT_*_BASE_URL above);

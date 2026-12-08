@@ -17,27 +17,47 @@ import { conflictService } from '@/services/api'
 const CONFLICT_KINDS = [
   {
     icon: ShieldAlert,
-    title: 'Cross-document divergence',
-    body: 'Identifies semantic conflicts between distinct files in the same knowledge base partition, so synthesis never silently picks a winner.',
+    title: 'Indexed cross-document divergence',
+    body: 'Scans active documents in the same knowledge base for conflicting quantitative claims across distinct files before or between queries.',
   },
   {
     icon: ShieldCheck,
-    title: 'Entailment refutation guard',
-    body: 'A contradicted claim pushes the run’s contradiction rate past what the evidence gate allows, and the run enters query reformulation to retrieve corroborating citations.',
+    title: 'Runtime entailment refutation guard',
+    body: 'When a query triggers NLI verification and a claim is refuted by retrieved evidence or integrity checks, it is logged here and drives recovery.',
   },
 ]
 
 export default function ConflictsPage() {
   const {
-    data: conflicts = [],
-    isLoading,
-    isError,
-    error,
-    refetch,
+    data: runtimeConflicts = [],
+    isLoading: runtimeLoading,
+    isError: runtimeError,
+    error: runtimeErrObj,
+    refetch: refetchRuntime,
   } = useQuery({
     queryKey: ['all-conflicts'],
     queryFn: conflictService.list,
   })
+
+  const {
+    data: corpusConflicts = [],
+    isLoading: corpusLoading,
+    isError: corpusError,
+    error: corpusErrObj,
+    refetch: refetchCorpus,
+  } = useQuery({
+    queryKey: ['corpus-conflicts'],
+    queryFn: conflictService.listCorpus,
+  })
+
+  const conflicts = [...corpusConflicts, ...runtimeConflicts]
+  const isLoading = runtimeLoading || corpusLoading
+  const isError = runtimeError && corpusError
+  const error = runtimeErrObj || corpusErrObj
+  const refetch = () => {
+    refetchRuntime()
+    refetchCorpus()
+  }
 
   const status =
     isLoading ? 'loading' : isError ? 'error' : conflicts.length === 0 ? 'empty' : 'ready'
@@ -109,6 +129,13 @@ export default function ConflictsPage() {
                       <span className="text-silver-300 font-medium">Explanation: </span>
                       {conflict.explanation}
                     </p>
+                  )}
+
+                  {conflict.kb_name && (
+                    <div className="lx-list__meta">
+                      <span className="text-silver-400">Knowledge Base</span>
+                      <span>{conflict.kb_name}</span>
+                    </div>
                   )}
 
                   {conflict.query && (

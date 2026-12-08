@@ -116,6 +116,8 @@ export const claimService = {
 export const conflictService = {
   list: () =>
     withRetryAndResponse(() => api.get('/api/v1/conflicts'), { maxAttempts: 1 }).then(unwrap),
+  listCorpus: () =>
+    withRetryAndResponse(() => api.get('/api/v1/conflicts/corpus'), { maxAttempts: 1 }).then(unwrap),
 }
 
 // ─── Health & Diagnostics ──────────────────────────────────────────────────────

@@ -217,3 +217,35 @@ def test_tracing_middleware_records_route_not_unmatched():
     assert res.status_code == 200
     snap = metrics.snapshot()
     assert ("GET", "/api/v1/health", "200") in snap["http_requests"]
+
+
+def test_production_gates_docs_openapi_and_anonymous_metrics(monkeypatch):
+    """I-11: Outside development, /docs, /openapi.json 404 and /metrics 401 anonymously."""
+    from types import SimpleNamespace
+
+    from app.main import create_app
+
+    prod_settings = SimpleNamespace(
+        app_name="TRUSTRAG",
+        app_version="0.1.0",
+        cors_origins_list=["http://localhost:5173"],
+        rate_limit_per_minute=240,
+        metrics_token="prom-secret-123",
+        is_production=lambda: True,
+        is_development=lambda: False,
+    )
+    monkeypatch.setattr("app.main.get_settings", lambda: prod_settings)
+    monkeypatch.setattr("app.api.v1.health.get_settings", lambda: prod_settings)
+
+    prod_app = create_app()
+    prod_client = TestClient(prod_app)
+
+    assert prod_client.get("/docs").status_code == 404
+    assert prod_client.get("/openapi.json").status_code == 404
+    assert prod_client.get("/api/v1/metrics").status_code == 401
+    assert (
+        prod_client.get("/api/v1/metrics", headers={"X-Metrics-Token": "wrong"}).status_code == 401
+    )
+    ok = prod_client.get("/api/v1/metrics", headers={"X-Metrics-Token": "prom-secret-123"})
+    assert ok.status_code == 200
+    assert "trustrag_http_requests_total" in ok.text

@@ -13,9 +13,10 @@ GET /api/v1/health/detailed
 from __future__ import annotations
 
 import asyncio
+import hmac
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import PlainTextResponse
 
 from app.api.deps import get_current_user
@@ -28,8 +29,42 @@ from app.observability.metrics import render_prometheus
 from app.persistence.mongodb import health_check as mongo_health_check
 from app.persistence.qdrant import health_check as qdrant_health_check
 from app.rag.verification.verifier import get_nli_metrics
+from app.security.exceptions import AuthenticationError
+from app.security.security import decode_access_token, decode_service_token
 
 router = APIRouter(tags=["health"])
+
+
+async def _require_metrics_access(request: Request) -> None:
+    """Allow anonymous /metrics in development; require token or JWT otherwise."""
+    settings = get_settings()
+    if settings.is_development():
+        return
+
+    metrics_token = (settings.metrics_token or "").strip()
+    header_token = (request.headers.get("X-Metrics-Token") or "").strip()
+    auth = (request.headers.get("Authorization") or "").strip()
+    bearer = auth[7:].strip() if auth.startswith("Bearer ") else ""
+
+    if metrics_token and (
+        (header_token and hmac.compare_digest(header_token, metrics_token))
+        or (bearer and hmac.compare_digest(bearer, metrics_token))
+    ):
+        return
+
+    if bearer:
+        for decoder in (decode_access_token, decode_service_token):
+            try:
+                decoder(bearer)
+                return
+            except AuthenticationError:
+                continue
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Authentication required for metrics outside development.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
 
 
 @router.get(
@@ -38,8 +73,10 @@ router = APIRouter(tags=["health"])
     response_class=PlainTextResponse,
     include_in_schema=False,
 )
-async def prometheus_metrics() -> PlainTextResponse:
-    """Prometheus exposition, dependency-free (public, counters only — no secrets)."""
+async def prometheus_metrics(
+    _auth: None = Depends(_require_metrics_access),
+) -> PlainTextResponse:
+    """Prometheus exposition, dependency-free (public in dev; authenticated outside dev)."""
     return PlainTextResponse(render_prometheus(), media_type="text/plain; version=0.0.4")
 
 

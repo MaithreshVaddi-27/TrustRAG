@@ -27,6 +27,7 @@ from app.services.claims_evidence import (
     list_all_user_evidence,
     list_analysis_claims,
     list_analysis_evidence,
+    list_corpus_conflicts,
 )
 from app.services.kb_service import get_kb
 from app.services.pipeline import (
@@ -103,6 +104,7 @@ __all__ = [
     "list_analyses",
     "list_analysis_claims",
     "list_analysis_evidence",
+    "list_corpus_conflicts",
     "run_analysis_pipeline",
     "serialize_analysis",
     "serialize_claim",
