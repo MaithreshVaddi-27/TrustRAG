@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""TRUSTRAG Phase-0 baseline runner — live evaluation against a running API.
+"""TRUSTRAG baseline smoke runner — live evaluation against a running API.
 
-Runs one analysis per frozen fixture and writes a results JSON. The live
-API does not supply trusted rerank or prompt provenance; unsupported scores
-are null. Optionally submits aggregates via POST /api/v1/experiments.
+Runs one analysis per fixture in ``baseline_v1.jsonl`` (an internal regression
+smoke fixture — never primary publication benchmark proof) and writes a results
+JSON. Uses ``retrieval_rank_snapshot`` and ``segment_provenance`` when present;
+unsupported scores remain null. Optionally submits via POST /api/v1/experiments.
 
 Prerequisites (operator):
   1. API + MongoDB + Qdrant + an LLM provider running (see docker-compose.yml).

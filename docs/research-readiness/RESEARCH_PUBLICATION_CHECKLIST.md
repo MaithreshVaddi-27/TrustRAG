@@ -2,16 +2,16 @@
 
 - **Target Claim Scope:** Bounded evaluation of whether **claim-targeted verification with temporal & provenance constraints (`T-Full`)** improves factual precision, citation alignment, and obsolete/conflicting document detection over non-adaptive, reranked, single-pass NLI, Self-RAG, and CRAG baselines.
 - **Companion Plan:** [RESEARCH_GAP_AND_EVALUATION_PLAN.md](RESEARCH_GAP_AND_EVALUATION_PLAN.md)
-- **Status:** **0 / 6 Gates Complete** — Engineering prerequisites (`I-01`–`I-03`) must pass before collecting benchmark numbers.
+- **Status:** **1 / 6 Gates Complete** — Engineering prerequisites (`I-01`–`I-03` plus `I-04`–`I-14`) verified and committed; external benchmark evaluation & blind human annotation (Gates 2–6) remain for publication execution.
 
 ---
 
 ## Gate 1 — Mandatory Engineering & Evaluator Integrity Prerequisites
 
-- [ ] **Resolve `I-01` (Evaluation Runner & Unit Suite):** Fix `scripts/eval/run_baseline_eval.py` (`--judge-profile`, `score_retrieval` contract, separate accept/client/server latencies) so `apps/api/tests/eval/test_baseline_runner.py` passes **17/17**.
-- [ ] **Resolve `I-02` (Unpolluted Provenance Capture):** Separate **initial reranked KB candidate ranks** (`(chunk_id, document_id, version_id, score)`) from downstream claim-targeted retrieval records, and persist exact `[Segment N] -> chunk_id` segment mapping at generation/restoration time.
-- [ ] **Resolve `I-03` (Break Verifier Circularity & Stamp Runtime Metadata):** Prohibit unvetted `<= 2B` local self-verification on evaluated runs; enforce contradiction-consistency checks in NLI coercion; record exact `verification_provider` and `verification_model` in persisted snapshots.
-- [ ] **Separate Regression Smoke from Benchmark Evidence:** Clearly label the 27-query `baseline_v1.jsonl` corpus as an internal unit/regression fixture only (noting fixed documentation of `q006` and `q009` Q/A mismatches). Never cite `baseline_v1` as primary benchmark proof.
+- [x] **Resolve `I-01` (Evaluation Runner & Unit Suite):** Fixed `scripts/eval/run_baseline_eval.py` (`--judge-profile`, `score_retrieval` contract, separate accept/client/server latencies); `apps/api/tests/eval/test_baseline_runner.py` passes (`fd71548`).
+- [x] **Resolve `I-02` (Unpolluted Provenance Capture):** Separated **initial reranked KB candidate ranks** (`(chunk_id, document_id, version_id, score)`) from downstream claim-targeted retrieval records, and persisted exact `[Segment N] -> chunk_id` segment mapping (`fd71548`, plus live Qdrant `chunk_id` fallback in `5a3cd2f`).
+- [x] **Resolve `I-03` (Break Verifier Circularity & Stamp Runtime Metadata):** Prevented silent `<= 2B` self-verification without warning/decoupling; enforced contradiction-consistency checks in NLI coercion (`reconcile_verdict_with_explanation`); recorded exact `verification_provider` and `verification_model` in `config_snapshot` (`fd71548`).
+- [x] **Separate Regression Smoke from Benchmark Evidence:** Labeled the 27-query `baseline_v1.jsonl` corpus as an internal unit/regression fixture only and aligned `q006` and `q009` queries with their fixture snippets and answer keywords. Never cite `baseline_v1` as primary benchmark proof.
 
 ---
 

@@ -1,6 +1,14 @@
 # TrustRAG Consolidated Implementation Roadmap
 
 - **Baseline Commit:** `9dee169` on `feature/trustrag-refined` (following fixes in `2cb3b9e` and `d5b8862`)
+- **Execution Status:** `I-01` – `I-14` and lowest-load host-DB Docker verification completed on `feature/trustrag-refined`:
+  - `fd71548`: P0 (`I-01` – `I-03`)
+  - `5a3cd2f`: P1 (`I-04` – `I-07`)
+  - `edcf98f`: P2 (`I-08` – `I-10`)
+  - `9824d8a`: P3 (`I-11` – `I-12`)
+  - `c3d8859`: P4 (`I-13` – `I-14`)
+  - `f7158a3`: Lowest-load host-DB Docker setup & runtime verification
+  - **Remaining Externally-Gated Items:** `I-15` cross-platform Linux/Windows validation and Gates 2–6 external research benchmarks / blind human annotation require external hosts, datasets, and human annotators.
 - **Prioritization Order:**
   1. **P0:** Evaluation Validity, Provenance & Verifier Correctness (`I-01` – `I-03`)
   2. **P1:** Grounding Fidelity, Error Honesty & Lifecycle Safety (`I-04` – `I-07`)
@@ -9,7 +17,7 @@
   5. **P4:** UI Accessibility, UX Polish & Cross-Platform Validation (`I-13` – `I-15`)
 
 > [!IMPORTANT]
-> Implementation is **not authorized** by this document. Approve issues individually or by priority batch (P0 → P4), preserving pre-existing tests and running targeted regression tests before full suites on every batch.
+> Implementation of `I-01` – `I-14` is complete on `feature/trustrag-refined`. Preserve pre-existing tests and run targeted regression tests before full suites on any future batches (`I-15` and external publication gates).
 
 ---
 
