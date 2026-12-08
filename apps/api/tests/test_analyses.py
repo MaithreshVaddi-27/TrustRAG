@@ -1192,3 +1192,77 @@ def test_chunk_id_falls_back_to_qdrant_id_and_doc_index():
     prov = build_segment_provenance(chunks, evidence_ids=["ev1", "ev2"], max_chars=2000)
     assert prov[0]["chunk_id"] == "qdrant-pt-1"
     assert prov[1]["chunk_id"] == "doc-b:2"
+
+
+@pytest.mark.asyncio
+async def test_token_usage_persists_and_exports_on_analysis_and_jsonld(monkeypatch):
+    """I-09: token_usage flows from ledger -> pipeline -> serialize -> jsonld export."""
+    from bson import ObjectId
+
+    from app.llm.llm_ledger import begin_analysis, end_analysis, record_call
+    from app.services import analysis_service as svc
+    from app.services.analytics import export_analysis_dossier
+
+    tok = begin_analysis()
+    try:
+        record_call(model="lfm2.5", input_tokens=120, output_tokens=30)
+        usage = __import__(
+            "app.llm.llm_ledger", fromlist=["current_ledger"]
+        ).current_ledger().token_usage()
+    finally:
+        end_analysis(tok)
+    assert usage["prompt_tokens"] == 120
+    assert usage["completion_tokens"] == 30
+    assert usage["total_tokens"] == 150
+    assert usage["calls"] == 1
+
+    async def _flow_with_tokens(**_kwargs):
+        return {
+            "answer": "Retention is 30 days.",
+            "claims": [{"state": "SUPPORTED", "_id": ObjectId()}],
+            "diagnosis_type": None,
+            "diagnosis_failures": [],
+            "reliability_score": 1.0,
+            "token_usage": usage,
+        }
+
+    coll = MagicMock()
+    coll.update_one = AsyncMock()
+    coll.delete_many = AsyncMock()
+    monkeypatch.setattr("app.rag.agent.graph.execute_agentic_rag_flow", _flow_with_tokens)
+    monkeypatch.setattr(svc, "get_collection", lambda _n: coll)
+    monkeypatch.setattr(svc, "add_trace_event", AsyncMock())
+    monkeypatch.setattr(svc.memory_mod, "trim_memory", lambda: None)
+    monkeypatch.setattr(
+        "app.observability.metrics.record_analysis_completed", lambda *_a, **_k: None
+    )
+
+    await svc.run_analysis_pipeline(
+        analysis_id_str="507f1f77bcf86cd799439011",
+        kb_id_str="507f1f77bcf86cd799439012",
+        query="What is the retention policy?",
+    )
+    set_arg = coll.update_one.call_args_list[-1].args[1]["$set"]
+    assert set_arg["token_usage"] == usage
+
+    doc = {
+        "_id": ObjectId("507f1f77bcf86cd799439011"),
+        "user_id": ObjectId("507f1f77bcf86cd799439013"),
+        "knowledge_base_id": ObjectId("507f1f77bcf86cd799439012"),
+        "query": "What is the retention policy?",
+        "status": "completed",
+        "answer": "Retention is 30 days.",
+        "reliability": {"score": 1.0, "status": "TRUSTED"},
+        "diagnosis": {"type": "NONE", "failures": []},
+        "token_usage": usage,
+    }
+    resp = svc.serialize_analysis(doc)
+    assert resp.token_usage == usage
+
+    monkeypatch.setattr(svc, "get_analysis", AsyncMock(return_value=resp))
+    monkeypatch.setattr(svc, "_fetch_claims", AsyncMock(return_value=[]))
+    monkeypatch.setattr(svc, "_fetch_evidence", AsyncMock(return_value=[]))
+    jsonld = await export_analysis_dossier(
+        "507f1f77bcf86cd799439011", "507f1f77bcf86cd799439013", "jsonld"
+    )
+    assert jsonld["tokenUsage"] == usage

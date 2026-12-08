@@ -204,6 +204,7 @@ class AnalysisResponse(BaseModel):
     llm_model: str | None = None
     embedding_provider: str | None = None
     embedding_model: str | None = None
+    token_usage: dict[str, Any] | None = None
 
 
 class ClaimResponse(BaseModel):

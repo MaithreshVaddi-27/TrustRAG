@@ -170,6 +170,7 @@ net start MongoDB
 | 27 | The API is up but every request answers 429 `RATE_LIMITED` | The global abuse guard is 240 requests/minute per client per path. A load test or a polling loop can exceed it | Expected behaviour, not a bug — wait for the window to roll over (`Retry-After` says how long), or raise the budget for a measured run with `RATE_LIMIT_PER_MINUTE` |
 | 28 | Dashboard says "API offline"; console shows CORS `No 'Access-Control-Allow-Origin' header` | `apps/web/.env` sets `VITE_API_URL` to a remote origin. That bypasses the Vite dev proxy, so the browser calls :8000 cross-origin | Clear `VITE_API_URL` in `apps/web/.env` and restart Vite. `python scripts/serve.py doctor` now detects this |
 | 29 | Playwright E2E registration answers 429 | `/auth/register` is capped at 3/hour per IP and the API is long-lived | Reuse an existing account: set `E2E_TEST_EMAIL` / `E2E_TEST_PASSWORD` (`$env:…` in PowerShell) before `npm run test:e2e` |
+| 30 | `.venv/bin/uvicorn` or `.venv/bin/pytest` fails with `bad interpreter` after moving a checkout | Python console scripts embed an absolute `#!...` shebang from creation time | Rebuild the lockfile-pinned environment from `apps/api`: `uv sync --locked --extra dev --reinstall` (add `--extra local-models` if re-exporting ONNX), then verify with `uv pip check`. Note: `MongoDB` 7.0 through 9.x (e.g. Homebrew `9.0.8`) work via `pymongo>=4.7` / `motor>=3.4`, and `mlx-lm` stays isolated via `pipx install mlx-lm`. |
 
 ---
 

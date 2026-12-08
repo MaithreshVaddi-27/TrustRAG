@@ -54,6 +54,17 @@ class LLMCallLedger:
             "nli_fallback_calls": self.nli_fallback_calls,
         }
 
+    def token_usage(self) -> dict[str, Any]:
+        """Public API summary matching I-09 persisted token_usage contract."""
+        return {
+            "prompt_tokens": self.input_tokens,
+            "completion_tokens": self.output_tokens,
+            "total_tokens": self.input_tokens + self.output_tokens,
+            "calls": self.calls,
+            "nli_fallback_calls": self.nli_fallback_calls,
+            "by_model": dict(self.by_model),
+        }
+
 
 _LEDGER: ContextVar[LLMCallLedger | None] = ContextVar("trustrag_llm_ledger", default=None)
 

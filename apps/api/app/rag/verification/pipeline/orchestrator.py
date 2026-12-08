@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import re
+import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -224,6 +225,7 @@ async def execute_claim_verification(
     kb_id_str: str | None = None,
     query: str | None = None,
     reference_time: datetime | None = None,
+    timings_out: dict[str, int] | None = None,
 ) -> list[dict[str, Any]]:
     """
     Decompose answer, execute NLI verifications, and save claims to MongoDB.
@@ -240,6 +242,19 @@ async def execute_claim_verification(
 
     claims_texts: list[str] = []
     results_map: dict[int, dict[str, Any]] = {}
+    decomposition_ms = 0
+    claim_retrieval_ms = 0
+    nli_ms = 0
+
+    def _flush_timings() -> None:
+        if timings_out is not None:
+            timings_out.update(
+                {
+                    "decomposition_ms": decomposition_ms,
+                    "claim_retrieval_ms": claim_retrieval_ms,
+                    "nli_ms": nli_ms,
+                }
+            )
 
     # 0. Fused fast path
     fused_enabled = bool(getattr(cfg, "fused_decompose_verify", True))
@@ -250,6 +265,7 @@ async def execute_claim_verification(
         and not is_reasoning_model(model)
         and not is_small_model(model, provider)
     ):
+        fused_started = time.monotonic()
         try:
             fused_items = await _await_nli_call(
                 fused_decompose_verify(
@@ -259,6 +275,7 @@ async def execute_claim_verification(
             )
         except TimeoutError:
             fused_items = None
+        fused_elapsed = int((time.monotonic() - fused_started) * 1000)
         if fused_items is not None:
             fused_items = [
                 it for it in fused_items if it.get("claim") and not _is_meta_claim(it["claim"])
@@ -287,12 +304,20 @@ async def execute_claim_verification(
                     logger.warning(
                         "Fused verification omitted answer content; using two-step verification"
                     )
+                    decomposition_ms += fused_elapsed
                 else:
                     claims_texts = fused_claims
                     results_map = remapped_results
+                    decomposition_ms += fused_elapsed // 2
+                    nli_ms += fused_elapsed - (fused_elapsed // 2)
+            else:
+                decomposition_ms += fused_elapsed
+        else:
+            decomposition_ms += fused_elapsed
 
     if not results_map:
         # 1. Classic two-step path
+        decomp_started = time.monotonic()
         try:
             claims_texts = await _await_nli_call(
                 decompose_answer_to_claims(answer, provider=provider, model=model),
@@ -300,6 +325,7 @@ async def execute_claim_verification(
             )
         except TimeoutError:
             claims_texts = [answer] if answer and answer.strip() else []
+        decomposition_ms += int((time.monotonic() - decomp_started) * 1000)
         if not claims_texts and answer and not is_refusal_answer(answer):
             parts = [s.strip() for s in re.split(r"(?<=[.!?])\s+", answer) if len(s.strip()) > 40]
             if parts:
@@ -329,6 +355,7 @@ async def execute_claim_verification(
                 )
                 claims_texts = _filter_degenerate_claims(parts)
             else:
+                _flush_timings()
                 return []
 
         claims_texts, _ = _dedupe_claims_and_map(claims_texts)
@@ -338,6 +365,7 @@ async def execute_claim_verification(
 
         # 2. Execute verification (batch first)
         batch_kwargs = {"provider": provider, "model": model, "context_str": context_str}
+        batch_started = time.monotonic()
         try:
             results_map = await _await_nli_call(
                 batch_verify_claims_nli(claims_texts, chunks, **batch_kwargs),
@@ -352,6 +380,7 @@ async def execute_claim_verification(
                 )
             except Exception:
                 logger.warning("Batch verification retry failed, falling back to individual checks")
+        nli_ms += int((time.monotonic() - batch_started) * 1000)
 
     # 2b. Targeted retrieval for NEUTRAL claims
     claim_evidence_ids: dict[int, list[ObjectId]] = {}
@@ -397,20 +426,25 @@ async def execute_claim_verification(
                 except TimeoutError:
                     return []
 
+            retr_started = time.monotonic()
             fetched_lists = await asyncio.gather(
                 *(_fetch_claim_chunks(pos) for pos in target_positions)
             )
+            claim_retrieval_ms += int((time.monotonic() - retr_started) * 1000)
             for position, candidates in zip(target_positions, fetched_lists, strict=True):
                 claim_text = claims_texts[position - 1]
                 fresh = [c for c in candidates if _chunk_identity(c) not in seen_keys]
                 if not fresh:
                     continue
                 seen_keys.update(_chunk_identity(c) for c in fresh)
+                persist_started = time.monotonic()
                 pairs = await _persist_claim_evidence(analysis_id, user_id_str, fresh)
+                claim_retrieval_ms += int((time.monotonic() - persist_started) * 1000)
                 if not pairs:
                     continue
                 mini_chunks = [chunk for chunk, _ in pairs]
                 mini_str, mini_indices = format_context_with_chunk_indices(mini_chunks)
+                re_nli_started = time.monotonic()
                 try:
                     re_res = await _await_nli_call(
                         verify_claim_nli(
@@ -423,7 +457,9 @@ async def execute_claim_verification(
                         what="verify_claim_nli(targeted)",
                     )
                 except TimeoutError:
+                    nli_ms += int((time.monotonic() - re_nli_started) * 1000)
                     continue
+                nli_ms += int((time.monotonic() - re_nli_started) * 1000)
                 re_verdict = str(re_res.get("verdict", "")).upper()
                 if re_verdict in ("SUPPORTED", "CONTRADICTED"):
                     mapped: list[ObjectId] = []
@@ -465,6 +501,7 @@ async def execute_claim_verification(
             nli_res = results_map[i]
         elif fallback_budget > 0:
             fallback_budget -= 1
+            fb_started = time.monotonic()
             try:
                 nli_res = await _await_nli_call(
                     verify_claim_nli(
@@ -486,6 +523,8 @@ async def execute_claim_verification(
                         f"({NLI_PER_CALL_TIMEOUT_SECONDS}s)."
                     ),
                 }
+            finally:
+                nli_ms += int((time.monotonic() - fb_started) * 1000)
         else:
             nli_res = {
                 "verdict": UNCHECKED_CLAIM_STATE,
@@ -572,4 +611,5 @@ async def execute_claim_verification(
                 res = await claims_coll.insert_one(doc)
                 doc["_id"] = res.inserted_id
 
+    _flush_timings()
     return claim_docs

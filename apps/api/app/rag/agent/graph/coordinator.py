@@ -102,6 +102,10 @@ async def execute_agentic_rag_flow(
                 budget_ms=budget * 1000,
             )
 
+        ledger = _graph_mod.current_ledger()
+        if ledger is not None and hasattr(ledger, "token_usage"):
+            final_state["token_usage"] = ledger.token_usage()
+
         return cast(AgentState, final_state)
     finally:
         # Close out the per-analysis LLM ledger before releasing memory.

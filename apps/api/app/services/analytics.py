@@ -44,7 +44,7 @@ async def export_analysis_dossier(
     )
 
     if export_format.lower() == "jsonld":
-        return {
+        payload: dict[str, Any] = {
             "@context": {
                 "@vocab": "https://schema.org/",
                 "trustrag": "https://trustrag.dev/ontology/",
@@ -94,6 +94,9 @@ async def export_analysis_dossier(
                 for e in evidence
             ],
         }
+        if analysis.token_usage is not None:
+            payload["tokenUsage"] = analysis.token_usage
+        return payload
 
     return {
         "analysis": analysis.model_dump(),

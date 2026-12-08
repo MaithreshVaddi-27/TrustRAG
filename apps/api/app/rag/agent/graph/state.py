@@ -66,6 +66,7 @@ class AgentState(TypedDict):
     # a run that ends after a recovery round still reports the verdict it
     # earned instead of one recomputed from cleared state.
     verification_snapshot: dict[str, Any] | None
+    token_usage: dict[str, Any] | None
     # Where the recovery node wants the graph to go next: "retrieve" (another
     # round) or "end" (terminate). The recovery node owns the recovery budget,
     # so it records the decision in the state — a conditional-edge router
@@ -121,5 +122,6 @@ def initial_state(
         analysis_elapsed_ms=0,
         analysis_deadline_monotonic=analysis_deadline_monotonic,
         verification_snapshot=None,
+        token_usage=None,
         recovery_next=None,
     )

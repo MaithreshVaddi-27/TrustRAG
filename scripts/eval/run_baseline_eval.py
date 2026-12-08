@@ -474,6 +474,17 @@ def run_query(
                 flags.append(matched)
             citation_correctness_score = metrics.citation_correctness(flags)
     trace_span_ms = parse_trace_span_ms(trace)
+    verif_timings: dict[str, int] | None = None
+    for ev in reversed(trace or []):
+        if isinstance(ev, dict) and ev.get("event") == "claims.verified":
+            data = ev.get("data") or {}
+            if any(k in data for k in ("decomposition_ms", "claim_retrieval_ms", "nli_ms")):
+                verif_timings = {
+                    k: int(data[k])
+                    for k in ("latency_ms", "decomposition_ms", "claim_retrieval_ms", "nli_ms")
+                    if data.get(k) is not None
+                }
+            break
     linked = sum(1 for c in claims if c.get("evidence_ids"))
 
     expected_outcome = row.get("expected_outcome")
@@ -505,6 +516,8 @@ def run_query(
         "acceptance_ms": acceptance_ms,
         "observed_terminal_ms": observed_terminal_ms,
         "trace_span_ms": trace_span_ms,
+        "token_usage": analysis.get("token_usage"),
+        "verification_timings_ms": verif_timings,
         "timed_out": outcome == "observation_timeout",
         "submission_error": submission_error,
         "observation_error": observation_error,

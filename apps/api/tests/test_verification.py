@@ -1520,3 +1520,44 @@ async def test_claim_verification_deduplicates_and_replaces_prior_attempts():
     claims_coll.delete_many.assert_awaited_once()
     del_filter = claims_coll.delete_many.await_args.args[0]
     assert del_filter["attempt"] == {"$lt": 1}
+
+
+@pytest.mark.asyncio
+async def test_verification_node_emits_substage_timings_in_claims_verified():
+    """I-08: verification_node must emit decomposition_ms, claim_retrieval_ms, nli_ms."""
+    from bson import ObjectId
+
+    import app.rag.agent.graph as graph_mod
+    from app.rag.agent.graph.nodes.verification import verification_node
+    from app.rag.agent.graph.state import initial_state
+
+    traces: list[tuple] = []
+
+    async def _capture_trace(_aid, event, data):
+        traces.append((event, data))
+
+    async def _fake_exec(**kwargs):
+        kwargs["timings_out"].update(
+            {"decomposition_ms": 42, "claim_retrieval_ms": 7, "nli_ms": 111}
+        )
+        return [{"text": "Retention is 30 days.", "state": "SUPPORTED", "evidence_ids": []}]
+
+    state = initial_state(
+        analysis_id_str=str(ObjectId()),
+        kb_id_str=str(ObjectId()),
+        query="What is retention?",
+    )
+    state["answer"] = "Retention is 30 days."
+    state["chunks"] = [{"text": "Retention is 30 days."}]
+    state["evidence_ids"] = [ObjectId()]
+
+    with (
+        patch.object(graph_mod, "add_trace_event", _capture_trace),
+        patch.object(graph_mod, "execute_claim_verification", _fake_exec),
+    ):
+        await verification_node(state)
+
+    verified = next(d for ev, d in traces if ev == "claims.verified")
+    assert verified["decomposition_ms"] == 42
+    assert verified["claim_retrieval_ms"] == 7
+    assert verified["nli_ms"] == 111

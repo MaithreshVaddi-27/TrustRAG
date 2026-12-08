@@ -110,21 +110,25 @@ async def verification_node(state: AgentState) -> AgentState:
         {"message": "Decomposing answer and executing NLI verification checks"},
     )
 
+    verify_timings: dict[str, int] = {}
+
     async def _run_verification() -> list[dict[str, Any]]:
         import inspect
 
         exec_fn = _graph_mod.execute_claim_verification
         sig = inspect.signature(exec_fn)
         extra_kwargs: dict[str, Any] = {}
-        if "query" in sig.parameters or any(
+        has_var_kw = any(
             p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
-        ):
+        )
+        if "query" in sig.parameters or has_var_kw:
             extra_kwargs["query"] = state.get("current_query") or state.get("query")
         if state.get("reference_time") is not None and (
-            "reference_time" in sig.parameters
-            or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+            "reference_time" in sig.parameters or has_var_kw
         ):
             extra_kwargs["reference_time"] = state.get("reference_time")
+        if "timings_out" in sig.parameters or has_var_kw:
+            extra_kwargs["timings_out"] = verify_timings
         return await exec_fn(
             analysis_id_str=state["analysis_id"],
             answer=answer,
@@ -167,13 +171,16 @@ async def verification_node(state: AgentState) -> AgentState:
 
     total = len(claims)
     if total == 0:
+        empty_payload: dict[str, Any] = {
+            "message": "Answer produced no verifiable claims; marking for recovery",
+            "latency_ms": verify_latency_ms,
+        }
+        if verify_timings:
+            empty_payload.update(verify_timings)
         await _graph_mod.add_trace_event(
             state["analysis_id"],
             "claims.empty",
-            {
-                "message": "Answer produced no verifiable claims; marking for recovery",
-                "latency_ms": verify_latency_ms,
-            },
+            empty_payload,
         )
         state["verdict_status"] = "FAIL"
         state["reliability_score"] = 0.0
@@ -186,19 +193,21 @@ async def verification_node(state: AgentState) -> AgentState:
     neutral = sum(1 for c in claims if c["state"] == "NEUTRAL")
     unchecked = sum(1 for c in claims if c["state"] == UNCHECKED_CLAIM_STATE)
 
+    verified_payload: dict[str, Any] = {
+        "message": f"Verified {total} atomic claims",
+        "latency_ms": verify_latency_ms,
+        **verify_timings,
+        "stats": {
+            "supported": supported,
+            "contradicted": contradicted,
+            "neutral": neutral,
+            "unchecked": unchecked,
+        },
+    }
     await _graph_mod.add_trace_event(
         state["analysis_id"],
         "claims.verified",
-        {
-            "message": f"Verified {total} atomic claims",
-            "latency_ms": verify_latency_ms,
-            "stats": {
-                "supported": supported,
-                "contradicted": contradicted,
-                "neutral": neutral,
-                "unchecked": unchecked,
-            },
-        },
+        verified_payload,
     )
 
     thresholds = Thresholds(

@@ -868,7 +868,7 @@ cd apps/api && ruff check app/ tests/ && ruff format --check app/ tests/
 cd apps/web && npm run lint
 ```
 
-> **Toolchain notes:** backend Python 3.11–3.12 with `uv` (`uv sync`), frontend Node 22+ (`engines`-pinned — Vitest breaks on Node 20). CI runs Ubuntu jobs plus a Windows + macOS smoke matrix (`cross-platform`), all gated in `ci-gate`.
+> **Toolchain notes:** backend Python 3.11–3.12 with `uv` (`cd apps/api && uv sync --locked --extra dev`; pass `--reinstall` if moving a checkout directory breaks `.venv/bin/*` shebangs, and use `uv pip check` to confirm compatibility), MongoDB 7.0 / 8.0 / 9.x (`pymongo>=4.7`, `motor>=3.4`; Homebrew `9.0.x` validated), external `mlx-lm` (`pipx install mlx-lm` on Apple Silicon), and frontend Node 22+ (`engines`-pinned — Vitest breaks on Node 20). CI runs Ubuntu jobs plus a Windows + macOS smoke matrix (`cross-platform`), all gated in `ci-gate`.
 
 ---
 

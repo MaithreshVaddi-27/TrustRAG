@@ -242,6 +242,7 @@ def serialize_analysis(doc: Mapping[str, Any]) -> AnalysisResponse:
         llm_model=doc.get("llm_model"),
         embedding_provider="onnx",
         embedding_model=doc.get("embedding_model"),
+        token_usage=doc.get("token_usage"),
     )
 
 
@@ -886,6 +887,7 @@ async def run_analysis_pipeline(
                         },
                         "retrieval_rank_snapshot": final_state.get("retrieval_rank_snapshot"),
                         "segment_provenance": [],
+                        "token_usage": final_state.get("token_usage"),
                         "updated_at": datetime.now(UTC),
                     }
                 },
@@ -951,6 +953,7 @@ async def run_analysis_pipeline(
                         },
                         "retrieval_rank_snapshot": final_state.get("retrieval_rank_snapshot"),
                         "segment_provenance": final_state.get("segment_provenance") or [],
+                        "token_usage": final_state.get("token_usage"),
                         "updated_at": datetime.now(UTC),
                     }
                 },
@@ -1072,6 +1075,7 @@ async def run_analysis_pipeline(
                         "diagnosis": diagnosis_payload,
                         "retrieval_rank_snapshot": final_state.get("retrieval_rank_snapshot"),
                         "segment_provenance": final_state.get("segment_provenance") or [],
+                        "token_usage": final_state.get("token_usage"),
                         "updated_at": datetime.now(UTC),
                     }
                 },

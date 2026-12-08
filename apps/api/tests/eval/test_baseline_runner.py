@@ -76,10 +76,18 @@ def test_multiple_hits_share_rank_and_duplicates_still_consume_positions():
         ([], [judgment("text")], {"stage": "fused"}, "rank_snapshot_unavailable", None),
         ([], [judgment("text")], {"attempt_id": None}, "rank_snapshot_unavailable", None),
         ([], [judgment("text")], {"corpus_id": "other"}, "corpus_identity_mismatch", None),
-        ([chunk("text", version_id=None)], [judgment("text")], {}, "candidate_identity_unavailable", None),
+        (
+            [chunk("text", version_id=None)],
+            [judgment("text")],
+            {},
+            "candidate_identity_unavailable",
+            None,
+        ),
     ],
 )
-def test_empty_missing_and_untrusted_inputs_are_distinct(candidates, gold, provenance, reason, recall):
+def test_empty_missing_and_untrusted_inputs_are_distinct(
+    candidates, gold, provenance, reason, recall
+):
     result = score(candidates, gold, **provenance)
     assert result["recall_at_k"] == recall
     assert result["retrieval_exclusion"] == reason
@@ -144,7 +152,11 @@ def test_cli_exports_every_attempt_with_separate_latency_samples(monkeypatch, tm
             raise runner.ApiError("poll read failed")
         if query == "outage":
             return {"id": query, "status": "failed", "diagnosis": {"type": "RETRIEVAL_OUTAGE"}}
-        return {"id": query, "status": query, "answer": "Thirty days." if query == "completed" else None}
+        return {
+            "id": query,
+            "status": query,
+            "answer": "Thirty days." if query == "completed" else None,
+        }
 
     monkeypatch.setattr(runner, "api_request", request)
     assert runner.main() == 2
@@ -234,3 +246,35 @@ def test_judge_error_preserves_terminal_and_unchecked_is_not_judged(monkeypatch,
     assert result["judge_exclusions"] == {"no_semantic_verifier_label": 1, "judge_error": 1}
     assert result["judge_error"] == "judge unavailable"
     assert result["semantic_support"] is None
+
+
+def test_runner_captures_token_usage_and_verification_timings(monkeypatch, clock):
+    usage = {"prompt_tokens": 90, "completion_tokens": 20, "total_tokens": 110, "calls": 2}
+
+    def request(method, base, path, token, payload, **kwargs):
+        if not path.endswith("/detail"):
+            return {"id": "a", "status": "completed", "token_usage": usage}
+        return {
+            "trace": [
+                {
+                    "event": "claims.verified",
+                    "data": {
+                        "latency_ms": 150,
+                        "decomposition_ms": 40,
+                        "claim_retrieval_ms": 10,
+                        "nli_ms": 100,
+                    },
+                }
+            ]
+        }
+
+    monkeypatch.setattr(runner, "api_request", request)
+    args = Namespace(kb_id="fixture", api_url="test", poll_timeout=4, poll_interval=1, top_k=5)
+    result, _ = runner.run_query(args, "test", row(), None)
+    assert result["token_usage"] == usage
+    assert result["verification_timings_ms"] == {
+        "latency_ms": 150,
+        "decomposition_ms": 40,
+        "claim_retrieval_ms": 10,
+        "nli_ms": 100,
+    }
