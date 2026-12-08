@@ -292,7 +292,9 @@ def test_tiers_recommend_different_llm_weights(monkeypatch):
     standard = profile_for(16.0)["recommendations"]["primary_llm"]
     high = profile_for(64.0)["recommendations"]["primary_llm"]
     assert lean != standard, f"8GB tier recommends same weights as 16GB: {lean}"
-    assert "1b" in lean.lower(), f"8GB tier should recommend 1B-class weights, got: {lean}"
+    assert "1b" in lean.lower() or "1.2b" in lean.lower(), (
+        f"8GB tier should recommend 1B-class weights, got: {lean}"
+    )
     assert standard == high == "ibm-granite/granite-4.2-3b-GGUF:Q4_K_M"
 
 

@@ -18,6 +18,7 @@ from app.llm.local_llm import (
     check_llamacpp_status,
     check_mlx_status,
     check_ollama_status,
+    is_deep_reasoning_model,
 )
 from app.observability.logging import get_logger
 
@@ -53,6 +54,15 @@ def _safe_hardware_profile() -> dict[str, Any]:
     except Exception as exc:
         logger.warning("Hardware profile failed; degrading to empty", error=str(exc))
         return {}
+
+
+def _filter_provider_models(models: list[str], cfg: Any) -> list[str]:
+    """Hide deep-reasoning models across local providers unless enabled."""
+    deep_mode = bool(getattr(cfg, "deep_reasoning_mode", False))
+    deep_model = getattr(cfg, "deep_reasoning_model", None)
+    if deep_mode or len(models) <= 1:
+        return models
+    return [m for m in models if not is_deep_reasoning_model(m, deep_model)]
 
 
 @router.get("/providers", summary="Get status of AI providers and available models")
@@ -105,15 +115,7 @@ async def get_providers_endpoint(
                 "connected": ollama_info.get("connected", False),
                 "base_url": settings.ollama_base_url,
                 "default_model": ollama_info.get("default_model", ""),
-                "models": (
-                    [
-                        m
-                        for m in ollama_info.get("models", [])
-                        if cfg.deep_reasoning_mode or m != cfg.deep_reasoning_model
-                    ]
-                    if len(ollama_info.get("models", [])) > 1
-                    else ollama_info.get("models", [])
-                ),
+                "models": _filter_provider_models(ollama_info.get("models", []), cfg),
                 "error": ollama_info.get("error"),
             },
             "llama_cpp": {
@@ -122,8 +124,8 @@ async def get_providers_endpoint(
                 "connected": llamacpp_info.get("connected", False),
                 "base_url": settings.llamacpp_base_url,
                 "default_model": llamacpp_info.get("default_model", ""),
-                "models": llamacpp_info.get("models", []),
-                "cache_models": llamacpp_info.get("cache_models", []),
+                "models": _filter_provider_models(llamacpp_info.get("models", []), cfg),
+                "cache_models": _filter_provider_models(llamacpp_info.get("cache_models", []), cfg),
                 "error": llamacpp_info.get("error"),
             },
             "mlx": {
@@ -132,8 +134,8 @@ async def get_providers_endpoint(
                 "connected": mlx_info.get("connected", False),
                 "base_url": settings.mlx_base_url,
                 "default_model": mlx_info.get("default_model", ""),
-                "models": mlx_info.get("models", []),
-                "cache_models": mlx_info.get("cache_models", []),
+                "models": _filter_provider_models(mlx_info.get("models", []), cfg),
+                "cache_models": _filter_provider_models(mlx_info.get("cache_models", []), cfg),
                 "error": mlx_info.get("error"),
             },
             "gemini": {

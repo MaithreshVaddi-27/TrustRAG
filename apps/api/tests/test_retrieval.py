@@ -465,3 +465,48 @@ async def test_hybrid_enforces_fusion_top_k():
     # 1/(rank+60), so the top 20 are exactly ranks 1..10 of each branch.
     assert len(res) == fusion_top_k
     assert {r["id"] for r in res} == {f"d-{i}" for i in range(10)} | {f"s-{i}" for i in range(10)}
+
+
+@pytest.mark.asyncio
+async def test_temporal_filtering_handles_naive_historical_reference_time():
+    """Naive reference_time must normalize cleanly and exclude expired/future docs (I-05)."""
+    from datetime import datetime
+
+    from bson import ObjectId
+
+    from app.rag.retrieval.retriever import apply_temporal_filtering
+
+    old_doc = ObjectId()
+    new_doc = ObjectId()
+    docs = [
+        {
+            "_id": old_doc,
+            "filename": "aurora_policy_v1.txt",
+            "effective_from": datetime(2024, 1, 1),
+            "effective_until": datetime(2024, 12, 31),
+            "version": "1.0",
+        },
+        {
+            "_id": new_doc,
+            "filename": "aurora_policy_v2.txt",
+            "effective_from": datetime(2025, 1, 1),
+            "effective_until": None,
+            "version": "2.0",
+        },
+    ]
+
+    async def _aiter(items):
+        for item in items:
+            yield item
+
+    mock_coll = MagicMock()
+    mock_coll.find.return_value = _aiter(docs)
+    results = [
+        {"id": "c-v2", "document_id": str(new_doc), "text": "new rule"},
+        {"id": "c-v1", "document_id": str(old_doc), "text": "2024 rule"},
+    ]
+
+    with patch("app.rag.retrieval.retriever.get_collection", return_value=mock_coll):
+        filtered = await apply_temporal_filtering(results, reference_time=datetime(2024, 7, 1))
+
+    assert [r["id"] for r in filtered] == ["c-v1"]

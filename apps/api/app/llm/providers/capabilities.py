@@ -18,6 +18,7 @@ logger = get_logger(__name__)
 __all__ = [
     "LOCAL_LLM_PROVIDERS",
     "_is_embedding_model_name",
+    "is_deep_reasoning_model",
     "is_reasoning_model",
     "is_small_model",
     "is_tiny_verifier_model",
@@ -58,10 +59,27 @@ REASONING_MODEL_KEYWORDS = (
 )
 
 
+_DEEP_REASONING_QWEN3_RE = re.compile(r"(?:^|[/_\-\s:])qwen[-_]?3(?:[:\-_/]|$)", re.IGNORECASE)
+
+
 def is_reasoning_model(model: str | None) -> bool:
     """True when the model id looks like a thinking/reasoning model."""
     name = (model or "").lower()
     return any(kw in name for kw in REASONING_MODEL_KEYWORDS)
+
+
+def is_deep_reasoning_model(
+    model: str | None, configured_deep_model: str | None = None
+) -> bool:
+    """True when the model requires DEEP_REASONING_MODE across local providers."""
+    if not isinstance(model, str) or not model.strip():
+        return False
+    if configured_deep_model and model == configured_deep_model:
+        return True
+    name = model.strip().lower()
+    if "instruct" in name:
+        return False
+    return bool(_DEEP_REASONING_QWEN3_RE.search(name))
 
 
 # Models small enough that the full prompt stack measurably hurts them.

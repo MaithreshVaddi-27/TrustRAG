@@ -47,6 +47,10 @@ class AnalysisCreate(BaseModel):
         default=None,
         description="Specific model identifier override (e.g. 'granite4.2:3b-q4_K_M')",
     )
+    reference_time: datetime | None = Field(
+        default=None,
+        description="Optional point-in-time timestamp for historical temporal filtering",
+    )
 
     @model_validator(mode="after")
     def enforce_server_model_policy(self) -> AnalysisCreate:
@@ -106,12 +110,20 @@ class AnalysisCreate(BaseModel):
             or operator_llm_overrides.get(provider)
             or (cfg.llm_model_for(provider) if provider in ("ollama", "llama_cpp", "mlx") else None)
         )
-        if requested_llm_model == cfg.deep_reasoning_model and not cfg.deep_reasoning_mode:
-            raise ValueError(
-                f"Model '{requested_llm_model}' requires deep-reasoning mode to be enabled "
-                "(DEEP_REASONING_MODE=true). Deep-reasoning models are reserved for "
-                "batch/analytical tasks and not permitted in interactive mode."
-            )
+        effective_llm_model = requested_llm_model or cfg.llm_model_for(provider)
+        deep_mode = bool(getattr(cfg, "deep_reasoning_mode", False))
+        deep_model = getattr(cfg, "deep_reasoning_model", None)
+        for candidate in (requested_llm_model, effective_llm_model):
+            if (
+                candidate
+                and _local_llm_mod.is_deep_reasoning_model(candidate, deep_model)
+                and not deep_mode
+            ):
+                raise ValueError(
+                    f"Model '{candidate}' requires deep-reasoning mode to be enabled "
+                    "(DEEP_REASONING_MODE=true). Deep-reasoning models are reserved for "
+                    "batch/analytical tasks and not permitted in interactive mode."
+                )
         if requested_llm_model and requested_llm_model not in allowed_llms[provider]:
             raise ValueError(f"Model is not enabled for provider '{provider}'")
 
@@ -121,7 +133,6 @@ class AnalysisCreate(BaseModel):
         # no allowlist check ran at all and the resolved config default went
         # through unvalidated. Whatever model will actually be used must be in
         # the allowlist.
-        effective_llm_model = requested_llm_model or cfg.llm_model_for(provider)
         if effective_llm_model and effective_llm_model not in allowed_llms[provider]:
             raise ValueError(
                 f"Model '{effective_llm_model}' is not enabled for provider '{provider}'. "

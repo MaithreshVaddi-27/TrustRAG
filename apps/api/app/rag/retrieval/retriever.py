@@ -337,6 +337,8 @@ async def apply_temporal_filtering(
         return []
 
     ref_time = reference_time or datetime.now(UTC)
+    if getattr(ref_time, "tzinfo", None) is None:
+        ref_time = ref_time.replace(tzinfo=UTC)
 
     # Extract unique document IDs from results
     doc_ids = list({x["document_id"] for x in results if x["document_id"]})

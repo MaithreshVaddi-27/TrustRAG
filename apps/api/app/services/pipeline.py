@@ -48,6 +48,7 @@ from app.observability.metrics import (
 from app.persistence.mongodb import Collections
 from app.rag.generation.generator import strip_citation_markers
 from app.rag.verification.verdict import (  # noqa: F401 - re-exported via analysis_service shim
+    DiagnosisType,
     ReliabilityStatus,
     Thresholds,
     VerdictResult,
@@ -506,6 +507,7 @@ async def create_analysis(
         },
         "web_search_enabled": schema.enable_web_search,
         "web_search_provider": schema.web_search_provider,
+        "reference_time": schema.reference_time,
         "llm_provider": effective_llm_provider,
         "llm_model": effective_llm_model,
         "embedding_provider": "onnx",
@@ -532,6 +534,7 @@ async def create_analysis(
         llm_model=effective_llm_model,
         verification_provider=effective_verification_provider,
         verification_model=effective_verification_model,
+        reference_time=schema.reference_time,
     )
 
     # Emit initial started trace event (best-effort after background task is queued)
@@ -781,6 +784,7 @@ async def run_analysis_pipeline(
     llm_model: str | None = None,
     verification_provider: str | None = None,
     verification_model: str | None = None,
+    reference_time: datetime | None = None,
 ) -> None:
     """
     Execute RAG retrieval and generation pipeline in the background.
@@ -821,13 +825,20 @@ async def run_analysis_pipeline(
         }
         import inspect
 
-        if "verification_provider" in inspect.signature(execute_agentic_rag_flow).parameters:
+        flow_sig = inspect.signature(execute_agentic_rag_flow)
+        if "verification_provider" in flow_sig.parameters:
             flow_kwargs["verification_provider"] = verification_provider
             flow_kwargs["verification_model"] = verification_model
+        if reference_time is not None and "reference_time" in flow_sig.parameters:
+            flow_kwargs["reference_time"] = reference_time
 
         final_state = await execute_agentic_rag_flow(**flow_kwargs)
 
-        if final_state.get("diagnosis_type") in ("RETRIEVAL_OUTAGE", "GENERATION_ERROR"):
+        if final_state.get("diagnosis_type") in (
+            "RETRIEVAL_OUTAGE",
+            "GENERATION_ERROR",
+            "VERIFICATION_ERROR",
+        ):
             diag_type = str(final_state.get("diagnosis_type"))
             if diag_type == "RETRIEVAL_OUTAGE":
                 default_fail = "Retrieval service unavailable"
@@ -837,6 +848,13 @@ async def run_analysis_pipeline(
                     "and try again — this is not a finding of 'no evidence'."
                 )
                 trace_evt = "analysis.outage"
+            elif diag_type == "VERIFICATION_ERROR":
+                default_fail = "Claim verification failed"
+                fail_answer = (
+                    "Claim verification failed due to an internal or inference error. "
+                    "Verify verifier availability and retry."
+                )
+                trace_evt = "analysis.failed"
             else:
                 default_fail = "LLM generation failed"
                 fail_answer = (
@@ -855,7 +873,7 @@ async def run_analysis_pipeline(
                 else fail_answer
             )
             await analyses_coll.update_one(
-                {"_id": analysis_id},
+                {"_id": analysis_id, "status": {"$in": ["pending", "processing"]}},
                 {
                     "$set": {
                         "status": "failed",
@@ -918,7 +936,7 @@ async def run_analysis_pipeline(
             )
             # Update database first, then publish trace event
             await analyses_coll.update_one(
-                {"_id": analysis_id},
+                {"_id": analysis_id, "status": {"$in": ["pending", "processing"]}},
                 {
                     "$set": {
                         "status": "abstained",
@@ -965,20 +983,23 @@ async def run_analysis_pipeline(
                     score=verdict.reliability_score,
                     diagnosis=verdict.diagnosis_type.value,
                 )
-                await svc.add_trace_event(
-                    analysis_id_str,
-                    "analysis.grounding_gate",
-                    {
-                        "message": (
-                            "Answer was not fully supported by retrieved evidence "
-                            f"({verdict.reliability_status.value}, "
-                            f"score={verdict.reliability_score:.2f}); "
-                            "presenting abstention instead of ungrounded text."
-                        ),
-                        "reliability_status": verdict.reliability_status.value,
-                        "reliability_score": verdict.reliability_score,
-                    },
-                )
+                try:
+                    await svc.add_trace_event(
+                        analysis_id_str,
+                        "analysis.grounding_gate",
+                        {
+                            "message": (
+                                "Answer was not fully supported by retrieved evidence "
+                                f"({verdict.reliability_status.value}, "
+                                f"score={verdict.reliability_score:.2f}); "
+                                "presenting abstention instead of ungrounded text."
+                            ),
+                            "reliability_status": verdict.reliability_status.value,
+                            "reliability_score": verdict.reliability_score,
+                        },
+                    )
+                except Exception:
+                    logger.warning("Grounding gate trace event failed", exc_info=True)
             # DEGENERATE-STUB GUARD 2026-09-06: when verification fails with zero
             # claims, the stored "answer" can be a context-overflow stub (e.g. the
             # single word "The"). Presenting that as a synthesis is dishonest —
@@ -991,11 +1012,14 @@ async def run_analysis_pipeline(
                     "Degenerate prompt-echo generation detected, abstaining",
                     analysis_id=analysis_id_str,
                 )
-                await svc.add_trace_event(
-                    analysis_id_str,
-                    "generation.degenerate",
-                    {"message": "Model echoed prompt scaffolding; answer discarded"},
-                )
+                try:
+                    await svc.add_trace_event(
+                        analysis_id_str,
+                        "generation.degenerate",
+                        {"message": "Model echoed prompt scaffolding; answer discarded"},
+                    )
+                except Exception:
+                    logger.warning("Degenerate generation trace event failed", exc_info=True)
             if scaffold_echo or (
                 verdict.reliability_status == ReliabilityStatus.FAILED
                 and not (final_state.get("claims") or [])
@@ -1006,6 +1030,25 @@ async def run_analysis_pipeline(
             if scaffold_echo or gated:
                 # A withheld or degenerate answer is not a completed synthesis.
                 stored_status = "abstained"
+            reliability_payload = (
+                {"score": 0.0, "status": ReliabilityStatus.FAILED.value}
+                if scaffold_echo
+                else {
+                    "score": verdict.reliability_score,
+                    "status": verdict.reliability_status.value,
+                }
+            )
+            diagnosis_payload = (
+                {
+                    "type": DiagnosisType.GENERATION_DEGENERATE.value,
+                    "failures": ["Generated answer echoed prompt scaffolding and was discarded."],
+                }
+                if scaffold_echo
+                else {
+                    "type": verdict.diagnosis_type.value,
+                    "failures": verdict.diagnosis_failures,
+                }
+            )
             # USER-FACING CLEANUP: verification already consumed the [Segment N]
             # markers (claims carry their own evidence_ids; the Evidence tab is
             # unaffected), so the stored prose drops them — readers see normal
@@ -1018,21 +1061,15 @@ async def run_analysis_pipeline(
                 stored_answer = strip_citation_markers(stored_answer)
             # Update database first, then publish trace event with answer
             await analyses_coll.update_one(
-                {"_id": analysis_id},
+                {"_id": analysis_id, "status": {"$in": ["pending", "processing"]}},
                 {
                     "$set": {
                         "status": stored_status,
                         "answer": stored_answer,
                         "answer_cited": answer_cited,
                         "answer_withheld": answer if (gated or scaffold_echo) else None,
-                        "reliability": {
-                            "score": verdict.reliability_score,
-                            "status": verdict.reliability_status.value,
-                        },
-                        "diagnosis": {
-                            "type": verdict.diagnosis_type.value,
-                            "failures": verdict.diagnosis_failures,
-                        },
+                        "reliability": reliability_payload,
+                        "diagnosis": diagnosis_payload,
                         "retrieval_rank_snapshot": final_state.get("retrieval_rank_snapshot"),
                         "segment_provenance": final_state.get("segment_provenance") or [],
                         "updated_at": datetime.now(UTC),
@@ -1050,7 +1087,7 @@ async def run_analysis_pipeline(
                             else "Answer generation completed successfully"
                         ),
                         "answer": stored_answer,
-                        "verdict": verdict.diagnosis_type.value,
+                        "verdict": diagnosis_payload["type"],
                     },
                 )
             except Exception:
@@ -1084,14 +1121,8 @@ async def run_analysis_pipeline(
         else:
             client_msg = f"Pipeline execution error ({type(exc).__name__}). Check server logs."
 
-        await svc.add_trace_event(
-            analysis_id_str,
-            "analysis.failed",
-            {"message": client_msg},
-        )
-
         await analyses_coll.update_one(
-            {"_id": analysis_id},
+            {"_id": analysis_id, "status": {"$in": ["pending", "processing"]}},
             {
                 "$set": {
                     "status": "failed",
@@ -1100,6 +1131,14 @@ async def run_analysis_pipeline(
                 }
             },
         )
+        try:
+            await svc.add_trace_event(
+                analysis_id_str,
+                "analysis.failed",
+                {"message": client_msg},
+            )
+        except Exception:
+            logger.warning("Post-failure trace event failed", exc_info=True)
         _record_completed("failed")
 
 

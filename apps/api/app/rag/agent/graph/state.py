@@ -7,6 +7,7 @@ workflow nodes remain thin and focused on their single responsibility.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, TypedDict
 
 from bson import ObjectId
@@ -45,6 +46,7 @@ class AgentState(TypedDict):
     diagnosis_failures: list[str]
     web_search_enabled: bool
     web_search_provider: str  # accepted for API compat; grounding is Tavily-only
+    reference_time: datetime | None
     llm_provider: str | None
     llm_model: str | None
     verification_provider: str | None
@@ -84,6 +86,7 @@ def initial_state(
     llm_model: str | None = None,
     verification_provider: str | None = None,
     verification_model: str | None = None,
+    reference_time: datetime | None = None,
     analysis_deadline_monotonic: float | None = None,
 ) -> AgentState:
     """Build a fresh AgentState for a new analysis run."""
@@ -107,6 +110,7 @@ def initial_state(
         diagnosis_failures=[],
         web_search_enabled=web_search_enabled,
         web_search_provider=web_search_provider,
+        reference_time=reference_time,
         llm_provider=llm_provider,
         llm_model=llm_model,
         verification_provider=verification_provider,

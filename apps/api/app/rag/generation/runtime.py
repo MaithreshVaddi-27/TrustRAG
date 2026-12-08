@@ -22,6 +22,7 @@ from app.observability.logging import get_logger
 from app.rag.generation.context import (
     extract_final_answer,
     format_context_with_chunk_indices,
+    resolve_chunk_id,
     strip_invalid_citations,
     strip_stray_abstain,
     strip_think_blocks,
@@ -74,7 +75,7 @@ def build_segment_provenance(
             {
                 "segment": seg_num,
                 "chunk_index": c.get("chunk_index", chunk_idx),
-                "chunk_id": str(c.get("chunk_id") or c.get("_id") or ""),
+                "chunk_id": resolve_chunk_id(c),
                 "document_id": str(c["document_id"]) if c.get("document_id") else None,
                 "filename": c.get("filename"),
                 "version_id": str(version_id) if version_id else None,
@@ -213,6 +214,9 @@ async def generate_grounded_answer(
                 clean_len=len(no_think),
             )
             answer = no_think
+        if not answer:
+            logger.warning("Generation empty after stripping thinking trace, abstaining")
+            return "ABSTAIN"
 
         # Peel a stray trailing ABSTAIN token small models append
         peeled = strip_stray_abstain(answer)

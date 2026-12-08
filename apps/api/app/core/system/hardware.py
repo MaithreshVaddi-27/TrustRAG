@@ -346,8 +346,8 @@ def detect_hardware_profile() -> dict[str, Any]:
     total_ram = mem["total_gb"]
     if total_ram <= 8.5:
         tier = "lean_accelerated" if device in ("mps", "cuda") else "lean_cpu"
-        # 1B class (~1GB resident): the only safe weights for 8GB hosts.
-        recommended_llm = "ibm-granite/granite-4.0-h-1b-GGUF:Q4_K_M"
+        # 1B class (~1GB resident): verified safe default for 8GB hosts.
+        recommended_llm = "LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M"
         recommended_llm_alt = "gemma3:1b"  # ollama 1B fallback
         recommended_embedding = "BAAI/bge-small-en-v1.5"
         max_batch_size = 16

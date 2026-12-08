@@ -120,6 +120,11 @@ async def verification_node(state: AgentState) -> AgentState:
             p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
         ):
             extra_kwargs["query"] = state.get("current_query") or state.get("query")
+        if state.get("reference_time") is not None and (
+            "reference_time" in sig.parameters
+            or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+        ):
+            extra_kwargs["reference_time"] = state.get("reference_time")
         return await exec_fn(
             analysis_id_str=state["analysis_id"],
             answer=answer,

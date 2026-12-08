@@ -24,6 +24,7 @@ from app.llm.providers.base import (
 from app.llm.providers.capabilities import (  # noqa: F401
     LOCAL_LLM_PROVIDERS,
     _is_embedding_model_name,
+    is_deep_reasoning_model,
     is_reasoning_model,
     is_small_model,
     local_cap_kwargs,

@@ -287,9 +287,12 @@ class DiagnosisType(StrEnum):
     # (q022/q024: 12 claims stored with "Verification skipped" explanations were
     # scored as unsupported evidence).
     VERIFICATION_UNAVAILABLE = "VERIFICATION_UNAVAILABLE"
+    VERIFICATION_ERROR = "VERIFICATION_ERROR"
     # The configured LLM could not be constructed (missing optional extra,
     # invalid key, unknown provider). Never reported as an evidence shortage.
     GENERATION_ERROR = "GENERATION_ERROR"
+    # Generated output echoed prompt scaffolding instead of answering.
+    GENERATION_DEGENERATE = "GENERATION_DEGENERATE"
     NONE = "NONE"
 
 

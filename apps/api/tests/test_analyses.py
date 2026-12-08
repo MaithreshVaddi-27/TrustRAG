@@ -1096,3 +1096,99 @@ async def test_create_analysis_decouples_tiny_generator_and_records_runtime_veri
     assert snap["verification_model"] == "mlx-community/Llama-3.2-3B-Instruct-4bit"
     assert snap["self_verification_warning"] is False
     assert bg.tasks[0].kwargs["verification_model"] == "mlx-community/Llama-3.2-3B-Instruct-4bit"
+
+
+@pytest.mark.asyncio
+async def test_verification_error_persists_failed_status_and_distinct_message(monkeypatch):
+    """VERIFICATION_ERROR must persist status='failed', FAILED reliability,
+    and distinct infra copy instead of masking as evidence absence (I-04)."""
+    from app.services import analysis_service as svc
+
+    async def _verif_err_flow(**_kwargs):
+        return {
+            "answer": "ABSTAIN",
+            "claims": [],
+            "diagnosis_type": "VERIFICATION_ERROR",
+            "diagnosis_failures": ["Verification failed: TimeoutError"],
+            "reliability_score": None,
+        }
+
+    coll = MagicMock()
+    coll.update_one = AsyncMock()
+    trace = AsyncMock()
+    monkeypatch.setattr("app.rag.agent.graph.execute_agentic_rag_flow", _verif_err_flow)
+    monkeypatch.setattr(svc, "get_collection", lambda _name: coll)
+    monkeypatch.setattr(svc, "add_trace_event", trace)
+    monkeypatch.setattr(svc.memory_mod, "trim_memory", lambda: None)
+    monkeypatch.setattr(
+        "app.observability.metrics.record_analysis_completed", lambda *_a, **_k: None
+    )
+
+    await svc.run_analysis_pipeline(
+        analysis_id_str="507f1f77bcf86cd799439011",
+        kb_id_str="507f1f77bcf86cd799439012",
+        query="What is the retention policy?",
+    )
+
+    filter_arg, update_doc = coll.update_one.call_args_list[-1].args
+    assert filter_arg["status"] == {"$in": ["pending", "processing"]}
+    set_arg = update_doc["$set"]
+    assert set_arg["status"] == "failed"
+    assert set_arg["reliability"] == {"score": 0.0, "status": "FAILED"}
+    assert set_arg["diagnosis"]["type"] == "VERIFICATION_ERROR"
+    assert "verification failed" in set_arg["answer"].lower()
+    assert trace.await_args_list[-1].args[1] == "analysis.failed"
+
+
+@pytest.mark.asyncio
+async def test_error_handler_persists_failed_before_broken_trace(monkeypatch):
+    """In run_analysis_pipeline except handler, DB failed update precedes trace emission (I-07)."""
+    from app.services import analysis_service as svc
+
+    order: list[str] = []
+
+    async def _crashing_flow(**_kwargs):
+        raise RuntimeError("boom")
+
+    async def _record_update(*_args, **_kwargs):
+        order.append(f"update:{_args[1]['$set']['status']}")
+
+    async def _failing_trace(_id, event, _data):
+        order.append(f"trace:{event}")
+        raise RuntimeError("trace broken")
+
+    coll = MagicMock()
+    coll.update_one = AsyncMock(side_effect=_record_update)
+    monkeypatch.setattr("app.rag.agent.graph.execute_agentic_rag_flow", _crashing_flow)
+    monkeypatch.setattr(svc, "get_collection", lambda _name: coll)
+    monkeypatch.setattr(svc, "add_trace_event", _failing_trace)
+    monkeypatch.setattr(svc.memory_mod, "trim_memory", lambda: None)
+    monkeypatch.setattr(
+        "app.observability.metrics.record_analysis_completed", lambda *_a, **_k: None
+    )
+
+    await svc.run_analysis_pipeline(
+        analysis_id_str="507f1f77bcf86cd799439011",
+        kb_id_str="507f1f77bcf86cd799439012",
+        query="What is the retention policy?",
+    )
+
+    assert order == ["update:processing", "update:failed", "trace:analysis.failed"]
+
+
+def test_chunk_id_falls_back_to_qdrant_id_and_doc_index():
+    """Fused Qdrant rows use 'id' (or doc:index), never blank chunk_id."""
+    from app.rag.agent.graph.nodes.retrieval import _build_retrieval_rank_snapshot
+    from app.rag.generation.runtime import build_segment_provenance
+
+    chunks = [
+        {"id": "qdrant-pt-1", "document_id": "doc-a", "chunk_index": 0, "text": "alpha fact"},
+        {"document_id": "doc-b", "chunk_index": 2, "text": "beta fact"},
+    ]
+    snap = _build_retrieval_rank_snapshot({"attempts": 0, "kb_id": "kb1"}, chunks)
+    assert snap["candidates"][0]["chunk_id"] == "qdrant-pt-1"
+    assert snap["candidates"][1]["chunk_id"] == "doc-b:2"
+
+    prov = build_segment_provenance(chunks, evidence_ids=["ev1", "ev2"], max_chars=2000)
+    assert prov[0]["chunk_id"] == "qdrant-pt-1"
+    assert prov[1]["chunk_id"] == "doc-b:2"

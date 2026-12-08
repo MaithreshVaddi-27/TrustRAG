@@ -1464,3 +1464,59 @@ def test_reconcile_verdict_with_explanation_downgrades_contradiction_q011():
         )
         == "SUPPORTED"
     )
+
+
+@pytest.mark.asyncio
+async def test_claim_verification_deduplicates_and_replaces_prior_attempts():
+    """Intra-round duplicates are collapsed and attempt>0 clears prior attempts (I-05)."""
+    from bson import ObjectId
+
+    from app.rag.verification.pipeline import orchestrator
+
+    claims_coll = MagicMock()
+    claims_coll.delete_many = AsyncMock()
+    claims_coll.insert_many = AsyncMock(
+        return_value=MagicMock(inserted_ids=[ObjectId(), ObjectId()])
+    )
+    ev_id = ObjectId()
+    chunks = [{"text": "Retention is 30 days and backups expire after 7 days."}]
+
+    with (
+        patch.object(orchestrator, "get_collection", return_value=claims_coll),
+        patch.object(
+            orchestrator,
+            "decompose_answer_to_claims",
+            AsyncMock(
+                return_value=[
+                    "Retention is 30 days.",
+                    "Retention is 30 days",
+                    "Backups expire after 7 days.",
+                ]
+            ),
+        ),
+        patch.object(
+            orchestrator,
+            "batch_verify_claims_nli",
+            AsyncMock(
+                return_value={
+                    1: {"verdict": "SUPPORTED", "supporting_segments": [1], "explanation": "ok"},
+                    2: {"verdict": "SUPPORTED", "supporting_segments": [1], "explanation": "ok"},
+                }
+            ),
+        ),
+    ):
+        docs = await orchestrator.execute_claim_verification(
+            analysis_id_str="507f1f77bcf86cd799439011",
+            answer="Retention is 30 days. Backups expire after 7 days.",
+            chunks=chunks,
+            evidence_ids=[ev_id],
+            attempt=1,
+            provider="ollama",
+            model="gemma3:1b",
+        )
+
+    assert len(docs) == 2
+    assert [d["text"] for d in docs] == ["Retention is 30 days.", "Backups expire after 7 days."]
+    claims_coll.delete_many.assert_awaited_once()
+    del_filter = claims_coll.delete_many.await_args.args[0]
+    assert del_filter["attempt"] == {"$lt": 1}

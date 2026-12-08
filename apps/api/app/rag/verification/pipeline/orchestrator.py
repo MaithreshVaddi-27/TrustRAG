@@ -13,6 +13,7 @@ plus claim retrieval and persistence. Coordinates the pipeline sub-modules:
 from __future__ import annotations
 
 import asyncio
+import inspect
 import re
 from datetime import UTC, datetime
 from typing import Any
@@ -188,6 +189,26 @@ def _apply_cap_via_model_copy(model_obj: Any, cap: dict[str, Any]) -> Any:
         return model_obj
 
 
+def _dedupe_claims_and_map(
+    claims_texts: list[str],
+    results_map: dict[int, dict[str, Any]] | None = None,
+) -> tuple[list[str], dict[int, dict[str, Any]]]:
+    """Deduplicate normalized claims in order while preserving aligned NLI results."""
+    seen: set[str] = set()
+    deduped: list[str] = []
+    remapped: dict[int, dict[str, Any]] = {}
+    for idx, claim in enumerate(claims_texts, start=1):
+        norm = re.sub(r"\s+", " ", claim.strip().rstrip(".")).lower()
+        if not norm or norm in seen:
+            continue
+        seen.add(norm)
+        new_pos = len(deduped) + 1
+        deduped.append(claim)
+        if results_map is not None and idx in results_map:
+            remapped[new_pos] = results_map[idx]
+    return deduped, remapped
+
+
 # ─── Main orchestrator ──────────────────────────────────────────────────────
 
 
@@ -202,6 +223,7 @@ async def execute_claim_verification(
     attempt: int = 0,
     kb_id_str: str | None = None,
     query: str | None = None,
+    reference_time: datetime | None = None,
 ) -> list[dict[str, Any]]:
     """
     Decompose answer, execute NLI verifications, and save claims to MongoDB.
@@ -241,24 +263,33 @@ async def execute_claim_verification(
             fused_items = [
                 it for it in fused_items if it.get("claim") and not _is_meta_claim(it["claim"])
             ]
-            if len(fused_items) > max_claims:
-                fused_items = fused_items[:max_claims]
             if fused_items:
                 fused_claims = [it["claim"] for it in fused_items]
+                raw_results_map = {
+                    i + 1: {
+                        "verdict": it["verdict"],
+                        "supporting_segments": it["supporting_segments"],
+                        "explanation": it["explanation"],
+                    }
+                    for i, it in enumerate(fused_items)
+                }
+                fused_claims, remapped_results = _dedupe_claims_and_map(
+                    fused_claims, raw_results_map
+                )
+                if len(fused_claims) > max_claims:
+                    fused_claims = fused_claims[:max_claims]
+                    remapped_results = {
+                        i: remapped_results[i]
+                        for i in range(1, len(fused_claims) + 1)
+                        if i in remapped_results
+                    }
                 if not _fused_claims_cover_answer(answer, fused_claims):
                     logger.warning(
                         "Fused verification omitted answer content; using two-step verification"
                     )
                 else:
                     claims_texts = fused_claims
-                    results_map = {
-                        i + 1: {
-                            "verdict": it["verdict"],
-                            "supporting_segments": it["supporting_segments"],
-                            "explanation": it["explanation"],
-                        }
-                        for i, it in enumerate(fused_items)
-                    }
+                    results_map = remapped_results
 
     if not results_map:
         # 1. Classic two-step path
@@ -300,6 +331,8 @@ async def execute_claim_verification(
             else:
                 return []
 
+        claims_texts, _ = _dedupe_claims_and_map(claims_texts)
+
         if len(claims_texts) > max_claims:
             claims_texts = claims_texts[:max_claims]
 
@@ -334,10 +367,8 @@ async def execute_claim_verification(
             claim_top_k = int(cfg.claim_retrieval_top_k or 5)
             target_positions = neutral_positions[:retrieval_budget]
 
-            import inspect
-
-            claim_ref_time: datetime | None = None
-            if query and getattr(cfg, "router_enabled", True):
+            claim_ref_time: datetime | None = reference_time
+            if claim_ref_time is None and query and getattr(cfg, "router_enabled", True):
                 try:
                     from app.rag.agent.router import route_query
 
@@ -523,6 +554,15 @@ async def execute_claim_verification(
         claim_docs.append(claim_doc)
 
     if claim_docs:
+        if attempt > 0 and hasattr(claims_coll, "delete_many"):
+            try:
+                del_res = claims_coll.delete_many(
+                    {"analysis_id": analysis_id, "attempt": {"$lt": attempt}}
+                )
+                if inspect.isawaitable(del_res):
+                    await del_res
+            except Exception:
+                logger.debug("Prior-attempt claim cleanup skipped", exc_info=True)
         try:
             insert_res = await claims_coll.insert_many(claim_docs)
             for doc, inserted_id in zip(claim_docs, insert_res.inserted_ids, strict=False):

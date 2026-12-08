@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from datetime import datetime
 from typing import cast
 
 import app.rag.agent.graph as _graph_mod
@@ -46,6 +47,7 @@ async def execute_agentic_rag_flow(
     llm_model: str | None = None,
     verification_provider: str | None = None,
     verification_model: str | None = None,
+    reference_time: datetime | None = None,
     analysis_deadline_monotonic: float | None = None,
 ) -> AgentState:
     """Compile and execute the full agent graph pipeline."""
@@ -70,6 +72,7 @@ async def execute_agentic_rag_flow(
         llm_model=llm_model,
         verification_provider=verification_provider,
         verification_model=verification_model,
+        reference_time=reference_time,
         analysis_deadline_monotonic=analysis_deadline_monotonic,
     )
 

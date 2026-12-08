@@ -23,6 +23,7 @@ from app.observability.logging import get_logger
 from app.persistence import qdrant as qdrant_db
 from app.persistence.mongodb import Collections
 from app.rag.agent.graph.state import AgentState
+from app.rag.generation.context import resolve_chunk_id
 from app.rag.ingestion import pipeline as pipeline_mod
 from app.rag.ingestion.sparse_vector import generate_sparse_vector
 
@@ -62,7 +63,7 @@ def _build_retrieval_rank_snapshot(
         candidates_payload.append(
             {
                 "rank": idx,
-                "chunk_id": str(c.get("chunk_id") or c.get("_id") or ""),
+                "chunk_id": resolve_chunk_id(c),
                 "document_id": str(c["document_id"]) if c.get("document_id") else None,
                 "filename": c.get("filename"),
                 "version_id": str(version_id) if version_id else None,
@@ -172,8 +173,25 @@ async def retrieval_node(state: AgentState) -> AgentState:
             if cfg.router_enabled
             else None
         )
-        if routed is not None and routed.reference_time is not None:
-            retrieve_kwargs["reference_time"] = routed.reference_time
+        explicit_ref_time = state.get("reference_time")
+        routed_ref_time = routed.reference_time if routed is not None else None
+        if (
+            explicit_ref_time is None
+            and routed_ref_time is None
+            and cfg.router_enabled
+            and state.get("query")
+            and state["query"] != state["current_query"]
+        ):
+            # Recovery rewrites may omit the original query's year anchor; fall
+            # back to the initial query's temporal hint when available.
+            routed_ref_time = _graph_mod.route_query(
+                state["query"], max_sub_queries=cfg.max_fanout_sub_queries
+            ).reference_time
+        effective_ref_time = (
+            explicit_ref_time if explicit_ref_time is not None else routed_ref_time
+        )
+        if effective_ref_time is not None:
+            retrieve_kwargs["reference_time"] = effective_ref_time
         if routed is not None and len(routed.sub_queries) > 1:
             await _graph_mod.add_trace_event(
                 state["analysis_id"],

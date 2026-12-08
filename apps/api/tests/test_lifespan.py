@@ -319,3 +319,24 @@ async def test_startup_reaper_marks_pending_and_processing_orphans_failed():
     filter_doc, update_doc = analyses_coll.update_many.call_args.args
     assert filter_doc == {"status": {"$in": ["pending", "processing"]}}
     assert update_doc["$set"]["status"] == "failed"
+
+
+@pytest.mark.asyncio
+async def test_startup_reaper_skipped_for_multiworker_and_opt_out(monkeypatch):
+    """Startup reaper must not run when WEB_CONCURRENCY > 1 or DISABLE_STARTUP_REAPER=1."""
+    for env_key, env_val in (("WEB_CONCURRENCY", "2"), ("DISABLE_STARTUP_REAPER", "1")):
+        analyses_coll = MagicMock()
+        analyses_coll.update_many = AsyncMock(return_value=MagicMock(modified_count=0))
+        monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
+        monkeypatch.delenv("DISABLE_STARTUP_REAPER", raising=False)
+        monkeypatch.setenv(env_key, env_val)
+
+        with ExitStack() as stack:
+            for p in _patches():
+                stack.enter_context(p)
+            stack.enter_context(
+                patch("app.persistence.mongodb.get_collection", return_value=analyses_coll)
+            )
+            await _run_lifespan([])
+
+        analyses_coll.update_many.assert_not_awaited()

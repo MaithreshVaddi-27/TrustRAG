@@ -16,12 +16,23 @@ __all__ = [
     "format_context",
     "format_context_with_chunk_indices",
     "prune_context_tokens",
+    "resolve_chunk_id",
     "strip_citation_markers",
     "strip_invalid_citations",
     "strip_scaffold_tags",
     "strip_stray_abstain",
     "strip_think_blocks",
 ]
+
+
+def resolve_chunk_id(chunk: dict[str, Any]) -> str:
+    """Resolve a stable chunk identifier across MongoDB, Qdrant, and fused dicts."""
+    raw = chunk.get("chunk_id") or chunk.get("_id") or chunk.get("id")
+    if raw:
+        return str(raw)
+    if chunk.get("document_id"):
+        return f"{chunk['document_id']}:{chunk.get('chunk_index', 0)}"
+    return ""
 
 
 def prune_context_tokens(context: str, max_chars: int = 6000) -> str:

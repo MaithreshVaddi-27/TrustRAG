@@ -107,7 +107,65 @@ async def test_degenerate_answer_is_replaced_before_persist(monkeypatch):
     set_arg = coll.update_one.call_args_list[-1].args[1]["$set"]
     assert set_arg["answer"] == svc._UNVERIFIED_ANSWER
     assert set_arg["status"] == "abstained"
+    assert set_arg["reliability"] == {"score": 0.0, "status": "FAILED"}
+    assert set_arg["diagnosis"]["type"] == "GENERATION_DEGENERATE"
     assert any(e[0] == "generation.degenerate" for e in trace_events)
+
+
+@pytest.mark.asyncio
+async def test_prefinalization_trace_error_does_not_overwrite_terminal_state(monkeypatch):
+    """If analysis.grounding_gate or generation.degenerate trace raises,
+    the pipeline must still persist its real terminal state (I-07)."""
+    from app.rag.verification.verdict import DiagnosisType, ReliabilityStatus
+
+    async def _fake_flow(**_kwargs):
+        return {
+            "answer": "### Context\n---\nSegment 1 ---\nx\n### Role\nAnswer.",
+            "claims": [{"state": "NEUTRAL"}],
+            "diagnosis_type": "LOW_COVERAGE",
+            "diagnosis_failures": ["Unsupported claim"],
+            "reliability_score": 0.2,
+        }
+
+    coll = MagicMock()
+    coll.update_one = AsyncMock()
+
+    async def _broken_trace(_id, event, _data):
+        if event in ("analysis.grounding_gate", "generation.degenerate"):
+            raise RuntimeError("SSE bus down")
+
+    monkeypatch.setattr("app.rag.agent.graph.execute_agentic_rag_flow", _fake_flow)
+    monkeypatch.setattr(svc, "get_collection", lambda _n: coll, raising=False)
+    monkeypatch.setattr(svc, "add_trace_event", _broken_trace, raising=False)
+    monkeypatch.setattr(
+        svc,
+        "verdict_from_state",
+        lambda _s, _t: __import__("types").SimpleNamespace(
+            reliability_status=ReliabilityStatus.FAILED,
+            reliability_score=0.2,
+            diagnosis_type=DiagnosisType.LOW_COVERAGE,
+            diagnosis_failures=["Unsupported claim"],
+        ),
+    )
+    monkeypatch.setattr(
+        "app.observability.metrics.record_analysis_completed", lambda *_a, **_k: None
+    )
+
+    await svc.run_analysis_pipeline(
+        analysis_id_str=ANALYSIS_ID,
+        kb_id_str="64ee39d09c6292376e191982",
+        query="What is the retention period?",
+    )
+
+    filter_arg, update_doc = coll.update_one.call_args_list[-1].args
+    assert filter_arg == {
+        "_id": coll.update_one.call_args_list[0].args[0]["_id"],
+        "status": {"$in": ["pending", "processing"]},
+    }
+    set_arg = update_doc["$set"]
+    assert set_arg["status"] == "abstained"
+    assert set_arg["reliability"] == {"score": 0.0, "status": "FAILED"}
+    assert set_arg["diagnosis"]["type"] == "GENERATION_DEGENERATE"
 
 
 @pytest.mark.asyncio

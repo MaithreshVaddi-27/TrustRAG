@@ -16,6 +16,7 @@ Security notes:
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import uuid
 from collections.abc import AsyncGenerator
@@ -139,8 +140,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Enforce strict offline operation for all auxiliary tools & telemetry.
     # Offline loading is only forced when weights and tokenizer are both cached —
     # a fresh machine must be allowed to download the tokenizer once.
-    import os
-
     os.environ["LANGCHAIN_TRACING_V2"] = "false"
     # Low-RAM / inference-speed guards (production default, all platforms):
     # - TOKENIZERS_PARALLELISM=false prevents Rust tokenizer thread-pool
@@ -209,31 +208,49 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     # P1-18: reap analyses orphaned by restart/--reload/OOM. In-flight runs
     # stay "processing" forever without this; mark them failed with a message.
+    # Multi-worker startups or operators opting out disable the reaper so a
+    # booting worker never kills an analysis running inside another worker.
     try:
-        from datetime import UTC as _UTC
-        from datetime import datetime as _dt
+        _web_concurrency = int(os.environ.get("WEB_CONCURRENCY", "1") or "1")
+    except ValueError:
+        _web_concurrency = 1
+    _disable_reaper = os.environ.get("DISABLE_STARTUP_REAPER", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+    if _web_concurrency == 1 and not _disable_reaper:
+        try:
+            from datetime import UTC as _UTC
+            from datetime import datetime as _dt
 
-        from app.persistence.mongodb import Collections as _Colls
-        from app.persistence.mongodb import get_collection as _get_coll
+            from app.persistence.mongodb import Collections as _Colls
+            from app.persistence.mongodb import get_collection as _get_coll
 
-        _analyses = _get_coll(_Colls.ANALYSES)
-        _reaped = await _analyses.update_many(
-            {"status": {"$in": ["pending", "processing"]}},
-            {
-                "$set": {
-                    "status": "failed",
-                    "error_message": "Server restarted during analysis; please retry.",
-                    "updated_at": _dt.now(_UTC),
-                }
-            },
-        )
-        if getattr(_reaped, "modified_count", 0):
-            logger.warning(
-                "Reaped orphaned in-flight analyses",
-                count=_reaped.modified_count,
+            _analyses = _get_coll(_Colls.ANALYSES)
+            _reaped = await _analyses.update_many(
+                {"status": {"$in": ["pending", "processing"]}},
+                {
+                    "$set": {
+                        "status": "failed",
+                        "error_message": "Server restarted during analysis; please retry.",
+                        "updated_at": _dt.now(_UTC),
+                    }
+                },
             )
-    except Exception as _reap_exc:
-        logger.debug("Analysis reaper skipped", error=str(_reap_exc))
+            if getattr(_reaped, "modified_count", 0):
+                logger.warning(
+                    "Reaped orphaned in-flight analyses",
+                    count=_reaped.modified_count,
+                )
+        except Exception as _reap_exc:
+            logger.debug("Analysis reaper skipped", error=str(_reap_exc))
+    else:
+        logger.debug(
+            "Analysis reaper skipped",
+            web_concurrency=_web_concurrency,
+            disable_reaper=_disable_reaper,
+        )
 
     # Seed the local-model discovery cache from the persisted snapshot so a
     # pre-run `scripts/setup/bootstrap.py` (or any earlier process) is
