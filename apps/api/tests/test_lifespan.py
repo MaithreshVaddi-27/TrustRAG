@@ -299,3 +299,23 @@ async def test_offline_mode_when_weights_and_tokenizer_are_cached(tmp_path, monk
 
     assert os.environ.get("HF_HUB_OFFLINE") == "1"
     assert os.environ.get("TRANSFORMERS_OFFLINE") == "1"
+
+
+@pytest.mark.asyncio
+async def test_startup_reaper_marks_pending_and_processing_orphans_failed():
+    """Startup reaper must fail both 'pending' and 'processing' orphaned analyses."""
+    analyses_coll = MagicMock()
+    analyses_coll.update_many = AsyncMock(return_value=MagicMock(modified_count=2))
+
+    with ExitStack() as stack:
+        for p in _patches():
+            stack.enter_context(p)
+        stack.enter_context(
+            patch("app.persistence.mongodb.get_collection", return_value=analyses_coll)
+        )
+        await _run_lifespan([])
+
+    analyses_coll.update_many.assert_awaited_once()
+    filter_doc, update_doc = analyses_coll.update_many.call_args.args
+    assert filter_doc == {"status": {"$in": ["pending", "processing"]}}
+    assert update_doc["$set"]["status"] == "failed"

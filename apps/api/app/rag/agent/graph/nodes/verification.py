@@ -9,6 +9,7 @@ aggregation, and reliability scoring.
 from __future__ import annotations
 
 import asyncio
+import time
 from typing import Any
 
 import app.rag.agent.graph as _graph_mod
@@ -132,6 +133,7 @@ async def verification_node(state: AgentState) -> AgentState:
             **extra_kwargs,
         )
 
+    verify_started_at = time.monotonic()
     try:
         claims = await asyncio.wait_for(_run_verification(), timeout=verification_timeout)
     except TimeoutError:
@@ -155,6 +157,7 @@ async def verification_node(state: AgentState) -> AgentState:
         state["verdict_status"] = "FAIL"
         return state
 
+    verify_latency_ms = int((time.monotonic() - verify_started_at) * 1000)
     state["claims"] = claims
 
     total = len(claims)
@@ -162,7 +165,10 @@ async def verification_node(state: AgentState) -> AgentState:
         await _graph_mod.add_trace_event(
             state["analysis_id"],
             "claims.empty",
-            {"message": "Answer produced no verifiable claims; marking for recovery"},
+            {
+                "message": "Answer produced no verifiable claims; marking for recovery",
+                "latency_ms": verify_latency_ms,
+            },
         )
         state["verdict_status"] = "FAIL"
         state["reliability_score"] = 0.0
@@ -180,6 +186,7 @@ async def verification_node(state: AgentState) -> AgentState:
         "claims.verified",
         {
             "message": f"Verified {total} atomic claims",
+            "latency_ms": verify_latency_ms,
             "stats": {
                 "supported": supported,
                 "contradicted": contradicted,

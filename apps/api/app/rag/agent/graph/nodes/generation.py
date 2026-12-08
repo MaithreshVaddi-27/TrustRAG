@@ -54,7 +54,7 @@ async def generation_node(state: AgentState) -> AgentState:
 
         await _graph_mod.add_trace_event(
             state["analysis_id"],
-            "generation.started",
+            "generation.reasoning",
             {"message": "Reasoning grounded answer from verified context"},
         )
 

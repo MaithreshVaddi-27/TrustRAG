@@ -66,7 +66,7 @@ async def retrieval_node(state: AgentState) -> AgentState:
 
         await _graph_mod.add_trace_event(
             state["analysis_id"],
-            "retrieval.started",
+            "retrieval.query",
             {"message": f"Searching knowledge base for query: '{state['current_query']}'"},
         )
 
@@ -439,7 +439,7 @@ async def retrieval_node(state: AgentState) -> AgentState:
 
         await _graph_mod.add_trace_event(
             state["analysis_id"],
-            "retrieval.completed",
+            "retrieval.segments",
             {
                 "message": f"Retrieved {len(verified_chunks)} verified segments for reasoning",
                 "segments": [

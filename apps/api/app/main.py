@@ -218,7 +218,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
         _analyses = _get_coll(_Colls.ANALYSES)
         _reaped = await _analyses.update_many(
-            {"status": "processing"},
+            {"status": {"$in": ["pending", "processing"]}},
             {
                 "$set": {
                     "status": "failed",
@@ -229,7 +229,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         )
         if getattr(_reaped, "modified_count", 0):
             logger.warning(
-                "Reaped orphaned processing analyses",
+                "Reaped orphaned in-flight analyses",
                 count=_reaped.modified_count,
             )
     except Exception as _reap_exc:

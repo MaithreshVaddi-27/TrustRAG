@@ -940,3 +940,69 @@ async def test_finalize_retrieval_outage_marks_analysis_failed(monkeypatch):
     }
     assert trace.await_args_list[-1].args[1] == "analysis.outage"
     assert trace.await_args_list[-1].args[2] == {"message": "Qdrant connection unavailable"}
+
+
+@pytest.mark.asyncio
+async def test_create_analysis_queues_task_even_if_started_trace_fails(mock_kb_doc, monkeypatch):
+    """Background task must still be scheduled if best-effort analysis.started trace fails."""
+    from fastapi import BackgroundTasks
+
+    from app.api.v1.schemas.analysis import AnalysisCreate
+    from app.api.v1.schemas.kb import KBResponse
+    from app.services import analysis_service as svc
+
+    kb_id = str(mock_kb_doc["_id"])
+    user_id = str(mock_kb_doc["user_id"])
+    inserted_id = ObjectId()
+
+    analyses_coll = MagicMock()
+    analyses_coll.insert_one = AsyncMock(return_value=MagicMock(inserted_id=inserted_id))
+
+    monkeypatch.setattr(svc, "get_collection", lambda _name: analyses_coll)
+    monkeypatch.setattr(
+        svc,
+        "get_kb",
+        AsyncMock(
+            return_value=KBResponse(
+                id=kb_id,
+                user_id=user_id,
+                name="Test KB",
+                description="",
+                embedding_model="BAAI/bge-small-en-v1.5",
+                document_count=1,
+                created_at=mock_kb_doc["created_at"],
+            )
+        ),
+    )
+    monkeypatch.setattr(svc, "add_trace_event", AsyncMock(side_effect=RuntimeError("trace down")))
+    monkeypatch.setattr(
+        "app.config.get_model_config",
+        lambda: MagicMock(
+            max_input_tokens=8192,
+            llm_provider="mlx",
+            llm_model="mlx-community/Llama-3.2-3B-Instruct-4bit",
+            llm_model_for=lambda _p: "mlx-community/Llama-3.2-3B-Instruct-4bit",
+            embedding_model="BAAI/bge-small-en-v1.5",
+            providers={},
+        ),
+    )
+    monkeypatch.setattr(
+        "app.llm.local_llm.get_discovered_llms",
+        lambda _p: ["mlx-community/Llama-3.2-3B-Instruct-4bit"],
+    )
+    monkeypatch.setattr(
+        "app.llm.local_llm.probe_local_llm_server",
+        AsyncMock(return_value=None),
+    )
+
+    bg = BackgroundTasks()
+    res = await svc.create_analysis(
+        AnalysisCreate(knowledge_base_id=kb_id, query="What is the retention window?"),
+        user_id,
+        bg,
+    )
+
+    assert res.id == str(inserted_id)
+    assert res.status == "pending"
+    assert len(bg.tasks) == 1
+    assert bg.tasks[0].func is svc.run_analysis_pipeline

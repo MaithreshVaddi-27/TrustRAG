@@ -7,6 +7,7 @@ import DocumentPage from './DocumentPage'
 const { kbService } = vi.hoisted(() => ({
   kbService: {
     getDocument: vi.fn(),
+    getDocumentChunks: vi.fn(),
     get: vi.fn(),
   },
 }))
@@ -72,6 +73,7 @@ describe('DocumentPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     kbService.getDocument.mockResolvedValue(DOC)
+    kbService.getDocumentChunks.mockResolvedValue([])
     kbService.get.mockResolvedValue(COLLECTION)
   })
 
@@ -185,5 +187,18 @@ describe('DocumentPage', () => {
     await waitFor(() => {
       expect(screen.getByRole('link', { name: /All collections/ })).toBeInTheDocument()
     })
+  })
+
+  it('renders indexed segments and chunk count when populated', async () => {
+    kbService.getDocument.mockResolvedValue({ ...DOC, chunk_count: 2 })
+    kbService.getDocumentChunks.mockResolvedValue([
+      { chunk_index: 0, page: 1, text: 'RelayNode listens on TCP 7443.', char_count: 30 },
+    ])
+
+    renderPage()
+
+    expect(await screen.findByText('RelayNode listens on TCP 7443.')).toBeInTheDocument()
+    const chunkRow = screen.getByText('Indexed chunks').closest('.lx-deflist__row')
+    expect(chunkRow.querySelector('dd').textContent).toBe('2')
   })
 })

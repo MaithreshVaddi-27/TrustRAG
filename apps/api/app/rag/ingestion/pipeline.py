@@ -87,10 +87,11 @@ async def _index_parsed_chunks(
         doc = await doc_coll.find_one({"_id": doc_id})
         doc_ocr_failed = int((doc or {}).get("ocr_pages_failed") or 0)
         if not chunks:
-            status = {"ingestion_status": "completed"}
+            status: dict[str, Any] = {"ingestion_status": "completed", "chunk_count": 0}
             if doc_ocr_failed:
                 status = {
                     "ingestion_status": "failed",
+                    "chunk_count": 0,
                     "error_message": (
                         f"OCR failed on {doc_ocr_failed} page(s); no text was indexed."
                     ),
@@ -293,6 +294,7 @@ async def _index_parsed_chunks(
                 {
                     "$set": {
                         "ingestion_status": "degraded",
+                        "chunk_count": len(points),
                         "ocr_pages_failed": max(ocr_failed_chunks, doc_ocr_failed),
                         "error_message": (
                             f"OCR failed on {max(ocr_failed_chunks, doc_ocr_failed)} page(s); "
@@ -307,7 +309,10 @@ async def _index_parsed_chunks(
                 ocr_failed=max(ocr_failed_chunks, doc_ocr_failed),
             )
         else:
-            await doc_coll.update_one({"_id": doc_id}, {"$set": {"ingestion_status": "completed"}})
+            await doc_coll.update_one(
+                {"_id": doc_id},
+                {"$set": {"ingestion_status": "completed", "chunk_count": len(points)}},
+            )
         logger.info("Ingestion completed successfully", doc_id=doc_id_str, chunks=len(points))
 
         # 6. Record embedding dimensionality on the KB (pin itself was

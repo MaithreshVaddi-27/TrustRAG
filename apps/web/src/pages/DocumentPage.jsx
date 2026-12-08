@@ -63,6 +63,18 @@ export default function DocumentPage() {
     enabled: !!doc?.knowledge_base_id,
   })
 
+  const {
+    data: chunks = [],
+    isLoading: isLoadingChunks,
+  } = useQuery({
+    queryKey: ['document-chunks', id],
+    queryFn: () => kbService.getDocumentChunks(id, { limit: 50 }),
+    enabled:
+      !!id &&
+      typeof kbService.getDocumentChunks === 'function' &&
+      (doc?.ingestion_status === 'completed' || doc?.ingestion_status === 'degraded'),
+  })
+
   const isDegraded = doc?.ingestion_status === 'degraded'
 
   const handleCopy = async () => {
@@ -233,6 +245,13 @@ export default function DocumentPage() {
                       {collection?.name ?? '—'}
                     </dd>
                   </div>
+
+                  <div className="lx-deflist__row">
+                    <dt className="lx-deflist__key">Indexed chunks</dt>
+                    <dd className="lx-deflist__value">
+                      {doc?.chunk_count ?? (chunks.length > 0 ? chunks.length : '—')}
+                    </dd>
+                  </div>
                 </dl>
               </div>
             </section>
@@ -264,6 +283,41 @@ export default function DocumentPage() {
                   window. A document with no window is always in force.
                 </p>
               </div>
+            </section>
+
+            {/* ── Indexed segments ────────────────────────────────────── */}
+            <section className="lx-panel-block">
+              <div className="lx-panel-block__head">
+                <h2 className="lx-panel-block__title">Indexed segments</h2>
+              </div>
+              {isLoadingChunks ? (
+                <div className="lx-panel-block__body flex items-center gap-2 text-[var(--size-body-sm)] text-slate-400">
+                  <ThinkingOrbs size="sm" />
+                  <span>Loading indexed segments…</span>
+                </div>
+              ) : chunks.length === 0 ? (
+                <div className="lx-panel-block__body">
+                  <p className="lx-micro">No indexed segments recorded for this document.</p>
+                </div>
+              ) : (
+                <div className="lx-list">
+                  {chunks.map((chunk) => (
+                    <article key={chunk.chunk_index} className="lx-list__item">
+                      <div className="lx-list__head">
+                        <span className="lx-micro font-medium text-silver-300">
+                          Segment {chunk.chunk_index + 1} · Page {chunk.page}
+                        </span>
+                        <span className="lx-micro text-slate-500">
+                          {chunk.char_count} chars
+                        </span>
+                      </div>
+                      <p className="lx-body-sm mt-1 whitespace-pre-wrap break-words text-slate-300">
+                        {chunk.text}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              )}
             </section>
           </>
         )}

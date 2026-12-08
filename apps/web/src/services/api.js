@@ -28,6 +28,8 @@ const kbServiceBase = {
   delete: (id) => api.delete(`/api/v1/knowledge-bases/${encodeURIComponent(id)}`),
 
   getDocument: (docId) => api.get(`/api/v1/documents/${encodeURIComponent(docId)}`),
+  getDocumentChunks: (docId, params) =>
+    api.get(`/api/v1/documents/${encodeURIComponent(docId)}/chunks`, { params }),
 
   uploadDocument: (kbId, file) => {
     const form = new FormData()
@@ -58,6 +60,8 @@ export const kbService = {
   delete: (id) => withRetryAndResponse(() => kbServiceBase.delete(id), NO_RETRY).then(unwrap),
 
   getDocument: (docId) => withRetryAndResponse(() => kbServiceBase.getDocument(docId)).then(unwrap),
+  getDocumentChunks: (docId, params) =>
+    withRetryAndResponse(() => kbServiceBase.getDocumentChunks(docId, params)).then(unwrap),
 
   uploadDocument: (kbId, file) => withRetryAndResponse(() => kbServiceBase.uploadDocument(kbId, file), NO_RETRY).then(unwrap),
 

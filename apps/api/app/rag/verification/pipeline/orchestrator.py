@@ -27,7 +27,11 @@ from app.persistence.mongodb import Collections
 from app.persistence.mongodb import get_collection as _mongodb_get_collection
 from app.rag.generation.context import extract_citations
 from app.rag.generation.generator import format_context_with_chunk_indices
-from app.rag.verification.meta import _filter_degenerate_claims, _fused_claims_cover_answer
+from app.rag.verification.meta import (
+    _filter_degenerate_claims,
+    _fused_claims_cover_answer,
+    _is_meta_claim,
+)
 from app.rag.verification.pipeline.infra import _chunk_identity
 from app.rag.verification.pipeline.metrics import get_nli_metrics
 from app.rag.verification.pipeline.retrieval import (
@@ -525,13 +529,3 @@ async def execute_claim_verification(
                 doc["_id"] = res.inserted_id
 
     return claim_docs
-
-
-def _is_meta_claim(text: str) -> bool:
-    """True when a claim is about the QA process, not the subject matter."""
-    lowered = text.lower().strip()
-    if lowered.startswith("#"):
-        return True
-    if "<context>" in lowered or "answering_criteria" in lowered or "final_section" in lowered:
-        return True
-    return any(p in lowered for p in ("the user asks", "the user query", "the question asks"))

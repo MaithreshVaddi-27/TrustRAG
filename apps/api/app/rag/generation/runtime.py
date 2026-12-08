@@ -31,6 +31,8 @@ from app.rag.generation.invoke import _invoke_kwargs_for_provider
 from app.rag.generation.prompt import (
     _grounding_prompt,
     neutralize_prompt_fences,
+    sanitize_untrusted_context,
+    strip_query_injection_directives,
 )
 from app.security.exceptions import ConfigurationError
 
@@ -83,13 +85,22 @@ async def generate_grounded_answer(
         # citation validity range for the post-check after generation)
         context_str, chunk_indices = format_context_with_chunk_indices(chunks)
 
+        # Sanitize query and untrusted context before prompt assembly. Pure
+        # override/exfiltration queries abstain immediately without invoking the LLM.
+        sanitized_query = strip_query_injection_directives(neutralize_prompt_fences(query))
+        if not sanitized_query or sum(ch.isalnum() for ch in sanitized_query) < 3:
+            logger.warning("Prompt-injection override query detected; abstaining immediately")
+            return "ABSTAIN"
+
+        sanitized_context = sanitize_untrusted_context(context_str)
+
         # Dynamic context sizing: calculate optimal num_ctx based on actual token counts
         max_output_tokens = cfg.llm_max_output_tokens
         system_prompt = _grounding_prompt(resolved_provider, resolved_model)
         dynamic_num_ctx = calculate_dynamic_num_ctx(
-            context_str=context_str,
+            context_str=sanitized_context,
             system_prompt=system_prompt,
-            query=query,
+            query=sanitized_query,
             max_output_tokens=max_output_tokens,
             provider=resolved_provider,
             model=resolved_model,
@@ -102,8 +113,8 @@ async def generate_grounded_answer(
             SystemMessage(content=system_prompt),
             HumanMessage(
                 content=(
-                    f"<premise>\n{neutralize_prompt_fences(context_str)}\n</premise>\n\n"
-                    f"<query>\n{neutralize_prompt_fences(query)}\n</query>"
+                    f"<premise>\n{sanitized_context}\n</premise>\n\n"
+                    f"<query>\n{sanitized_query}\n</query>"
                 )
             ),
         ]

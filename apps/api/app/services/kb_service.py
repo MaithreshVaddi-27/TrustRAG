@@ -60,6 +60,7 @@ def serialize_doc(doc_doc: Mapping[str, Any]) -> DocResponse:
         file_size=doc_doc["file_size"],
         content_hash=doc_doc["content_hash"],
         ingestion_status=doc_doc.get("ingestion_status", "pending"),
+        chunk_count=doc_doc.get("chunk_count"),
         error_message=doc_doc.get("error_message"),
         effective_from=doc_doc.get("effective_from"),
         effective_until=doc_doc.get("effective_until"),
@@ -246,6 +247,7 @@ async def add_document(
                     "effective_from": effective_from,
                     "effective_until": effective_until,
                     "ingestion_status": "pending",
+                    "chunk_count": None,
                     "error_message": None,
                     "created_at": datetime.now(UTC),
                     "version": version,
@@ -274,7 +276,7 @@ async def list_kb_documents(
     await get_kb(kb_id_str, user_id_str)
 
     doc_coll = get_collection(Collections.DOCUMENTS)
-    docs = []
+    raw_docs: list[dict[str, Any]] = []
     capped = min(max(limit, 1), 500)
     cursor = (
         doc_coll.find({"knowledge_base_id": ObjectId(kb_id_str)})
@@ -283,8 +285,29 @@ async def list_kb_documents(
         .limit(capped)
     )
     async for d in cursor:
-        docs.append(serialize_doc(d))
-    return docs
+        raw_docs.append(d)
+
+    missing_ids = [
+        d["_id"]
+        for d in raw_docs
+        if d.get("chunk_count") is None and d.get("ingestion_status") in ("completed", "degraded")
+    ]
+    chunk_counts: dict[Any, int] = {}
+    if missing_ids:
+        chunks_coll = get_collection(Collections.DOCUMENT_CHUNKS)
+        agg = chunks_coll.aggregate(
+            [
+                {"$match": {"document_id": {"$in": missing_ids}}},
+                {"$group": {"_id": "$document_id", "count": {"$sum": 1}}},
+            ]
+        )
+        async for row in agg:
+            chunk_counts[row["_id"]] = int(row.get("count", 0))
+
+    return [
+        serialize_doc({**d, "chunk_count": chunk_counts.get(d["_id"], d.get("chunk_count"))})
+        for d in raw_docs
+    ]
 
 
 async def create_kb_snapshot(kb_id_str: str, user_id_str: str, version: str = "1.0") -> KBResponse:

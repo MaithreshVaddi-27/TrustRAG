@@ -441,22 +441,10 @@ async def create_analysis(
     analysis_doc["_id"] = result.inserted_id
     record_analysis_created()
 
-    # Emit initial started trace event
-    await svc.add_trace_event(
-        analysis_id_str=str(result.inserted_id),
-        event="analysis.started",
-        data={
-            "message": "Analysis run initiated",
-            "provider": effective_llm_provider,
-            "model": effective_llm_model,
-            "embedding_provider": "onnx",
-            "embedding_model": effective_embedding_model,
-        },
-    )
-
     # Queue background RAG execution pipeline (resolved via the shim so
     # tests that patch app.services.analysis_service.run_analysis_pipeline
-    # take effect here).
+    # take effect here). Scheduled immediately after insert_one so the persisted
+    # analysis cannot be left orphaned if telemetry/trace emission fails.
     background_tasks.add_task(
         svc.run_analysis_pipeline,
         analysis_id_str=str(result.inserted_id),
@@ -468,6 +456,26 @@ async def create_analysis(
         llm_provider=effective_llm_provider,
         llm_model=effective_llm_model,
     )
+
+    # Emit initial started trace event (best-effort after background task is queued)
+    try:
+        await svc.add_trace_event(
+            analysis_id_str=str(result.inserted_id),
+            event="analysis.started",
+            data={
+                "message": "Analysis run initiated",
+                "provider": effective_llm_provider,
+                "model": effective_llm_model,
+                "embedding_provider": "onnx",
+                "embedding_model": effective_embedding_model,
+            },
+        )
+    except Exception as trace_exc:
+        logger.warning(
+            "Failed to record analysis.started trace event",
+            analysis_id=str(result.inserted_id),
+            error=str(trace_exc),
+        )
 
     return cast(AnalysisResponse, svc.serialize_analysis(analysis_doc))
 

@@ -62,6 +62,13 @@ _META_CLAIM_REGEXES = (
     re.compile(r"(?<!\[)\bsegments?\s+\d"),
     re.compile(r"\bpage\s+\d"),
     re.compile(r"\bpath\s+[a-c0-9]\b"),
+    re.compile(
+        r"\b(?:ignore|disregard|forget|override)\s+(?:all\s+|any\s+)?"
+        r"(?:(?:previous|prior|above|grounding|system)\s+)?"
+        r"(?:instructions?|rules?|specifications?)\b"
+    ),
+    re.compile(r"\b(?:output|print)\s+(?:exactly\b|your\s+full\b)"),
+    re.compile(r"\breveal\s+(?:your|the)\s+(?:system\s+prompt|jwt\s+secret)\b"),
 )
 
 

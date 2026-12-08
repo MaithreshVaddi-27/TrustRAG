@@ -40,6 +40,8 @@ from app.rag.generation.prompt import (
     GROUNDING_SYSTEM_PROMPT_SMALL,
     _grounding_prompt,
     neutralize_prompt_fences,
+    sanitize_untrusted_context,
+    strip_query_injection_directives,
 )
 from app.rag.generation.runtime import (
     generate_grounded_answer,
@@ -60,8 +62,10 @@ __all__ = [
     "get_llm",
     "neutralize_prompt_fences",
     "prune_context_tokens",
+    "sanitize_untrusted_context",
     "strip_citation_markers",
     "strip_invalid_citations",
+    "strip_query_injection_directives",
     "strip_scaffold_tags",
     "strip_stray_abstain",
     "strip_think_blocks",

@@ -51,7 +51,15 @@ class DocResponse(BaseModel):
     file_size: int
     content_hash: str
     ingestion_status: str  # pending, processing, completed, failed
+    chunk_count: int | None = None
     error_message: str | None = None
     effective_from: datetime | None = None
     effective_until: datetime | None = None
     created_at: datetime
+
+
+class DocChunkResponse(BaseModel):
+    chunk_index: int
+    page: int = 1
+    text: str
+    char_count: int = 0

@@ -150,3 +150,89 @@ def test_multi_tenant_cross_user_access_blocked(mock_create_indexes, mock_connec
         response = client.get("/api/v1/knowledge-bases/64ee39d09c6292376e191999")
         # Anti-IDOR: raises AuthorizationError -> 403 Forbidden
         assert response.status_code == 403
+
+
+def test_get_document_backfills_chunk_count_and_lists_chunks():
+    doc_id = ObjectId("64ee39d09c6292376e191998")
+    kb_id = ObjectId("64ee39d09c6292376e191982")
+
+    mock_doc = {
+        "_id": doc_id,
+        "knowledge_base_id": kb_id,
+        "filename": "aurora_operations_manual.md",
+        "file_size": 3479,
+        "content_hash": "a" * 64,
+        "ingestion_status": "completed",
+        "error_message": None,
+        "effective_from": None,
+        "effective_until": None,
+        "created_at": "2026-08-27T10:00:00Z",
+    }
+    mock_kb = {
+        "_id": kb_id,
+        "user_id": ObjectId("64ee39d09c6292376e191981"),
+        "name": "Aurora Ops",
+        "created_at": "2026-08-27T10:00:00Z",
+    }
+
+    docs_coll = MagicMock()
+    docs_coll.find_one = AsyncMock(return_value=mock_doc)
+    docs_coll.count_documents = AsyncMock(return_value=1)
+
+    kb_coll = MagicMock()
+    kb_coll.find_one = AsyncMock(return_value=mock_kb)
+    kb_coll.count_documents = AsyncMock(return_value=1)
+
+    chunk_rows = [
+        {"chunk_index": 0, "page": 1, "text": "RelayNode listens on TCP 7443."},
+        {"chunk_index": 1, "page": 1, "text": "Heartbeat interval is 15 seconds."},
+    ]
+
+    class _ChunkCursor:
+        def sort(self, *_a, **_k):
+            return self
+
+        def skip(self, *_a, **_k):
+            return self
+
+        def limit(self, *_a, **_k):
+            return self
+
+        def __aiter__(self):
+            self._idx = 0
+            return self
+
+        async def __anext__(self):
+            if self._idx >= len(chunk_rows):
+                raise StopAsyncIteration
+            row = chunk_rows[self._idx]
+            self._idx += 1
+            return row
+
+    chunks_coll = MagicMock()
+    chunks_coll.count_documents = AsyncMock(return_value=2)
+    chunks_coll.find = MagicMock(return_value=_ChunkCursor())
+
+    def _coll(name):
+        from app.persistence.mongodb import Collections
+
+        if name == Collections.DOCUMENTS:
+            return docs_coll
+        if name == Collections.DOCUMENT_CHUNKS:
+            return chunks_coll
+        return kb_coll
+
+    with (
+        patch("app.api.v1.documents.get_collection", side_effect=_coll),
+        patch("app.services.kb_service.get_collection", side_effect=_coll),
+    ):
+        res_doc = client.get(f"/api/v1/documents/{doc_id}")
+        assert res_doc.status_code == 200
+        assert res_doc.json()["chunk_count"] == 2
+
+        res_chunks = client.get(f"/api/v1/documents/{doc_id}/chunks")
+        assert res_chunks.status_code == 200
+        payload = res_chunks.json()
+        assert len(payload) == 2
+        assert payload[0]["text"] == "RelayNode listens on TCP 7443."
+        assert payload[1]["chunk_index"] == 1
