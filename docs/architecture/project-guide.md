@@ -407,7 +407,7 @@ The main pages are:
 | Settings | provider, hardware, model and operational diagnostics |
 | Trace | focused view of a run’s execution events |
 
-`lib/api.js` is important: it centralises base URL handling, adds the JWT, correctly removes the JSON content-type for file uploads so browsers create multipart boundaries, clears the session on 401, and converts backend errors into useful display messages. Its SSE helper first requests a stream ticket, protecting the JWT from URL/history/log leakage.
+`lib/httpClient.js` is important: it centralises base URL handling, adds the JWT, correctly removes the JSON content-type for file uploads so browsers create multipart boundaries, clears the session on 401, and converts backend errors into useful display messages. Its SSE helper first requests a stream ticket, protecting the JWT from URL/history/log leakage.
 
 The workbench result panel intentionally presents four views—Answer, Evidence, Claims, Trace—because the project’s value is the connection between them, not just answer text. It can export a JSON-LD audit dossier.
 
@@ -511,7 +511,7 @@ This map lets a presenter answer “where is that implemented?” without relyin
 | API use cases and persistence orchestration | `app/services/*.py`, `app/api/v1/*.py`, `app/api/v1/schemas/*.py` |
 | security/rate limits/logging/metrics | `app/security/security.py`, `app/security/exceptions.py`, `app/api/rate_limiting.py`, `app/observability/logging.py`, `app/observability/tracing.py`, `app/observability/metrics.py` |
 | external tool/MCP bridge | `app/mcp/server.py`, `client.py`, `app/services/search_service.py` |
-| React routes and API transport | `apps/web/src/App.jsx`, `main.jsx`, `lib/api.js`, `services/*.js`, `store/authStore.js` |
+| React routes and API transport | `apps/web/src/App.jsx`, `main.jsx`, `lib/httpClient.js`, `services/*.js`, `store/authStore.js` |
 | workbench/visual UI | `apps/web/src/pages/*.jsx`, `components/workbench/*.jsx`, `layouts/*.jsx`, `styles/*.css` |
 | deployment/ports/scripts | `docker-compose.yml`, `apps/api/Dockerfile`, `config/ports.yaml`, `scripts/*.py`, `scripts/*.sh` |
 

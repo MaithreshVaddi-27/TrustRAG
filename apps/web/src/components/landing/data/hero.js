@@ -22,7 +22,7 @@ export const HERO = {
     'TrustRAG splits a draft answer into claims and checks them against retrieved evidence. It can search again or withhold the answer when support falls short.',
   note: {
     text: 'Served evidence contained the expected text for 26 of 27 answerable questions in a historical 33-question evaluation.',
-    href: 'https://github.com/MaithreshVaddi-27/TrustRAG/blob/main/docs/backend/eval_accuracy_gemma3_1b.json',
+    href: 'https://github.com/MaithreshVaddi-27/TrustRAG/blob/main/docs/engineering/benchmark-results/eval_accuracy_gemma3_1b.json',
     linkText: 'View the evaluation results',
   },
 }

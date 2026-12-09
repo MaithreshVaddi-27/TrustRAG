@@ -414,7 +414,7 @@ class TestAnalysisModelPolicy:
     def test_current_gemini_model_is_allowed(self) -> None:
         """Cloud allowlists come from models.yaml, not a hardcoded set.
 
-        Regression for: gemini-3.8-flash (shipped in models.yaml +
+        Regression for: a newly shipped Gemini model (models.yaml +
         recent Gemini releases) was rejected with "Model is not enabled
         for provider 'gemini'" because the schema hardcoded the previous
         generation's model IDs.
@@ -422,14 +422,15 @@ class TestAnalysisModelPolicy:
         from app.api.v1.schemas.analysis import AnalysisCreate
         from app.config import get_model_config
 
-        assert "gemini-3.8-flash" in get_model_config().supported_gemini_models
+        current = get_model_config().llm_model_for("gemini")
+        assert current in get_model_config().supported_gemini_models
         request = AnalysisCreate(
             knowledge_base_id="64ee39d09c6292376e191983",
             query="Describe the knowledge base and its contents",
             llm_provider="gemini",
-            llm_model="gemini-3.8-flash",
+            llm_model=current,
         )
-        assert request.llm_model == "gemini-3.8-flash"
+        assert request.llm_model == current
 
     def test_unknown_gemini_model_still_rejected(self) -> None:
         """The yaml-driven allowlist must still block arbitrary cloud models."""

@@ -24,6 +24,7 @@ import httpx
 import pytest
 from bson import ObjectId
 
+from app.config import get_model_config
 from app.security.exceptions import LLMUnavailableError
 
 ANALYSIS_ID = "64ee39d09c6292376e191983"
@@ -298,6 +299,7 @@ def test_create_analysis_calls_the_cloud_probe_with_keyword_arguments(mock_user_
         )
 
         probe = AsyncMock(return_value=None)
+        gemini_model = get_model_config().llm_model_for("gemini")
         with (
             patch("app.services.analysis_service.get_kb", return_value=mock_kb),
             patch("app.services.analysis_service.get_collection", return_value=mock_collection),
@@ -311,7 +313,7 @@ def test_create_analysis_calls_the_cloud_probe_with_keyword_arguments(mock_user_
                     "knowledge_base_id": str(mock_kb_doc["_id"]),
                     "query": "What is the reciprocal rank fusion constant?",
                     "llm_provider": "gemini",
-                    "llm_model": "gemini-3.5-flash-lite",
+                    "llm_model": gemini_model,
                 },
             )
 
@@ -319,7 +321,7 @@ def test_create_analysis_calls_the_cloud_probe_with_keyword_arguments(mock_user_
         probe.assert_awaited_once()
         kwargs = probe.await_args.kwargs
         assert kwargs["norm"] == "gemini"
-        assert kwargs["model"] == "gemini-3.5-flash-lite"
+        assert kwargs["model"] == gemini_model
         assert kwargs["base_url"].startswith("https://generativelanguage.googleapis.com")
         assert kwargs["timeout"] > 0
         # Positional arguments would raise TypeError against the keyword-only
