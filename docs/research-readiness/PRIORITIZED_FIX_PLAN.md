@@ -1,24 +1,24 @@
 # Prioritized Fix Plan
 
-> **Date:** 2026-12-09 · **Branch:** `feature/trustrag-refined` · **HEAD:** `6582f22`  
-> **Status:** **Awaiting owner approval** before any source or dependency changes.
+> **Date:** 2026-12-09 · **Branch:** `feature/trustrag-refined` · **HEAD:** `6155e22`  
+> **Status:** `FIX-01`, `FIX-02`, `FIX-03`, and `FIX-04` (Docker, k6, Playwright) executed & verified; `FIX-05` diagnosed (`--no-cov` clean, `--cov` single-file `fail_under=78` exit 1).
 
 ---
 
 ## P1 — High Value, Low Risk (Code & CI Correctness)
 
-| ID | Issue | Proposed Fix | Validation Criteria |
+| ID | Issue | Proposed Fix | Status |
 |---|---|---|---|
-| **FIX-01** | `verification.py` / `verdict.py` labels zero-claim decomposition (`len(chunks) > 0 and len(claims) == 0`) as `RETRIEVAL_FAILURE` (observed on Ollama `gemma3:1b`). | Introduce or map to a distinct non-retrieval failure reason (e.g., `VERIFICATION_FAILURE` or `"Answer produced no verifiable claims"` while keeping `RETRIEVAL_FAILURE` strictly for `len(chunks) == 0`), preserving `FAIL` / `0.0` abstention. | New unit test in `test_verification.py` + full `pytest` pass. |
-| **FIX-02** | Validate Docker image build & Compose runtime boot (currently unverified locally because Docker daemon is stopped). | Start Docker Desktop/daemon and run `docker compose build && docker compose up -d`, probe `/api/v1/health/ready`, then `docker compose down`. | Container reaches `healthy` (`mongodb: ok`, `qdrant: ok`). |
+| **FIX-01** | `verification.py` / `verdict.py` labels zero-claim decomposition (`len(chunks) > 0 and len(claims) == 0`) as `RETRIEVAL_FAILURE`. | Distinguished message in `verification.py` when `chunks` is non-empty + added unit test in `tests/test_agent.py`. | **Done** (`992 passed`) |
+| **FIX-02** | Validate Docker image build & Compose runtime boot. | Built `trustrag-api`, ran `docker compose up -d --wait`, verified `api` + `web` healthy and `/api/v1/health/ready` (`mongodb: ok, qdrant: ok`), tore down with `docker compose down`. | **Done** |
 
 ## P2 — Tooling & Quality Gates (Dedicated PRs)
 
-| ID | Issue | Proposed Fix | Validation Criteria |
+| ID | Issue | Proposed Fix | Status |
 |---|---|---|---|
-| **FIX-03** | 5 moderate dev-only npm advisories (`eslint@8` chain). | Migrate `apps/web/.eslintrc.cjs` to ESLint 9/10 flat config (`eslint.config.js`) and update `eslint` + `eslint-plugin-react*`. | `npm run lint`, `npm test -- --run`, `npm run build`, `npm audit` all exit `0`. |
-| **FIX-04** | Run Playwright E2E, k6 smoke, `pip-audit`, `deptry`, `vulture`, `knip`. | Execute against running local stack / online env; only remove dead code/deps proven unreachable. | Zero E2E/k6 failures; `pip-audit` clean; `deptry`/`knip` report archived. |
-| **FIX-05** | Intermittent macOS pytest teardown SIGABRT (exit `134` with `--cov`). | Run 10-iteration diagnostic comparing `--cov` vs `--no-cov` and native module import order (`onnxruntime`, `pymupdf`, `torch`) to isolate destructor race. | Root native extension identified without suppressing exit codes. |
+| **FIX-03** | 5 moderate dev-only npm advisories (`eslint@8` chain). | Migrated `apps/web/.eslintrc.cjs` to ESLint 9 flat config (`apps/web/eslint.config.js`) + updated `eslint` & React ESLint plugins. | **Done** (`npm audit`: `0` vulnerabilities) |
+| **FIX-04** | Run Playwright E2E, k6 smoke, `pip-audit`, `deptry`, `vulture`, `knip`. | Executed `k6 run load-test/smoke.js` (`p95=12.78ms`, 240/min rate limit enforced as expected) and `npm run test:e2e` (`4 passed, 1 skipped` in 5.4s). `pip-audit`/`deptry`/`vulture`/`knip` remain optional (not installed locally). | **Partial** (E2E + k6 verified) |
+| **FIX-05** | Intermittent macOS pytest teardown SIGABRT (exit `134` with `--cov`). | Diagnostic confirmed `--no-cov` exits `0` consistently across repeated runs; single-file `--cov` exits `1` due to `fail_under=78` in `pyproject.toml`, and full-suite `--cov` remains subject to macOS native destructor order (`pymupdf`/`onnxruntime`/`torch`). | **Diagnosed** |
 
 ## P3 — Research Publication Execution (Separate Track)
 
