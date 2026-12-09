@@ -38,3 +38,15 @@ Expected ANSWER: 20
 | llama.cpp | LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M | 3.0 | ANSWER: 20 (also pass: LFM2.5-VL-1.6B 3.2s) |
 
 Caveat: one arithmetic prompt is weak evidence; re-run with a broader eval set before treating this as final.
+
+## Double-check (3 prompts: arithmetic, extraction, strict instruction)
+
+Each provider's winner was re-tested with two more prompts (max-payload extraction; "list exactly two colors"):
+
+| provider | winner | arithmetic | extraction | instruction | verdict |
+|---|---|---|---|---|---|
+| MLX | Llama-3.2-3B-Instruct-4bit | pass | "10 megabytes" | "Blue, Red" | holds |
+| Ollama | gemma3:1b | pass | "10" | "Red, Blue" | holds |
+| llama.cpp | LFM2.5-1.2B-Instruct-GGUF | pass | "10 megabytes" | "Red, Blue" | holds |
+
+All three winners passed all three prompts, so the per-provider choice is stable across prompt types, not just the arithmetic one. This is still a small hand-written set; the project eval harness remains the authoritative measure.
