@@ -36,11 +36,11 @@ One saved run per configuration on four synthetic documents, with 27 answerable 
 
 | Saved configuration | Expected answer substring | Correct abstention | Mean create-to-polled-result | Artifact |
 |---|---:|---:|---:|---|
-| Ollama `gemma3:1b` | 16/27 | **4/6** | 15.508 s | [JSON](evals/gemma3_1b.json) |
-| llama.cpp LFM2.5 1.2B Instruct Q4_K_M | 21/27 | 1/6 | **5.016 s** | [JSON](evals/llamacpp_LFM2.5-1.2B-Instruct.json) |
-| MLX `mlx-community/Llama-3.2-1B-Instruct-4bit` | 17/27 | 2/6 | 17.009 s | [JSON](evals/mlx_Llama-3.2-1B-Instruct-4bit.json) |
-| MLX `mlx-community/Llama-3.2-3B-Instruct-4bit` | **25/27** | 3/6 | 7.461 s | [JSON](evals/mlx_Llama-3.2-3B-Instruct-4bit.json) |
-| Ollama `qwen3:1.7b`, forced in interactive mode | Unscored: 33 HTTP 422 rejections | Unscored | No inference latency | [JSON](evals/qwen3_1_7b.json) |
+| Ollama `gemma3:1b` | 16/27 | **4/6** | 15.508 s | [JSON](evals/ollama/gemma3-1b.json) |
+| llama.cpp LFM2.5 1.2B Instruct Q4_K_M | 21/27 | 1/6 | **5.016 s** | [JSON](evals/llama-cpp/lfm2.5-1.2b-instruct.json) |
+| MLX `mlx-community/Llama-3.2-1B-Instruct-4bit` | 17/27 | 2/6 | 17.009 s | [JSON](evals/mlx/llama-3.2-1b-instruct-4bit.json) |
+| MLX `mlx-community/Llama-3.2-3B-Instruct-4bit` | **25/27** | 3/6 | 7.461 s | [JSON](evals/mlx/llama-3.2-3b-instruct-4bit.json) |
+| Ollama `qwen3:1.7b`, forced in interactive mode | Unscored: 33 HTTP 422 rejections | Unscored | No inference latency | [JSON](evals/ollama/qwen3-1.7b.json) |
 
 The two Gemma JSON files are byte-identical, not independent repetitions. The four completed comparisons each had an evidence-text hit for 26/27 answerable probes; this is not gold-ID recall. Historical evidence position is response order, not pre-generation rank. The old precision proxy counted some nonmatches; the new evaluator counts actual matches and separates service failures from quality. Do not pool v1 and v2 scores. Neither evaluator independently proves groundedness, citation correctness, or safe handling of sensitive inputs.
 

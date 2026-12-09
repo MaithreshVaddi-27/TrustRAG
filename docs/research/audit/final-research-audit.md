@@ -3,7 +3,7 @@
 - **Date:** 2026-12-09 · **Auditor role:** independent peer-review research auditor (separate from all prior sessions)
 - **Scope:** all prior reports in `docs/research/`, roadmap/checklist, implementation evidence, datasets under
   `experiments/data/`, raw experimental results under `experiments/results/`. **No application code changed.**
-- **Recalculation performed:** HaluEval fully recalculated from raw `halueval_pairs.csv`; RGB checked for internal
+- **Recalculation performed:** HaluEval fully recalculated from raw `halueval/halueval-pairs.csv`; RGB checked for internal
   consistency (per-query raw rankings were **not saved** — see F6); all dataset counts recounted from raw files;
   freeze-manifest hashes recomputed; full test suites rerun (backend **991 passed**, frontend **112 passed**, lint clean).
 

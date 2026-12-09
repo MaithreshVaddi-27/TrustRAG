@@ -3,7 +3,7 @@
 
 Sample: every 5th record (n=2,000 of 10,000), pre-registered. EMB/RERANK are relevance
 proxies, not entailment — below-chance results are a finding, not a bug (see EVALUATION_COMPARISON.md).
-Output: experiments/results/halueval_discrimination.json + halueval_pairs.csv
+Output: experiments/results/halueval/halueval-discrimination.json + halueval/halueval-pairs.csv
 """
 import csv
 import numpy as np
@@ -46,10 +46,11 @@ def run_halueval():
         out["accuracy"][k] = {"pairwise_accuracy": acc, "approx_ci95": [acc - 1.96 * se, acc + 1.96 * se]}
     out["paired"]["emb_vs_lex"] = ST.mcnemar_test([c == 1.0 for c in correct["EMB"]], [c == 1.0 for c in correct["LEX"]])
     out["paired"]["rerank_vs_emb"] = ST.mcnemar_test([c == 1.0 for c in correct["RERANK"]], [c == 1.0 for c in correct["EMB"]])
-    save_json("halueval_discrimination.json", out)
-    with open(RESULTS / "halueval_pairs.csv", "w", newline="") as f:
+    save_json("halueval/halueval-discrimination.json", out)
+    (RESULTS / "halueval").mkdir(parents=True, exist_ok=True)
+    with open(RESULTS / "halueval" / "halueval-pairs.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys())); w.writeheader(); w.writerows(rows)
-    print("wrote", RESULTS / "halueval_pairs.csv")
+    print("wrote", RESULTS / "halueval" / "halueval-pairs.csv")
     return out
 
 if __name__ == "__main__":

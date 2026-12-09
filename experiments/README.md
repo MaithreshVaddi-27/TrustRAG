@@ -40,7 +40,7 @@ Detector/retrieval "baselines" below are relevance proxies — not entailment ve
 | WikiContradict | **Not obtained.** GitHub repository search: 0 results; HF hub search `WikiContradict`: 0 datasets (contradiction hits were unrelated datasets) | — | — | **BLOCKER:** no public downloadable source located this session. Paper: Hou et al.? (253 instances) — do not fabricate a URL |
 | CRUD-RAG | GitHub `IAAR-Shanghai/CRUD_RAG` README (Apache-2.0 badge) | Not downloaded | Apache-2.0 badge (dataset terms for scraped news unverified) | Chinese-language news benchmark → **excluded from English primary by design** (checklist Gate 2) |
 
-Full per-file schemas/counts: `results/dataset_analysis.json`.
+Full per-file schemas/counts: `results/dataset-analysis.json`.
 
 ## Pre-registered designs (fixed before running)
 
@@ -63,7 +63,7 @@ Full per-file schemas/counts: `results/dataset_analysis.json`.
 - **H1 (targeted verification improves factual precision): NOT TESTED** — needs generation + decoupled NLI + baselines.
   Proxy detectors (below) measure related but different things.
 - **H2 (temporal propagation improves wrong-version/conflict detection): NOT TESTED end-to-end.** Unit evidence only:
-  temporal filter probe keeps v1-only for 2024 / v2-only for now; RAGTruth conflict-stratified detector recall is in `results/ragtruth_detection.json`.
+  temporal filter probe keeps v1-only for 2024 / v2-only for now; RAGTruth conflict-stratified detector recall is in `results/ragtruth/ragtruth-detection.json`.
 - **H3 (selective-risk/latency trade-off): NOT TESTED.** Verification sub-stage timings exist in-app; no latency benchmark was run (I-08 partial).
 
 ## Blockers

@@ -4,7 +4,7 @@
 Design: score = EMB max-cosine(response sentence, documents_sentences); positive class =
 unsupported (fully_supported=False). Threshold tuned on validation samples, frozen, applied
 to test samples (4 configs x100 each, from data/ragbench/ downloads).
-Output: experiments/results/ragbench_support_detection.json
+Output: experiments/results/ragbench/ragbench-support-detection.json
 """
 from _common import DATA, best_threshold, embed, embed_all, prf, save_json
 import json
@@ -59,7 +59,7 @@ def run_ragbench():
     for cfg in CONFIGS:
         idx = [i for i, mm in enumerate(te_meta) if mm["config"] == cfg]
         if idx: out["test_by_config"][cfg] = prf([te_s[i] for i in idx], [te_y[i] for i in idx], t)
-    save_json("ragbench_support_detection.json", out)
+    save_json("ragbench/ragbench-support-detection.json", out)
     return out
 
 if __name__ == "__main__":

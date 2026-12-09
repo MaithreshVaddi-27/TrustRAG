@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Schema/count analysis for datasets without a runnable proxy experiment (ALCE, TimeQA,
-FreshQA, auxiliary NQ/HotpotQA/FEVER samples). Output: experiments/results/dataset_analysis.json"""
+FreshQA, auxiliary NQ/HotpotQA/FEVER samples). Output: experiments/results/dataset-analysis.json"""
 import collections, csv, json
 from _common import DATA, save_json
 
@@ -37,7 +37,7 @@ def run_analyze():
         if p.exists():
             rr = [x["row"] for x in json.load(open(p)).get("rows", [])]
             out[name] = {"n_sampled": len(rr), "keys": list(rr[0].keys()) if rr else []}
-    save_json("dataset_analysis.json", out)
+    save_json("dataset-analysis.json", out)
     return out
 
 if __name__ == "__main__":

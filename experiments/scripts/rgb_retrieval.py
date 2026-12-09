@@ -2,7 +2,7 @@
 """RGB retrieval ranking (proxy): LEX vs EMB vs EMB+RERANK over positive+negative pools.
 
 Usage: apps/api/.venv/bin/python experiments/scripts/rgb_retrieval.py [--only refine|fact|all]
-Output: experiments/results/rgb_retrieval_{refine,fact}.json
+Output: experiments/results/rgb/rgb-retrieval-{refine,fact}.json
 Caveat: RGB pools were constructed by retrieving positives for the query — LEX perfection
 is a suspected pool-construction artifact (see experiments/EVALUATION_COMPARISON.md).
 """
@@ -50,7 +50,7 @@ def run_rgb(filename, label):
     out["paired_emb_minus_lex_mrr"] = bootstrap_ci(mrr["EMB"], mrr["LEX"])
     out["paired_rerank_minus_emb_mrr"] = bootstrap_ci(mrr["EMB+RERANK"], mrr["EMB"])
     out["mcnemar_hit3_emb_vs_lex"] = ST.mcnemar_test([bool(x) for x in hits["EMB"][3]], [bool(x) for x in hits["LEX"][3]])
-    save_json(f"rgb_retrieval_{label}.json", out)
+    save_json(f"rgb/rgb-retrieval-{label}.json", out)
     return out
 
 if __name__ == "__main__":

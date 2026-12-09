@@ -47,11 +47,11 @@ nothing restarted).**
 
 | # | Provider | Model (exact id) | answer_acc | abstention_acc | recall@k | precision@k | MRR | mean_lat_ms | false_ans | false_abst | rankable? | artifact |
 |---|----------|------------------|-----------:|---------------:|---------:|------------:|----:|------------:|----------:|-----------:|-----------|----------|
-| 1 | **MLX** | **`mlx-community/Llama-3.2-3B-Instruct-4bit`** | **0.9259 (25/27)** | **0.5000 (3/6)** | 0.963 | 0.25 | 0.7944 | 7461 | 3 | 2 | **YES** | `evals/mlx_Llama-3.2-3B-Instruct-4bit.json` |
-| 2 | llama.cpp | `LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M` (`LFM2.5-1.2B-Instruct`) | 0.7778 (21/27) | 0.1667 (1/6) | 0.963 | 0.25 | 0.9444 | 5016 | 5 | 6 | yes | `evals/llamacpp_LFM2.5-1.2B-Instruct.json` |
-| 3 | MLX | `mlx-community/Llama-3.2-1B-Instruct-4bit` | 0.6296 (17/27) | 0.3333 (2/6) | 0.963 | 0.25 | 0.9444 | 17009 | 4 | 10 | yes | `evals/mlx_Llama-3.2-1B-Instruct-4bit.json` |
-| 4 | Ollama | `gemma3:1b` (`models.yaml` default) | 0.5926 (16/27) | 0.6667 (4/6) | 0.963 | 0.25 | 0.9167 | 15508 | 2 | 11 | yes | `evals/gemma3_1b.json` (+ `gemma3_1b.default-models-yaml.json` baseline) |
-| — | Ollama | `qwen3:1.7b` (forced gen+verifier) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 2 | 6 | 27 | **NO — `http_422`, `n_evidence=0`, ~2 ms every probe** | `evals/qwen3_1_7b.json` |
+| 1 | **MLX** | **`mlx-community/Llama-3.2-3B-Instruct-4bit`** | **0.9259 (25/27)** | **0.5000 (3/6)** | 0.963 | 0.25 | 0.7944 | 7461 | 3 | 2 | **YES** | `evals/mlx/llama-3.2-3b-instruct-4bit.json` |
+| 2 | llama.cpp | `LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M` (`LFM2.5-1.2B-Instruct`) | 0.7778 (21/27) | 0.1667 (1/6) | 0.963 | 0.25 | 0.9444 | 5016 | 5 | 6 | yes | `evals/llama-cpp/lfm2.5-1.2b-instruct.json` |
+| 3 | MLX | `mlx-community/Llama-3.2-1B-Instruct-4bit` | 0.6296 (17/27) | 0.3333 (2/6) | 0.963 | 0.25 | 0.9444 | 17009 | 4 | 10 | yes | `evals/mlx/llama-3.2-1b-instruct-4bit.json` |
+| 4 | Ollama | `gemma3:1b` (`models.yaml` default) | 0.5926 (16/27) | 0.6667 (4/6) | 0.963 | 0.25 | 0.9167 | 15508 | 2 | 11 | yes | `evals/ollama/gemma3-1b.json` (+ `ollama/gemma3-1b.default-models-yaml.json` baseline) |
+| — | Ollama | `qwen3:1.7b` (forced gen+verifier) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 2 | 6 | 27 | **NO — `http_422`, `n_evidence=0`, ~2 ms every probe** | `evals/ollama/qwen3-1.7b.json` |
 
 **Per-artifact = "every evaluation saved separately."** The shipped `label`/
 `provider`/`model` fields in the saved JSON are `default`/`default` (the harness
@@ -70,7 +70,7 @@ identical across rankable runs.
 ## 2. BEST + TOP-3 (honest)
 
 ### Best model (measured): **`mlx-community/Llama-3.2-3B-Instruct-4bit` on MLX**
-artifact `docs/engineering/evals/mlx_Llama-3.2-3B-Instruct-4bit.json`
+artifact `docs/engineering/evals/mlx/llama-3.2-3b-instruct-4bit.json`
 - **answer_accuracy 0.9259 (25/27)**, **abstention_accuracy 0.5 (3/6)** — best
   on BOTH halves; **fewest dangerous errors** (3 false answers, 2 false
   abstentions)
@@ -187,20 +187,20 @@ quantitative RAG-quality claim beyond this 33-probe synthetic harness.**
 python3 scripts/serve.py stop                                   # stop everything first
 # Ollama (one provider at a time; stop ollama before next):
 python3 scripts/serve.py serve --only backend --detach --skip-deps
-(cd apps/api && OLLAMA_MODEL=gemma3:1b .venv/bin/python scripts/eval/eval_accuracy.py --label ollama-gemma3_1b --out ../../docs/engineering/evals/gemma3_1b.json)
+(cd apps/api && OLLAMA_MODEL=gemma3:1b .venv/bin/python scripts/eval/eval_accuracy.py --label ollama-gemma3_1b --out ../../docs/engineering/evals/ollama/gemma3-1b.json)
 python3 scripts/serve.py stop
 # llama.cpp:
 llama-server -m <gguf> --port 9931 --alias <A> --host 127.0.0.1 &
 LLM_PROVIDER=llama_cpp LLAMACPP_MODEL=<A> python3 scripts/serve.py serve --only backend --detach --skip-ollama
-(cd apps/api && .venv/bin/python scripts/eval/eval_accuracy.py --label llamacpp-<A> --out ../../docs/engineering/evals/llamacpp_<A>.json)
+(cd apps/api && .venv/bin/python scripts/eval/eval_accuracy.py --label llamacpp-<A> --out ../../docs/engineering/evals/llama-cpp/<a>.json)
 python3 scripts/serve.py stop; pkill -x llama-server
 # MLX:
 HF_HUB_OFFLINE=1 mlx_lm.server --model <id> --host 127.0.0.1 --port 8080 &
 LLM_PROVIDER=mlx MLX_MODEL=<id> python3 scripts/serve.py serve --only backend --detach --skip-ollama
-(cd apps/api && .venv/bin/python scripts/eval/eval_accuracy.py --label mlx-<id> --out ../../docs/engineering/evals/mlx_<id>.json)
+(cd apps/api && .venv/bin/python scripts/eval/eval_accuracy.py --label mlx-<id> --out ../../docs/engineering/evals/mlx/<id>.json)
 python3 scripts/serve.py stop; pkill -f mlx_lm.server
 ```
-Never run providers in parallel. Each run writes its own `docs/engineering/evals/*.json`.
+Never run providers in parallel. Each run writes its own `docs/engineering/evals/*/*.json`.
 
 ---
 

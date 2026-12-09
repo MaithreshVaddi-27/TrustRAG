@@ -16,10 +16,10 @@ Generated from raw results in `experiments/results/` (never hand-edited). RAGTru
 | HaluEval-QA pairwise discrimination (n=2000, every 5th of 10,000) | EMB | Pairwise accuracy right>hallucinated | 0.3780 (95% CI 0.357..0.399) | Chance = 0.500; EMB/RERANK below chance — relevance proxies prefer hallucinated full-sentence answers |
 | HaluEval-QA pairwise discrimination (n=2000, every 5th of 10,000) | RERANK | Pairwise accuracy right>hallucinated | 0.3675 (95% CI 0.346..0.389) | Chance = 0.500; EMB/RERANK below chance — relevance proxies prefer hallucinated full-sentence answers |
 | HaluEval-QA paired tests | — | McNemar EMB-vs-LEX · RERANK-vs-EMB | p=9.89e-46 · p=0.311 | RERANK−EMB not significant |
-| RAGTruth sentence detection (test 2,700 responses) | EMB / EMB+RERANK | P / R / F1 · AUROC · conflict-vs-baseless recall | **IN PROGRESS** (background run at generation time) | Raw output will land in `results/ragtruth_detection.json` — not fabricated here |
+| RAGTruth sentence detection (test 2,700 responses) | EMB / EMB+RERANK | P / R / F1 · AUROC · conflict-vs-baseless recall | **IN PROGRESS** (background run at generation time) | Raw output will land in `results/ragtruth/ragtruth-detection.json` — not fabricated here |
 | RAGBench support detection (4 configs ×100 val/test sampled) | EMB | F1 @ validation-tuned threshold · AUROC | **NOT RUN** this session | Sampled raw rows in `data/ragbench/`; script `--only ragbench` ready |
-| ALCE citation scoring (ASQA 948 · QAMPARI 1,000 · ELI5 1,000) | — | Citation P/R | **NOT RUN** (needs generator + citation-NLI) | Data downloaded+extracted; schemas in `dataset_analysis.json` |
-| TimeQA (500-row test sample, all hard) · FreshQA (600 rows) | — | Temporal QA accuracy | **NOT RUN** (needs generator) | Schemas/counts in `dataset_analysis.json` |
+| ALCE citation scoring (ASQA 948 · QAMPARI 1,000 · ELI5 1,000) | — | Citation P/R | **NOT RUN** (needs generator + citation-NLI) | Data downloaded+extracted; schemas in `dataset-analysis.json` |
+| TimeQA (500-row test sample, all hard) · FreshQA (600 rows) | — | Temporal QA accuracy | **NOT RUN** (needs generator) | Schemas/counts in `dataset-analysis.json` |
 
 ## 2. Interpretation (evidence-bounded)
 
@@ -42,4 +42,4 @@ Generated from raw results in `experiments/results/` (never hand-edited). RAGTru
 | WikiContradict | **0 — not obtained** | — | BLOCKER: no GitHub/HF source found |
 | CRUD-RAG | Not downloaded | Apache-2.0 badge | Excluded by design (Chinese benchmark) |
 
-Raw per-file evidence: `experiments/results/*.json`, `halueval_pairs.csv`; designs + licences in `experiments/README.md`.
+Raw per-file evidence: `experiments/results/*.json`, `halueval/halueval-pairs.csv`; designs + licences in `experiments/README.md`.

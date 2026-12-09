@@ -55,9 +55,10 @@ def split_sentences(text):
     return [s for _, _, s in sentences_with_offsets(text)]
 
 def save_json(name, obj):
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    (RESULTS / name).write_text(json.dumps(obj, indent=2))
-    print("wrote", RESULTS / name)
+    path = RESULTS / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj, indent=2))
+    print("wrote", path)
 
 def bootstrap_ci(a, b, seed=42):
     r = ST.paired_bootstrap_test(a, b, n_resamples=2000, seed=seed)

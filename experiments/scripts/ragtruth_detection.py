@@ -3,8 +3,8 @@
 
 Design (pre-registered): sentence label = overlaps a gold span. Threshold tuned on first
 1,500 train-split responses ONLY, frozen, applied to full 2,700-response test split.
-Conflict-vs-baseless recall reported separately. Output: results/ragtruth_detection.json
-+ ragtruth_test_predictions.jsonl (raw per-sentence scores).
+Conflict-vs-baseless recall reported separately. Output: results/ragtruth/ragtruth-detection.json
++ ragtruth/ragtruth-test-predictions.jsonl (raw per-sentence scores).
 """
 import json
 from sklearn.metrics import roc_auc_score
@@ -47,11 +47,12 @@ def run_ragtruth():
         idx = [i for i, m in enumerate(te_meta) if set(m["label_types"]) & keys]
         out[f"recall_{stratum}_at_emb_threshold"] = {"n_sentences": len(idx),
             "recall": float(sum(te_emb[i] >= t_emb for i in idx) / len(idx)) if idx else None}
-    save_json("ragtruth_detection.json", out)
-    with open(RESULTS / "ragtruth_test_predictions.jsonl", "w") as f:
+    save_json("ragtruth/ragtruth-detection.json", out)
+    (RESULTS / "ragtruth").mkdir(parents=True, exist_ok=True)
+    with open(RESULTS / "ragtruth" / "ragtruth-test-predictions.jsonl", "w") as f:
         for m, (e, r) in zip(te_meta, [s for resp in te_scores for s in resp]):
             f.write(json.dumps({**m, "emb": e, "rerank": r}) + "\n")
-    print("wrote ragtruth_test_predictions.jsonl")
+    print("wrote ragtruth/ragtruth-test-predictions.jsonl")
     return out
 
 if __name__ == "__main__":
