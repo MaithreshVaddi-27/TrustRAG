@@ -69,7 +69,7 @@ docs/
 │   ├── benchmark-results/*.json       # Frozen benchmark / quality / accuracy snapshots
 │   └── ...                            # Audits, second-pass reports, model comparison
 ├── research/                          # Audits, evaluation, planning, publication (see research/README.md)
-└── research-readiness/                # Restructuring plan, execution report and structure map
+└── research-readiness/                # Restructuring plan, execution report, structure map, project audit, stale-reference/deep-clean/remediation reports and the per-provider model benchmark
 ```
 
 ---

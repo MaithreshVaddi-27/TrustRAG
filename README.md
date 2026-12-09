@@ -724,8 +724,8 @@ provider/model selection applies to both generation and verification for that ru
 |----------|--------|-----|-------|
 | **llama_cpp** | LFM2.5-1.2B, Granite-4.2-3B, Granite-4.0-H-1B, SmolLM3-3B, EXAONE-3.5-2.4B | 1–4 GB | Default outside native Apple Silicon macOS. Hardware-aware `scripts/servers/start_local_llm.sh` auto-detects Metal/CUDA, sets KV q8_0 + flash-attn, max 1 concurrent model on 8 GB |
 | **ollama** | gemma3:1b (default), granite4.2:3b, qwen3:1.7b (deep-reasoning only) | 1–3 GB | `ollama serve` + `ollama pull <model>`. Set `OLLAMA_KV_CACHE_TYPE=q8_0 OLLAMA_FLASH_ATTENTION=1` for 8 GB RAM |
-| **mlx** | Llama-3.2-1B-4bit, Llama-3.2-3B-4bit (default), LFM2.5-1.2B-4bit, Qwen3-1.7B-8bit | 1–4 GB | Apple Silicon only. `./scripts/servers/start_mlx_server.sh [id]` on :8080. Runs alongside llama.cpp on :9931 |
-| **gemini** (cloud) | gemini-3.8-flash → gemini-3.5-flash-lite, plus gemini-2.5-flash/pro | — | Opt-in only. Default is `gemini-3.5-flash-lite`. Sends document text off-box. Install the extra below and set `GEMINI_API_KEY` in the repo-root `.env` |
+| **mlx** | Llama-3.2-1B-4bit, Llama-3.2-3B-4bit (default), LFM2.5-1.2B-4bit, Qwen3-1.7B-8bit | 1–4 GB | Apple Silicon only. `./scripts/servers/start_mlx_server.sh [id]` on :8080. Run only one local inference server at a time — MLX, Ollama and llama.cpp share unified memory |
+| **gemini** (cloud) | gemini-4-hydrogen (free tier); gemini-4-carbon, gemini-4-neon (paid) | — | Opt-in only. Default is `gemini-4-hydrogen`, the only Gemini 4 text model on the free tier. Sends document text off-box. Install the extra below and set `GEMINI_API_KEY` in the repo-root `.env` |
 
 Gemini is not part of the default install. Enable it explicitly:
 
