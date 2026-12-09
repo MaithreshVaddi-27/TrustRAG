@@ -107,7 +107,7 @@ Motion is finite or tied to input: one entrance, one scroll reveal, a scroll-lin
 
 - Source of truth: [`apps/web/DESIGN.md`](apps/web/DESIGN.md) and [`docs/design/dark-luxury/`](docs/design/dark-luxury/README.md).
 - Design history and decision records: [`docs/design/README.md`](docs/design/README.md).
-- Brand mark and kit: [`brand/README.md`](brand/README.md).
+- Brand mark and kit: [`assets/brand/README.md`](assets/brand/README.md).
 
 ---
 
@@ -875,7 +875,7 @@ cd apps/web && npm run lint
 
 The backend audit, every change made against it, and the measurements behind
 each decision live in one living log:
-**[`docs/backend/BACKEND_CHANGELOG_AND_RECOMMENDATIONS.md`](docs/backend/BACKEND_CHANGELOG_AND_RECOMMENDATIONS.md)**.
+**[`docs/engineering/backend-changelog-and-recommendations.md`](docs/engineering/backend-changelog-and-recommendations.md)**.
 
 It carries the reproduced findings, the upgrades (with before/after numbers),
 the degradations, the refinements, the open decisions and the blockers, each
@@ -894,9 +894,9 @@ system, WCAG AA contrast and component decomposition live in
 [`apps/web/DESIGN.md`](apps/web/DESIGN.md).
 
 Service-layer contracts and acceptance criteria are specified in
-[`docs/TRUSTRAG_specs.md`](docs/TRUSTRAG_specs.md); verification results are
+[`docs/architecture/specifications.md`](docs/architecture/specifications.md); verification results are
 tracked in the living
-[`backend changelog`](docs/backend/BACKEND_CHANGELOG_AND_RECOMMENDATIONS.md).
+[`backend changelog`](docs/engineering/backend-changelog-and-recommendations.md).
 
 Research-readiness verification, model compatibility, manual UI/API audits,
 and benchmark/evaluation plans live in [`docs/research/`](docs/research/):
@@ -912,7 +912,7 @@ and benchmark/evaluation plans live in [`docs/research/`](docs/research/):
 ## Deployment
 
 The rollback drill procedure is in
-[`docs/DEPLOYMENT_RUNBOOK.md`](docs/DEPLOYMENT_RUNBOOK.md). Run it against
+[`docs/deployment/deployment-runbook.md`](docs/deployment/deployment-runbook.md). Run it against
 staging before a public release; do not treat an unexecuted rollback as a plan.
 
 | Component | Local dev | Docker Compose | Production |
@@ -924,7 +924,7 @@ staging before a public release; do not treat an unexecuted rollback as a plan.
 | **API** | `uvicorn … --reload` | `api` container (non-root, hot-reload) | Cloud Run / Render / Railway / Fly.io |
 | **Web** | `npm run dev` (HMR) | `web` container (Node 22 Alpine) | Cloudflare Pages / Vercel (`npm run build`) |
 
-Production checklist: `APP_ENV=production` (+ `QDRANT_API_KEY`), `CORS_ORIGINS` locked to your domain. The `/api/v1/internal/*` routes are not switched on by an environment variable — they are gated by service tokens, minted with `POST /api/v1/internal/tokens` (24 h TTL) and scoped by permission (e.g. `admin:token:create`, `kb:ingest`, `kb:search`). Full runbook: [docs/deployment/DEPLOYMENT_GUIDE.md](docs/deployment/DEPLOYMENT_GUIDE.md).
+Production checklist: `APP_ENV=production` (+ `QDRANT_API_KEY`), `CORS_ORIGINS` locked to your domain. The `/api/v1/internal/*` routes are not switched on by an environment variable — they are gated by service tokens, minted with `POST /api/v1/internal/tokens` (24 h TTL) and scoped by permission (e.g. `admin:token:create`, `kb:ingest`, `kb:search`). Full runbook: [docs/deployment/deployment-guide.md](docs/deployment/deployment-guide.md).
 
 ---
 
@@ -1008,7 +1008,7 @@ All config options support env overrides:
 
 ## Troubleshooting
 
-Full per-OS field guide (31-row failure table): [docs/ONBOARDING-TROUBLESHOOTING.md](docs/ONBOARDING-TROUBLESHOOTING.md).
+Full per-OS field guide (31-row failure table): [docs/deployment/onboarding-troubleshooting.md](docs/deployment/onboarding-troubleshooting.md).
 
 | Issue | Fix |
 |-------|-----|
@@ -1039,7 +1039,7 @@ cd apps/web && npm run lint && npm test
 
 ## Note
 
-- For **macOS**, use [MLX on native Apple Silicon](docs/PERFORMANCE-GUIDE.md#4-mlx-on-apple-silicon) or llama.cpp on Intel.
+- For **macOS**, use [MLX on native Apple Silicon](docs/deployment/performance-guide.md#4-mlx-on-apple-silicon) or llama.cpp on Intel.
 - For **Linux**, start MongoDB and the configured inference server before launching the app.
 - For **Windows**, the native PowerShell launcher is supported (`scripts\serve.ps1`); WSL2 is optional, not required.
 - Docker Compose expects MongoDB and the configured inference server to be reachable via `host.docker.internal`; Qdrant runs in Compose.

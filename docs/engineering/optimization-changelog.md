@@ -20,7 +20,7 @@ npm --prefix ../web test -- --maxWorkers=2 src/pages/PlaygroundPage.test.jsx -t 
 npm --prefix ../web test -- --maxWorkers=2 src/pages/PlaygroundPage.test.jsx -t 'replaces live progress'
 ```
 
-The observation filter was used before the progress case was added. Early fixture failures from duplicate labels and a missing jsdom scroll method are not product regression evidence. See the [audit evidence ledger](FINAL_PROJECT_AUDIT.md#evidence-ledger) for the full suites.
+The observation filter was used before the progress case was added. Early fixture failures from duplicate labels and a missing jsdom scroll method are not product regression evidence. See the [audit evidence ledger](final-project-audit.md) for the full suites.
 
 ### December 1 file ledger
 
@@ -46,7 +46,7 @@ The tests use the real query client with a mocked service. From the repository r
 | `apps/web/src/` | `components/kb/DocumentRow.jsx`, `components/kb/DocumentTable.jsx`, `components/kb/DocumentTable.test.jsx`, `pages/DocumentPage.jsx`, `pages/DocumentPage.test.jsx` |
 | `docs/engineering/` | `FINAL_PROJECT_AUDIT.md`, `PERFORMANCE_REPORT.md`, `PRODUCTION_READINESS.md`, `OPTIMIZATION_CHANGELOG.md` |
 
-**Tracked files added or removed: none.** No backend, dependency, API, model-default, or rate-limit change. No deployment or push. See the [audit evidence ledger](FINAL_PROJECT_AUDIT.md#evidence-ledger) for the final checks.
+**Tracked files added or removed: none.** No backend, dependency, API, model-default, or rate-limit change. No deployment or push. See the [audit evidence ledger](final-project-audit.md) for the final checks.
 
 ## November 29 record (historical, against `f04e1cc`)
 
@@ -78,4 +78,4 @@ Paths below are relative to the repository root unless a group prefix is given.
 
 - Backend: 889 passed, 10 warnings, 81.31% coverage (78% floor), 23.64 s. Targeted Ruff lint, matrix shell syntax and the mypy ratchet passed (zero errors across 122 source files). Project-wide Ruff lint and `pip check` passed on the earlier baseline. The image and pinned CI format check were not verified.
 - Frontend: lint, 100 Vitest tests in 23 files with two workers, and Vite build passed (2.50 s build). Earlier browser smoke was not consistently green: subsequent Playwright runs stopped affected cases at registration HTTP 429; no cause established. Brave reached the authenticated dashboard and collection creation, not end-to-end ingestion and inference.
-- No production latency improvement, accepted request capacity, or model speed/cost improvement is claimed. See [performance](PERFORMANCE_REPORT.md) and [provider evaluation](MODEL_PROVIDER_EVALUATION.md) for the observed quantities and their limits.
+- No production latency improvement, accepted request capacity, or model speed/cost improvement is claimed. See [performance](performance-report.md) and [provider evaluation](model-provider-evaluation.md) for the observed quantities and their limits.

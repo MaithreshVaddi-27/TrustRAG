@@ -80,7 +80,7 @@ of the shipped provider policy. See [current startup instructions](#31-start-the
 > 27-query fixture dataset (`baseline_v1.jsonl`). It is kept as the record of
 > what was measured then. The **current** measurement is larger — 33 probes
 > (27 answerable + 6 unanswerable) — and lives in
-> [`../backend/BACKEND_CHANGELOG_AND_RECOMMENDATIONS.md`](../backend/BACKEND_CHANGELOG_AND_RECOMMENDATIONS.md)
+> [`engineering/backend-changelog-and-recommendations.md`](../engineering/backend-changelog-and-recommendations.md)
 > §4.10. The headline difference: `gemma3:1b` answers **37 %** of answerable
 > questions there, while `qwen3:1.7b` answers **93 %** with perfect
 > abstention, at 4.3× the latency (see DECISION-006 in the changelog).
@@ -200,7 +200,7 @@ The recovery rewrite always runs without the trace: expanding a query is a
 one-shot rewriting task, not a reasoning one.
 
 **Where the numbers come from:** the 33-probe evaluation in
-[`../backend/BACKEND_CHANGELOG_AND_RECOMMENDATIONS.md`](../backend/BACKEND_CHANGELOG_AND_RECOMMENDATIONS.md)
+[`engineering/backend-changelog-and-recommendations.md`](../engineering/backend-changelog-and-recommendations.md)
 (§4.10), reproducible with `apps/api/scripts/eval/eval_accuracy.py`.
 
 ### 3.3 Enabling the ONNX Cross-Encoder Reranker

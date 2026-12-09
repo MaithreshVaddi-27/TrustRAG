@@ -154,7 +154,7 @@
 - **Severity & Root Cause:** **Medium (Developer Experience & Toolchain Reproducibility).** Console scripts under `apps/api/.venv/bin/` (`pip`, `uvicorn`, `pytest`) point to a stale moved path (`/Users/maithresh/Downloads/TrustRAG/.../python3.12`), forcing `python -m ...` workarounds; `ruff` is missing from `.venv`; `mlx-lm` lives in an unpinned external pipx Python `3.15.2` environment; and docs cite MongoDB `7.0` while host runs `9.0.8`.
 - **Affected Files / Modules:**
   - `apps/api/pyproject.toml`, `apps/api/uv.lock`
-  - `docs/ONBOARDING-TROUBLESHOOTING.md`, `README.md`
+  - `docs/deployment/onboarding-troubleshooting.md`, `README.md`
 - **Recommended Change:** Document/script `uv sync --reinstall` cleanly for local devs when checkouts move; add `ruff` explicitly to `[project.optional-dependencies].dev` (if not already present) and an optional `[mlx]` macOS-arm64 marker extra (`mlx-lm; sys_platform == "darwin" and platform_machine == "arm64"`), and verify MongoDB `7.0` + `8.0`/`9.x` wire compatibility notes.
 - **Expected Benefit & Risks:** Eliminates silent broken CLI commands (`uvicorn`, `pip`, `pytest`) and pins MLX versions in `uv.lock`. *Risk:* Adding environment-marker dependencies touches `uv.lock` and requires explicit dependency-change approval + CI matrix test.
 - **Acceptance Criteria & Verification Tests:** Fresh `uv sync --locked` yields working `.venv/bin/pytest`, `.venv/bin/uvicorn`, `.venv/bin/ruff`, and `pip check` exits `0`.

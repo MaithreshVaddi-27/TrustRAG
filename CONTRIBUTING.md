@@ -10,7 +10,7 @@ Never continue with known failures. Do not generate the whole project blindly.
 
 ## Before Contributing
 
-1. Read `docs/TRUSTRAG_specs.md` — it is the source of truth
+1. Read `docs/architecture/specifications.md` — it is the source of truth
 2. Review open ADRs in `docs/architecture/decision-log.md`
 3. Check the threat model before touching security-sensitive code
 
@@ -29,7 +29,7 @@ Never continue with known failures. Do not generate the whole project blindly.
 ```
 apps/api/     FastAPI backend, models.yaml, tests, bench/eval/verify scripts
 apps/web/     React frontend, e2e tests, public assets
-brand/        Brand kit and exported logo set (source of truth for icons)
+assets/brand/        Brand kit and exported logo set (source of truth for icons)
 config/       ports.yaml (single source of truth for ports)
 docs/         Spec, ADRs, living engineering logs, design system
 scripts/      Cross-cutting checks, setup, eval runners, server launchers

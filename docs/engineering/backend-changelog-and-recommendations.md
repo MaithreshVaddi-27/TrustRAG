@@ -661,7 +661,7 @@ where the second round shows up. The extra cost is bounded by
 | recovery | 295 ms | 1094 ms |
 
 **This is a deliberate trade, not a regression to be hidden:** the recovery loop
-is the product's stated differentiator (`docs/TRUSTRAG_specs.md` §17), and it
+is the product's stated differentiator (`docs/architecture/specifications.md` §17), and it
 was dead code. If the tail matters more than the loop, the lever is the
 recovery strategy, not the routing — e.g. skipping a round that cannot change
 the outcome (see CHANGE REQUIRED-018).
@@ -705,7 +705,7 @@ ground-truth set before any threshold change is considered.
 Qdrant, same Ollama `gemma3:1b`, same ONNX BGE embedding, reranker still
 disabled, API restarted on `127.0.0.1:8000` with the B2.1 code.
 Artifacts: `bench_api_results_B2_1.json`, `quality_results_B2_1.json`
-(`docs/backend/`).
+(`docs/engineering/benchmark-results/`).
 
 ### 4.1 API latency (black-box HTTP, n=3 per endpoint, n=12 analyses)
 
@@ -1140,7 +1140,7 @@ artefact, and the living log was made self-contained so nothing was lost.
 
 | Removed | Size | Why it could go |
 |---|---|---|
-| `docs/backend/BACKEND_AUDIT_B1.md` | 24.9 KB | The audit that started the programme. Every one of its 16 findings is now **stated in this log** together with the change that closed it and the measurements that justified it — §2 UPGRADE-001…011 is the finding-to-fix map, §3 DEGRADATION-001…003 is what was accepted, §6 CHANGE REQUIRED-001…021 is what is still open. A separate document that goes stale is worse than one self-contained document that does not. |
+| `docs/engineering/benchmark-results/BACKEND_AUDIT_B1.md` | 24.9 KB | The audit that started the programme. Every one of its 16 findings is now **stated in this log** together with the change that closed it and the measurements that justified it — §2 UPGRADE-001…011 is the finding-to-fix map, §3 DEGRADATION-001…003 is what was accepted, §6 CHANGE REQUIRED-001…021 is what is still open. A separate document that goes stale is worse than one self-contained document that does not. |
 | `docs/PPT/T6_review1.pptx` | 7.8 MB | An academic review deck — a course deliverable, not project documentation. 7.7 MB of it was embedded PNGs, and nothing in the repository referenced it. **Moved, not destroyed:** the bytes are in `~/Downloads/trustrag-deliverables/T6_review1.pptx`, verified byte-identical (SHA-256 `c840072b21bdafd60e650a62…`). |
 | `docs/Documentation/TrustRAG_Documentation.pdf` | 1.3 MB | A 37-page "Project Stage I Report" — the BSc Computer Science & Engineering submission. A course deliverable, not project documentation. **Moved, not destroyed:** `~/Downloads/trustrag-deliverables/TrustRAG_Documentation.pdf`, byte-identical (SHA-256 `1b4201808d81f8e68e1022f6…`). |
 
@@ -1348,7 +1348,7 @@ with the dead code. The coverage gate is comfortably green.
 **Rationale:** every later phase needs a falsifiable before/after. Estimates are
 not acceptable evidence for this codebase, so the harness comes first.
 
-**Baseline artifacts captured** (committed under `docs/backend/`):
+**Baseline artifacts captured** (committed under `docs/engineering/benchmark-results/`):
 `bench_api_results_BASELINE.json`, `quality_results_BASELINE.json`.
 
 **Impact on production:** none — the scripts are not imported by `app/`, are not
@@ -2246,7 +2246,7 @@ So: **KV-cache optimisation is genuinely wired in, but the yaml `optimization.*`
 block governs the llama.cpp path only.** On the default Ollama path the q8_0 /
 flash-attention defaults have no effect unless the operator exports the matching
 `OLLAMA_*` variables. The README, `docs/deployment/README.md` and
-`docs/PERFORMANCE-GUIDE.md` already say this correctly; no documentation claim
+`docs/deployment/performance-guide.md` already say this correctly; no documentation claim
 needed changing.
 
 ### 10.2 Fixes in this pass
@@ -2321,8 +2321,8 @@ Each was found by reading the code, not by pattern-matching the prose.
 | `README.md` env overrides | `ADAPTIVE_TOP_K`, `ADAPTIVE_TOP_K_THRESHOLD`, `ADAPTIVE_TOP_K_CAP`, `MAX_CONTEXT_TOKENS` | removed | None is read anywhere in `app/`. The real context-compression vars are `CONTEXT_COMPRESSION_ENABLED`, `CONTEXT_COMPRESSION_PROVIDER`, `CONTEXT_COMPRESSION_MIN_TOKENS` |
 | `README.md` memory table | "Aggressive Model Eviction — registry limits instances by RAM" | "No LLM instance cache" | `get_llm()` constructs a fresh client per call by design; only embeddings and the reranker are cached |
 | `README.md` memory table | `optimization.adaptive_top_k` | internal behaviour, no config key | The adaptive slice lives in `app/rag/retrieval/reranker.py` and is always on; there is no `adaptive_top_k` key in `models.yaml` |
-| `README.md`, `docs/architecture/RAG_ARCHITECTURE.md`, `docs/ONBOARDING-TROUBLESHOOTING.md` | `is_small_model()` "in `app/llm/local_llm.py`" | `app/llm/providers/capabilities.py` | `local_llm.py` re-exports the symbol; the definition is in `providers/capabilities.py` |
-| `docs/TRUSTRAG_PROJECT_GUIDE.md` | `POST .../from-url` in the KB documents row | removed | Same non-existent route as above |
+| `README.md`, `docs/architecture/rag-architecture.md`, `docs/deployment/onboarding-troubleshooting.md` | `is_small_model()` "in `app/llm/local_llm.py`" | `app/llm/providers/capabilities.py` | `local_llm.py` re-exports the symbol; the definition is in `providers/capabilities.py` |
+| `docs/architecture/project-guide.md` | `POST .../from-url` in the KB documents row | removed | Same non-existent route as above |
 
 Two further README claims were left alone after checking, because they are
 true: the reranker **runtime** is ONNX-only and torch-free, but reranking
@@ -2338,14 +2338,14 @@ prose kept pointing at pre-restructure locations. All of these now resolve:
 
 | Where | Was | Now | Why |
 |---|---|---|---|
-| `docs/TRUSTRAG_PROJECT_GUIDE.md`, `docs/TRUSTRAG_specs.md` | `app/rag/agent/graph.py` | `app/rag/agent/graph/` (package: `build.py`, `coordinator.py`, `edges.py`, `state.py`, `budget.py`) | The graph is a package, not a module |
-| `docs/TRUSTRAG_PROJECT_GUIDE.md` | `app/core/model_registry.py`, `app/core/local_llm.py`, `app/core/llm_utils.py`, `app/core/llm_ledger.py` | `app/llm/*` | The LLM layer moved out of `app/core/` |
-| `docs/TRUSTRAG_PROJECT_GUIDE.md` | `app/core/security.py`, `app/core/rate_limiter.py`, `app/core/logging.py`, `app/core/tracing.py`, `app/core/metrics.py`, `app/core/exceptions.py` | `app/security/security.py`, `app/security/exceptions.py`, `app/api/rate_limiting.py`, `app/observability/{logging,tracing,metrics}.py` | Security, rate limiting and observability each have their own package now |
-| `docs/PERFORMANCE-GUIDE.md` | `app/core/local_llm.py`, `app/retrieval/retriever.py` | `app/llm/local_llm.py`, `app/rag/retrieval/retriever.py` | Same restructure |
-| `docs/TRUSTRAG_specs.md` | `app/persistence/mongodb.py` | `app/persistence/mongodb/` (Collections at `__init__.py`) | The persistence layer is a package |
-| `docs/TRUSTRAG_RAG_DEEP_DIVE.md` | `app/agent/router.py`, `app/verification/integrity.py` | `app/rag/agent/router.py`, `app/rag/verification/integrity.py` | Both sit under `app/rag/` |
-| `docs/TRUSTRAG_PROJECT_GUIDE.md`, `docs/TRUSTRAG_specs.md`, `docs/architecture/RAG_ARCHITECTURE.md` | `config/models.yaml` | `apps/api/config/models.yaml` | The launcher reads `_API_ROOT / "config" / "models.yaml"` (`app/config/settings.py`). The repo-root `config/` holds only `ports.yaml` |
-| `docs/PERFORMANCE-GUIDE.md` | `RATE_LIMIT_*_PER_MINUTE` | `RATE_LIMIT_PER_MINUTE` (240/client/route; auth 3/hour, 5/minute) | There is no such family of variables. The global guard is one in-process fixed-window limiter; only the two auth routes use slowapi |
+| `docs/architecture/project-guide.md`, `docs/architecture/specifications.md` | `app/rag/agent/graph.py` | `app/rag/agent/graph/` (package: `build.py`, `coordinator.py`, `edges.py`, `state.py`, `budget.py`) | The graph is a package, not a module |
+| `docs/architecture/project-guide.md` | `app/core/model_registry.py`, `app/core/local_llm.py`, `app/core/llm_utils.py`, `app/core/llm_ledger.py` | `app/llm/*` | The LLM layer moved out of `app/core/` |
+| `docs/architecture/project-guide.md` | `app/core/security.py`, `app/core/rate_limiter.py`, `app/core/logging.py`, `app/core/tracing.py`, `app/core/metrics.py`, `app/core/exceptions.py` | `app/security/security.py`, `app/security/exceptions.py`, `app/api/rate_limiting.py`, `app/observability/{logging,tracing,metrics}.py` | Security, rate limiting and observability each have their own package now |
+| `docs/deployment/performance-guide.md` | `app/core/local_llm.py`, `app/retrieval/retriever.py` | `app/llm/local_llm.py`, `app/rag/retrieval/retriever.py` | Same restructure |
+| `docs/architecture/specifications.md` | `app/persistence/mongodb.py` | `app/persistence/mongodb/` (Collections at `__init__.py`) | The persistence layer is a package |
+| `docs/architecture/rag-deep-dive.md` | `app/agent/router.py`, `app/verification/integrity.py` | `app/rag/agent/router.py`, `app/rag/verification/integrity.py` | Both sit under `app/rag/` |
+| `docs/architecture/project-guide.md`, `docs/architecture/specifications.md`, `docs/architecture/rag-architecture.md` | `config/models.yaml` | `apps/api/config/models.yaml` | The launcher reads `_API_ROOT / "config" / "models.yaml"` (`app/config/settings.py`). The repo-root `config/` holds only `ports.yaml` |
+| `docs/deployment/performance-guide.md` | `RATE_LIMIT_*_PER_MINUTE` | `RATE_LIMIT_PER_MINUTE` (240/client/route; auth 3/hour, 5/minute) | There is no such family of variables. The global guard is one in-process fixed-window limiter; only the two auth routes use slowapi |
 | this changelog | bare `scripts/verify/…`, `scripts/eval/…`, `scripts/bench/…`, `scripts/start_local_services.sh` | prefixed `apps/api/` | The backend harness lives under `apps/api/scripts/`; the repo-root `scripts/` is cross-cutting tooling |
 | `scripts/setup/export_bge_onnx.py`, `scripts/setup/ensure_onnx_models.py` | comment referring to `app/core/model_registry.py` | `app/llm/model_registry.py` | Comment-only change; the code that resolves the ONNX paths (`_resolve_reranker_onnx_path`, `get_reranker`) is unaffected |
 
@@ -2359,11 +2359,11 @@ They now say what the thing does. No facts changed; only the wording.
 ### 11.5 Not changed, deliberately
 
 - The dated design records (`docs/design/dark-luxury/08-verification.md`,
-  `09-pages.md`, `docs/design/UI_RE_DEEP_AUDIT_2026-11-25.md`) quote the
+  `09-pages.md`, `docs/design/ui-deep-audit-2026-11-25.md`) quote the
   frontend suite as it stood on 25 Nov 2026 (18 files, 84–85 tests). Those are
   point-in-time measurements of that run; correcting them to today's 23 / 108
   would misdate them. They are historical, and the live snapshot lives in
   `docs/README.md`.
-- `docs/design/UI_RE_DEEP_PLAN_2026-11-25.md` quotes the same run for the
+- `docs/design/ui-deep-plan-2026-11-25.md` quotes the same run for the
   same reason.
 

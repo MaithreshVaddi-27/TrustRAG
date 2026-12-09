@@ -5,9 +5,9 @@ procedure, not a record of a completed drill: no staging rollback was executed
 during the November 2026 audit.
 
 For the full first-time deploy (Atlas, Qdrant, Render, Cloudflare), see
-[`deployment/DEPLOYMENT_GUIDE.md`](deployment/DEPLOYMENT_GUIDE.md). For
+[`deployment-guide.md`](deployment-guide.md). For
 environment variables and local/Compose setup, see
-[`deployment/README.md`](deployment/README.md). This page is only about what to
+[`deployment/README.md`](README.md). This page is only about what to
 do when a release goes wrong.
 
 ## Preconditions

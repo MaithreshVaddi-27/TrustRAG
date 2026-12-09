@@ -95,7 +95,7 @@ brew services start mongodb-community
   `$(brew --prefix python@3.11)/bin/python3.11 -m venv`.
 - MLX requires a native Apple Silicon macOS installation. On Intel, use llama.cpp by default.
 - If you customize MLX, keep the served model ID and port in sync with `MLX_MODEL` and `MLX_BASE_URL`.
-- If you opt in to Ollama on an 8 GB Mac, see the server tuning comments in [`.env.example`](../.env.example).
+- If you opt in to Ollama on an 8 GB Mac, see the server tuning comments in [`.env.example`]](../../.env.example).
 
 ### Linux (Ubuntu/Debian)
 

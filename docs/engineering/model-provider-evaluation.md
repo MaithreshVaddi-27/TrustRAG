@@ -28,7 +28,7 @@ Source: [`models.yaml`](../../apps/api/config/models.yaml), [model registry](../
 - **MLX:** the previous disk inventory found the two Llama 3.2 Instruct 4-bit variants below, `mlx-community/SmolLM3-3B-4bit`, `mlx-community/LFM2.5-1.2B-Instruct-OptiQ-4bit`, `mlx-community/Qwen3.5-2B-MLX-4bit`, `mlx-community/Qwen3-4B-Instruct-2507-4bit`, `mlx-community/gemma-3-4b-it-4bit`, and `lmstudio-community/LFM2.5-2.6B-MLX-4bit`. Only the Llama variants have saved runs. The commented non-OptiQ LFM2.5 1.2B 4-bit and Qwen3 1.7B 8-bit IDs were not found in that scan.
 - **Gemini allowlist in this checkout:** `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-2.5-flash`, and `gemini-2.5-pro`. No assertion that these strings are available or current outside this repository.
 
-Cache detail comes from the [historical inventory, section 4](RAG_MODEL_COMPARISON.md). Current endpoint checks did not independently revalidate every cached model or its admission path.
+Cache detail comes from the [historical inventory, section 4](rag-model-comparison.md). Current endpoint checks did not independently revalidate every cached model or its admission path.
 
 ## Historical comparison, not a fresh benchmark
 

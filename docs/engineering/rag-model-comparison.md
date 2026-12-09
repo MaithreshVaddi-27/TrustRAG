@@ -212,6 +212,6 @@ performed by this doc**; no parallel provider runs; **not** every cached model
 was measured (interrupted + stopped); **not** claiming production-readiness,
 real-document RAG quality, variance/significance, or top-3 beyond **measured**;
 `qwen3` **not rankable**; **all servers stopped**. Real `gemma3:1b` default
-**unchanged**. See `docs/engineering/VALIDATION_REPORT.md`,
+**unchanged**. See `docs/engineering/validation-report.md`,
 `PERFORMANCE_REPORT.md`, `PROJECT_AUDIT.md`, `SECURITY_AUDIT.md`, prior
 `e7dc166` + commits `bd6bbfb`,`147685d`,`87689b0`.

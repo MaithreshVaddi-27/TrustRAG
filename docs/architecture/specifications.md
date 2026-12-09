@@ -274,19 +274,22 @@ TRUSTRAG/
 │       └── Dockerfile
 │
 ├── docs/
-│   ├── TRUSTRAG_specs.md       # This file (source of truth)
-│   ├── ONBOARDING-TROUBLESHOOTING.md
-│   ├── ROADMAP.md
+│   ├── roadmap.md
 │   ├── architecture/
+│   │   ├── specifications.md   # This file (source of truth)
 │   │   ├── architecture.md
-│   │   ├── RAG_ARCHITECTURE.md
+│   │   ├── rag-architecture.md
 │   │   └── decision-log.md
 │   ├── security/
 │   │   ├── threat-model.md
 │   │   └── security-controls.md
 │   ├── deployment/
-│   │   ├── DEPLOYMENT_GUIDE.md
+│   │   ├── deployment-guide.md
+│   │   ├── onboarding-troubleshooting.md
 │   │   └── README.md
+│   ├── engineering/
+│   ├── design/
+│   ├── research/
 │   └── evaluation/
 │       ├── methodology.md
 │       └── results/            # Live run JSON (gitignored, local only)
@@ -353,7 +356,7 @@ Never commit `.env`.
 
 ### `apps/api/config/models.yaml`
 
-Illustrative structure, not a drop-in replacement. See the [shipped configuration](../apps/api/config/models.yaml) for the complete settings and current tuning values.
+Illustrative structure, not a drop-in replacement. See the [shipped configuration](../../apps/api/config/models.yaml) for the complete settings and current tuning values.
 
 ```yaml
 llm:

@@ -1,7 +1,7 @@
 # TrustRAG — Defensive Security Audit (Final Principal-Engineering Review)
 
 - **Branch:** `feature/trustrag-refined`; scope entire repo; `apps/api` unchanged this pass. **No unsupported claims; no fabricated results.** Prior content treated as hypothesis.
-- **Naming:** task says `docs/engineering/SECURITY_REPORT.md`; real file is **`docs/engineering/SECURITY_AUDIT.md`** (user chose update real). 
+- **Naming:** task says `docs/engineering/security-report.md`; real file is **`docs/engineering/security-audit.md`** (user chose update real). 
 - **Date:** 2026-11-29.
 
 ## 1. Executive Summary

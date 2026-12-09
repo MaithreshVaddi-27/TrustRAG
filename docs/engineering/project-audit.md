@@ -3,7 +3,7 @@
 - **Branch:** `feature/trustrag-refined` (the task says `TrustRAG-refined`, which **does not exist**).
 - **Scope:** entire repository; previously committed engineering reports treated as **hypotheses, re-verified**, not trusted.
 - **Date:** 2026-11-29. No fabricated results; everything below is marked **measured** (run in this pass) vs **prior/unverified**.
-- **Naming discrepancy (task vs repo):** task asks to update `docs/engineering/FINAL_PROJECT_AUDIT.md`. Real file is **`docs/engineering/PROJECT_AUDIT.md`**. Also `SECURITY_REPORT.md`→**`SECURITY_AUDIT.md`**, `PRODUCTION_READINESS.md`→**`VALIDATION_REPORT.md`**, `PERFORMANCE_REPORT.md`→`PERFORMANCE_REPORT.md`; context `backend-second-pass.md`,`frontend-second-pass.md` exist. (User chose to update real files.)
+- **Naming discrepancy (task vs repo):** task asks to update `docs/engineering/final-project-audit.md`. Real file is **`docs/engineering/project-audit.md`**. Also `SECURITY_REPORT.md`→**`SECURITY_AUDIT.md`**, `PRODUCTION_READINESS.md`→**`VALIDATION_REPORT.md`**, `PERFORMANCE_REPORT.md`→`PERFORMANCE_REPORT.md`; context `backend-second-pass.md`,`frontend-second-pass.md` exist. (User chose to update real files.)
 
 ## 1. Executive Summary
 

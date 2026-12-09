@@ -4,7 +4,7 @@
 
 **Verdict: Not Ready for public or replicated production.** The earlier local run reached authenticated browser flows. The evidence does not show that accepted jobs survive a restart, that deletion stays consistent with indexing, or that the target release can serve grounded answers within its limits. The current fixes do not change deployment topology or model defaults.
 
-Companion reports: [Security](SECURITY_REPORT.md) · [Performance](PERFORMANCE_REPORT.md) · [Production readiness](PRODUCTION_READINESS.md) · [Model/provider evaluation](MODEL_PROVIDER_EVALUATION.md) · [Optimization changelog](OPTIMIZATION_CHANGELOG.md)
+Companion reports: [Security](security-report.md) · [Performance](performance-report.md) · [Production readiness](production-readiness.md) · [Model/provider evaluation](model-provider-evaluation.md) · [Optimization changelog](optimization-changelog.md)
 
 ## Scope and coverage
 
@@ -26,7 +26,7 @@ Git inventory counted 590 tracked files (582 in the November report). Review tra
 - **Ollama model selection.** A missing tag now produces a configuration error naming the requested model rather than silently retrying another tag in the same family. No configured default or higher-level fallback policy changed.
 - **Workbench observation.** An observation timeout warns that the accepted run may still be processing without offering a retry shortcut. After SSE disconnect, REST fallback can display a persisted trace snapshot in place of stale progress. This neither reconnects SSE nor changes the stream status label. It does not cancel work or deduplicate submissions.
 
-See the [file and regression ledger](OPTIMIZATION_CHANGELOG.md) for exact changes and proof. No files were added or removed, and no dependency, default-model, public API schema, or rate-limit change was made.
+See the [file and regression ledger](optimization-changelog.md) for exact changes and proof. No files were added or removed, and no dependency, default-model, public API schema, or rate-limit change was made.
 
 ## Relevant earlier changes
 
@@ -37,7 +37,7 @@ See the [file and regression ledger](OPTIMIZATION_CHANGELOG.md) for exact change
 - **Provider status and scoring.** llama.cpp catalog probing now respects a configured `/v1` suffix. The v2 evaluator stops on persisted outages, separates service/admission failures from quality, and counts substring precision over served evidence correctly. It does not independently measure grounding or confirm fallback execution.
 - **User-facing claims.** The zero-run dashboard no longer implies checks ran; the landing page describes a historical evidence-text metric instead of promising hallucination prevention.
 
-No new dependency, routing/default change, global rate-limit change, or rewrite was needed. See the [file and regression ledger](OPTIMIZATION_CHANGELOG.md).
+No new dependency, routing/default change, global rate-limit change, or rewrite was needed. See the [file and regression ledger](optimization-changelog.md).
 
 ## Remaining findings, in release order
 
@@ -49,7 +49,7 @@ No new dependency, routing/default change, global rate-limit change, or rewrite 
 | High | **Temporal eligibility is applied after retrieval top-K.** Ineligible versions can occupy candidates before filtering; claim-targeted retrieval does not forward the as-of value. | Evaluate a common pre-top-K eligibility filter for both query branches while preserving parent-document checks. Verify eligible evidence reaches generation and claim-targeted retrieval on a versioned synthetic corpus. |
 | High | **Create ambiguity remains.** The December workbench fix covers a known accepted run that times out during observation, not a lost create response. The status label also does not distinguish SSE from fallback polling. | Verify the fixed progress and timeout behavior through real ingress, then handle ambiguous create outcomes with an explicit server/client reconciliation contract before offering automatic retries. |
 | High | **Documents UI does not consistently distinguish empty, failed and incomplete.** `apps/web/src/components/kb/DocumentTable.jsx`, `apps/api/app/api/v1/knowledge_bases.py`, `apps/web/src/lib/api.js`: list failure can resemble an empty list, default pagination can hide documents, and the 10-second Axios deadline can expire before upload returns. | Expose pagination and error states. For ambiguous upload outcomes refresh status rather than blindly retrying. Validate slow upload, duplicate submission, sparse OCR and multi-page lists. |
-| High | **Evaluation cannot yet gate quality or rank production models.** V2 separates service failures from quality but still scores expected substrings and served evidence. The frozen baseline scorer at `apps/api/scripts/eval/run_baseline_eval.py` derives its gold denominator from found matches and removes nonmatching ranks. | Keep all expected items and original ranks in any successor scorer. Record verifiable generation/verification provenance and pre-generation candidate IDs. Reuse gold-ID and citation scoring helpers. See [Performance](PERFORMANCE_REPORT.md#rag-evidence-and-evaluator-limitations). |
+| High | **Evaluation cannot yet gate quality or rank production models.** V2 separates service failures from quality but still scores expected substrings and served evidence. The frozen baseline scorer at `apps/api/scripts/eval/run_baseline_eval.py` derives its gold denominator from found matches and removes nonmatching ranks. | Keep all expected items and original ranks in any successor scorer. Record verifiable generation/verification provenance and pre-generation candidate IDs. Reuse gold-ID and citation scoring helpers. See [Performance](performance-report.md). |
 | High | **MLX inventory does not prove configured-origin reachability.** `apps/api/app/llm/providers/health.py` scans nearby loopback ports; a neighboring model can be advertised alongside a different configured origin. | Report configured-origin health separately from neighboring/cached discovery. Test matching and mismatched origin, port, and server alias without a silent routing change. |
 
 Address durable job ownership and delete/index fencing as separate changes with restart and interleaving acceptance tests.

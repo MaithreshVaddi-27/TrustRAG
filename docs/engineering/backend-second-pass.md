@@ -17,12 +17,12 @@ All verified bugs and targeted security/performance improvements were implemente
 
 ## 2. Independent Verification & Corrections to Previous Reports
 
-The prompt referenced `docs/engineering/FINAL_PROJECT_AUDIT.md`, `SECURITY_REPORT.md`, and `PRODUCTION_READINESS.md`. None of those filenames exist in `docs/engineering/`. The actual engineering reports present on `feature/trustrag-refined` are:
-- `docs/engineering/PROJECT_AUDIT.md`
-- `docs/engineering/SECURITY_AUDIT.md`
-- `docs/engineering/PERFORMANCE_REPORT.md`
-- `docs/engineering/CLEANUP_REPORT.md`
-- `docs/engineering/VALIDATION_REPORT.md`
+The prompt referenced `docs/engineering/final-project-audit.md`, `SECURITY_REPORT.md`, and `PRODUCTION_READINESS.md`. None of those filenames exist in `docs/engineering/`. The actual engineering reports present on `feature/trustrag-refined` are:
+- `docs/engineering/project-audit.md`
+- `docs/engineering/security-audit.md`
+- `docs/engineering/performance-report.md`
+- `docs/engineering/cleanup-report.md`
+- `docs/engineering/validation-report.md`
 
 Cross-checking those reports against source code and baseline execution on commit `49c0731` revealed the following inaccuracies:
 

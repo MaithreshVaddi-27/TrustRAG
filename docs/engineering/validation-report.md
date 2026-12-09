@@ -1,7 +1,7 @@
 # TrustRAG — Comprehensive Validation Report (Final Principal-Engineering Review)
 
 - **Branch:** `feature/trustrag-refined`. **Production-readiness assessment, honestly scoped; NOT an unconditional "production ready" claim.** No fabricated results.
-- **Naming:** task says `docs/engineering/PRODUCTION_READINESS.md`; real file is **`docs/engineering/VALIDATION_REPORT.md`** (user chose update real).
+- **Naming:** task says `docs/engineering/production-readiness.md`; real file is **`docs/engineering/validation-report.md`** (user chose update real).
 - **Date:** 2026-11-29.
 
 ## 1. Executive Summary

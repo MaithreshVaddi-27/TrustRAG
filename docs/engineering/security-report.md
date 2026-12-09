@@ -4,7 +4,7 @@
 
 The December pass rechecked analysis and ingestion boundaries in source and ran local suites. Browser revocation and registration observations below are from November 29. Neither establishes production security, current advisory status, or compliance. This was defensive source review and control testing, not exploit development or live assessment of a deployed target.
 
-See the [integrated audit](FINAL_PROJECT_AUDIT.md) and [release gates](PRODUCTION_READINESS.md). `SECURITY_AUDIT.md` is historical evidence, not a current scan report.
+See the [integrated audit](final-project-audit.md) and [release gates](production-readiness.md). `SECURITY_AUDIT.md` is historical evidence, not a current scan report.
 
 ## Trust boundaries and verified controls
 

@@ -2,7 +2,7 @@
 
 **2026-12-01 · `feature/trustrag-refined` · `c0d1abf` and document UI follow-up**
 
-**No production capacity or speedup claim.** This pass measured local suites and a web build and reviewed historical workloads. There is no paired service-latency baseline for the December fixes. See the [integrated audit](FINAL_PROJECT_AUDIT.md), [security review](SECURITY_REPORT.md) and [release gates](PRODUCTION_READINESS.md). The November 29 report is preserved at `1e98f0c:docs/engineering/PERFORMANCE_REPORT.md`.
+**No production capacity or speedup claim.** This pass measured local suites and a web build and reviewed historical workloads. There is no paired service-latency baseline for the December fixes. See the [integrated audit](final-project-audit.md), [security review](security-report.md) and [release gates](production-readiness.md). The November 29 report is preserved at `1e98f0c:docs/engineering/performance-report.md`.
 
 ## December measurements and historical comparisons
 
@@ -52,7 +52,7 @@ The two Gemma artifacts report identical aggregates; don't count them as indepen
 
 The saved artifacts predate [evaluator v2](../../apps/api/scripts/eval/README.md#reading-v2-results). V2 fixes substring precision, recognizes `outage`, and excludes non-quality outcomes from quality denominators while reporting their counts. Unavailable evidence is separate from a successful empty response. Mean latency includes polling overhead but not the separate evidence read; the scored-only mean excludes non-quality outcomes. Preserve the denominators and do not pool v1 and v2.
 
-These are still substring measures, not entailment or citation correctness. “Recall” is an evidence-text hit rate, not gold chunk recall; MRR is the first matching position in served evidence, not retriever rank. API-recorded model and configuration fields do not independently prove execution or fallback. No fresh model matrix was run; see the [provider evaluation](MODEL_PROVIDER_EVALUATION.md).
+These are still substring measures, not entailment or citation correctness. “Recall” is an evidence-text hit rate, not gold chunk recall; MRR is the first matching position in served evidence, not retriever rank. API-recorded model and configuration fields do not independently prove execution or fallback. No fresh model matrix was run; see the [provider evaluation](model-provider-evaluation.md).
 
 Reuse `apps/api/tests/eval/metrics.py` for gold-ID, claim and citation scoring. Label pre-generation candidates and independently check citation support. Pin corpus, chunker, embedder, settings and hardware. Change generation and verification one at a time and repeat cold/warm runs. Include unanswerable, contradiction, temporal and OCR cases, and report infrastructure errors separately from quality misses. Do not send private data to an external judge.
 
