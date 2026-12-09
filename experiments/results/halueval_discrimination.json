@@ -1,0 +1,49 @@
+{
+  "dataset": "HaluEval-QA",
+  "sample": "every 5th record of 10000, n=2000",
+  "n": 2000,
+  "note": "pairwise discrimination right>hallucinated given knowledge; EMB/RERANK are relevance proxies, not entailment/NLI",
+  "accuracy": {
+    "LEX": {
+      "pairwise_accuracy": 0.54775,
+      "approx_ci95": [
+        0.5259421950680496,
+        0.5695578049319503
+      ]
+    },
+    "EMB": {
+      "pairwise_accuracy": 0.378,
+      "approx_ci95": [
+        0.3567488632586396,
+        0.3992511367413604
+      ]
+    },
+    "RERANK": {
+      "pairwise_accuracy": 0.3675,
+      "approx_ci95": [
+        0.3463699750355093,
+        0.3886300249644907
+      ]
+    }
+  },
+  "paired": {
+    "emb_vs_lex": {
+      "n": 2000,
+      "a_only_correct": 114,
+      "b_only_correct": 453,
+      "discordant": 567,
+      "method": "chi2_corrected",
+      "statistic": 201.4885361552028,
+      "p_value": 9.88566438462639e-46
+    },
+    "rerank_vs_emb": {
+      "n": 2000,
+      "a_only_correct": 184,
+      "b_only_correct": 205,
+      "discordant": 389,
+      "method": "chi2_corrected",
+      "statistic": 1.0282776349614395,
+      "p_value": 0.3105635452334162
+    }
+  }
+}

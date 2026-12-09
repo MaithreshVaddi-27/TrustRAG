@@ -1,0 +1,163 @@
+{
+  "ALCE": {
+    "asqa_eval_dpr_top100.json": {
+      "n": 948,
+      "keys": [
+        "qa_pairs",
+        "wikipages",
+        "annotations",
+        "sample_id",
+        "answer",
+        "question",
+        "docs"
+      ]
+    },
+    "asqa_eval_gtr_top100.json": {
+      "n": 948,
+      "keys": [
+        "qa_pairs",
+        "wikipages",
+        "annotations",
+        "sample_id",
+        "question",
+        "docs",
+        "answer"
+      ]
+    },
+    "asqa_eval_gtr_top100_reranked_oracle.json": {
+      "n": 948,
+      "keys": [
+        "qa_pairs",
+        "wikipages",
+        "annotations",
+        "sample_id",
+        "question",
+        "docs",
+        "answer"
+      ]
+    },
+    "eli5_eval_bm25_top100.json": {
+      "n": 1000,
+      "keys": [
+        "question",
+        "question_ctx",
+        "answer",
+        "claims",
+        "docs"
+      ]
+    },
+    "eli5_eval_bm25_top100_reranked_oracle.json": {
+      "n": 1000,
+      "keys": [
+        "question",
+        "question_ctx",
+        "answer",
+        "claims",
+        "docs"
+      ]
+    },
+    "qampari_eval_dpr_top100.json": {
+      "n": 1000,
+      "keys": [
+        "id",
+        "question",
+        "answers",
+        "docs",
+        "answer"
+      ]
+    },
+    "qampari_eval_gtr_top100.json": {
+      "n": 1000,
+      "keys": [
+        "id",
+        "question",
+        "answers",
+        "docs",
+        "answer"
+      ]
+    },
+    "qampari_eval_gtr_top100_reranked_oracle.json": {
+      "n": 1000,
+      "keys": [
+        "id",
+        "question",
+        "answers",
+        "docs",
+        "answer"
+      ]
+    }
+  },
+  "TimeQA_hugosousa_sample": {
+    "n": 500,
+    "keys": [
+      "targets",
+      "level",
+      "question",
+      "idx",
+      "context"
+    ],
+    "level_counts": {
+      "hard": 500
+    },
+    "n_hard": 500
+  },
+  "FreshQA_sheet1": {
+    "header_row": 2,
+    "columns": [
+      "id",
+      "split",
+      "question",
+      "effective_year",
+      "next_review",
+      "false_premise",
+      "num_hops",
+      "fact_type",
+      "source",
+      "answer_0",
+      "answer_1",
+      "answer_2",
+      "answer_3",
+      "answer_4",
+      "answer_5",
+      "answer_6",
+      "answer_7",
+      "answer_8",
+      "answer_9",
+      "note"
+    ],
+    "n_rows": 600,
+    "fact_type_counts": {
+      "slow-changing": 220,
+      "never-changing": 225,
+      "fast-changing": 155
+    }
+  },
+  "NQ_open": {
+    "n_sampled": 100,
+    "keys": [
+      "question",
+      "answer"
+    ]
+  },
+  "HotpotQA_lucadiliello": {
+    "n_sampled": 100,
+    "keys": [
+      "context",
+      "question",
+      "answers",
+      "key",
+      "labels"
+    ]
+  },
+  "FEVER_copenlu": {
+    "n_sampled": 100,
+    "keys": [
+      "claim",
+      "label",
+      "evidence",
+      "id",
+      "verifiable",
+      "original_id"
+    ]
+  }
+}

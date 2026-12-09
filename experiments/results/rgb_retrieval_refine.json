@@ -1,0 +1,50 @@
+{
+  "dataset": "rgb_en_refine.json",
+  "subset_label": "refine",
+  "n_queries": 300,
+  "note": "primary=refine; candidate pool = positive+negative passages as given; no generator",
+  "metrics": {
+    "LEX": {
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "answer_in_top1_passage": 0.9966666666666667
+    },
+    "EMB": {
+      "recall@1": 0.7733333333333333,
+      "recall@3": 0.9466666666666667,
+      "recall@5": 0.98,
+      "mrr": 0.8630887445887445,
+      "answer_in_top1_passage": 0.77
+    },
+    "EMB+RERANK": {
+      "recall@1": 0.67,
+      "recall@3": 0.9033333333333333,
+      "recall@5": 0.97,
+      "mrr": 0.7954722222222221,
+      "answer_in_top1_passage": 0.6666666666666666
+    }
+  },
+  "paired_emb_minus_lex_mrr": {
+    "mean_diff": -0.1369112554112554,
+    "ci_low": -0.16513997113997111,
+    "ci_high": -0.10709379509379512,
+    "p_value": 0.0
+  },
+  "paired_rerank_minus_emb_mrr": {
+    "mean_diff": -0.06761652236652237,
+    "ci_low": -0.09971837421837426,
+    "ci_high": -0.034588744588744585,
+    "p_value": 0.001
+  },
+  "mcnemar_hit3_emb_vs_lex": {
+    "n": 300,
+    "a_only_correct": 0,
+    "b_only_correct": 16,
+    "discordant": 16,
+    "method": "exact_binomial",
+    "statistic": 0.0,
+    "p_value": 3.0517578125e-05
+  }
+}

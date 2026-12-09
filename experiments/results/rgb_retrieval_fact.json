@@ -1,0 +1,50 @@
+{
+  "dataset": "en_fact.json",
+  "subset_label": "fact",
+  "n_queries": 100,
+  "note": "primary=refine; candidate pool = positive+negative passages as given; no generator",
+  "metrics": {
+    "LEX": {
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "answer_in_top1_passage": 1.0
+    },
+    "EMB": {
+      "recall@1": 0.58,
+      "recall@3": 0.87,
+      "recall@5": 0.95,
+      "mrr": 0.7336507936507936,
+      "answer_in_top1_passage": 0.84
+    },
+    "EMB+RERANK": {
+      "recall@1": 0.59,
+      "recall@3": 0.84,
+      "recall@5": 0.94,
+      "mrr": 0.7297896825396826,
+      "answer_in_top1_passage": 0.85
+    }
+  },
+  "paired_emb_minus_lex_mrr": {
+    "mean_diff": -0.2663492063492064,
+    "ci_low": -0.32966666666666666,
+    "ci_high": -0.20466666666666666,
+    "p_value": 0.0
+  },
+  "paired_rerank_minus_emb_mrr": {
+    "mean_diff": -0.003861111111111113,
+    "ci_low": -0.07346031746031746,
+    "ci_high": 0.06326190476190478,
+    "p_value": 0.938
+  },
+  "mcnemar_hit3_emb_vs_lex": {
+    "n": 100,
+    "a_only_correct": 0,
+    "b_only_correct": 13,
+    "discordant": 13,
+    "method": "exact_binomial",
+    "statistic": 0.0,
+    "p_value": 0.000244140625
+  }
+}
