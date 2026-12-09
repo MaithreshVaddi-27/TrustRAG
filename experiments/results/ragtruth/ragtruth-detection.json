@@ -1,0 +1,43 @@
+{
+  "dataset": "RAGTruth",
+  "design": "threshold tuned on first 1500 train responses, frozen, applied to full test split (2700)",
+  "note": "sentence-level detector proxies (EMB max-cosine, two-stage CE relevance). NOT TrustRAG NLI/T-Full, NOT generation.",
+  "train_n_sentences": 8863,
+  "test_n_sentences": 19999,
+  "methods": {
+    "EMB": {
+      "threshold": 0.6127208733558654,
+      "precision": 0.06970702045328911,
+      "recall": 0.7501487209994051,
+      "f1": 0.127560568509433,
+      "tp": 1261,
+      "fp": 16829,
+      "fn": 420,
+      "tn": 1489,
+      "n": 19999,
+      "pos_rate": 0.0840542027101355,
+      "auroc": 0.29360288937346485
+    },
+    "EMB+RERANK(top5)": {
+      "threshold": -5.655354995727539,
+      "precision": 0.06468811089390439,
+      "recall": 0.6496133254015467,
+      "f1": 0.11765973494235536,
+      "tp": 1092,
+      "fp": 15789,
+      "fn": 589,
+      "tn": 2529,
+      "n": 19999,
+      "pos_rate": 0.0840542027101355,
+      "auroc": 0.2910247177256271
+    }
+  },
+  "recall_conflict_at_emb_threshold": {
+    "n_sentences": 607,
+    "recall": 0.6342668863261944
+  },
+  "recall_baseless_at_emb_threshold": {
+    "n_sentences": 1111,
+    "recall": 0.8091809180918091
+  }
+}
