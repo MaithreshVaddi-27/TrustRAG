@@ -2,7 +2,7 @@
 
 - **Target Claim Scope:** Bounded evaluation of whether **claim-targeted verification with temporal & provenance constraints (`T-Full`)** improves factual precision, citation alignment, and obsolete/conflicting document detection over non-adaptive, reranked, single-pass NLI, Self-RAG, and CRAG baselines.
 - **Companion Plan:** [RESEARCH_GAP_AND_EVALUATION_PLAN.md](RESEARCH_GAP_AND_EVALUATION_PLAN.md)
-- **Status:** **1 / 6 Gates Complete** — Engineering prerequisites (`I-01`–`I-03` plus `I-04`–`I-14`) verified and committed; external benchmark evaluation & blind human annotation (Gates 2–6) remain for publication execution.
+- **Status:** **1 / 6 Gates Complete** — Engineering prerequisites (`I-01`–`I-03` plus `I-04`–`I-14`) verified and committed; Gate 4/5/6 offline tooling ([statistics.py](../../apps/api/tests/eval/statistics.py), [freeze_manifest.py](../../scripts/eval/freeze_manifest.py)) is implemented and unit-tested. External benchmark evaluation & blind human annotation (Gates 2–6) remain for publication execution.
 
 ---
 
