@@ -2,7 +2,7 @@ name: Security
 
 on:
   push:
-    branches: [main, ui-redesign]
+    branches: [main, ui-redesign, feature/trustrag-refined]
   pull_request:
     branches: [main, ui-redesign]
   # Weekly scan for new CVEs even without code changes

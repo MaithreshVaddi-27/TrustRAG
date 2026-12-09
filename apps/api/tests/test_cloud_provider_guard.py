@@ -55,7 +55,7 @@ async def test_configuration_error_is_not_converted_to_abstention(monkeypatch) -
 def test_cloud_probe_finishes_before_the_client_timeout() -> None:
     from app.llm.providers.cloud_probe import CLOUD_PROBE_TIMEOUT_SECONDS
 
-    # apps/web/src/lib/api.js aborts requests after 10 s.
+    # apps/web/src/lib/httpClient.js aborts requests after 10 s.
     assert CLOUD_PROBE_TIMEOUT_SECONDS <= 5.0
 
 

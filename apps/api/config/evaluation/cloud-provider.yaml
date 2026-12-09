@@ -2,6 +2,6 @@
 # Use only with explicit consent to send evaluation prompts off-box.
 profile: cloud-provider
 provider: gemini
-model: gemini-3.5-flash
+model: gemini-4-hydrogen
 max_tokens: 256
 temperature: 0

@@ -1,6 +1,6 @@
 # TRUSTRAG — Deployment Runbook
 
-> **Staging reference only.** See [production readiness](../engineering/production-readiness.md) before serving real traffic. Analysis dispatch and live SSE delivery are process-local. Startup cleanup can mark work owned by another active process as failed. Use one active API process per staging database, stop admission and drain in-flight work before shutdown, and verify that old and new revisions do not overlap. A one-replica setting alone does not guarantee either non-overlap or recovery of accepted work.
+> **Staging reference only.** See [project health report](../research-readiness/FINAL_PROJECT_HEALTH_REPORT.md) before serving real traffic. Analysis dispatch and live SSE delivery are process-local. Startup cleanup can mark work owned by another active process as failed. Use one active API process per staging database, stop admission and drain in-flight work before shutdown, and verify that old and new revisions do not overlap. A one-replica setting alone does not guarantee either non-overlap or recovery of accepted work.
 
 > **Target Architecture**:
 > - **Frontend**: Cloudflare Pages (React 18 / Vite SPA)

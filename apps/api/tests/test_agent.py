@@ -1405,3 +1405,23 @@ async def test_concurrent_self_heal_runs_once_per_kb():
     assert upsert_calls == 1
     assert len(res1["chunks"]) == 1
     assert len(res2["chunks"]) == 1
+
+
+@patch("app.rag.agent.graph.add_trace_event", AsyncMock())
+@patch("app.rag.agent.graph.execute_claim_verification", AsyncMock(return_value=[]))
+@pytest.mark.asyncio
+async def test_verification_node_empty_claims_with_chunks_distinguishes_message():
+    state = {
+        "analysis_id": "64ee39d09c6292376e191983",
+        "answer": "Some non-refusal answer.",
+        "chunks": [{"text": "Evidence chunk"}],
+        "evidence_ids": [],
+        "verdict_status": "FAIL",
+        "claims": [],
+        "attempts": 0,
+    }
+
+    res = await verification_node(state)
+    assert res["verdict_status"] == "FAIL"
+    assert res["diagnosis_type"] == "RETRIEVAL_FAILURE"
+    assert "retrieved evidence was non-empty" in res["diagnosis_failures"][0]

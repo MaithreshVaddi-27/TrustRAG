@@ -50,7 +50,7 @@ nothing restarted).**
 | 1 | **MLX** | **`mlx-community/Llama-3.2-3B-Instruct-4bit`** | **0.9259 (25/27)** | **0.5000 (3/6)** | 0.963 | 0.25 | 0.7944 | 7461 | 3 | 2 | **YES** | `evals/mlx/llama-3.2-3b-instruct-4bit.json` |
 | 2 | llama.cpp | `LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M` (`LFM2.5-1.2B-Instruct`) | 0.7778 (21/27) | 0.1667 (1/6) | 0.963 | 0.25 | 0.9444 | 5016 | 5 | 6 | yes | `evals/llama-cpp/lfm2.5-1.2b-instruct.json` |
 | 3 | MLX | `mlx-community/Llama-3.2-1B-Instruct-4bit` | 0.6296 (17/27) | 0.3333 (2/6) | 0.963 | 0.25 | 0.9444 | 17009 | 4 | 10 | yes | `evals/mlx/llama-3.2-1b-instruct-4bit.json` |
-| 4 | Ollama | `gemma3:1b` (`models.yaml` default) | 0.5926 (16/27) | 0.6667 (4/6) | 0.963 | 0.25 | 0.9167 | 15508 | 2 | 11 | yes | `evals/ollama/gemma3-1b.json` (+ `ollama/gemma3-1b.default-models-yaml.json` baseline) |
+| 4 | Ollama | `gemma3:1b` (`models.yaml` default) | 0.5926 (16/27) | 0.6667 (4/6) | 0.963 | 0.25 | 0.9167 | 15508 | 2 | 11 | yes | `evals/ollama/gemma3-1b.json` |
 | — | Ollama | `qwen3:1.7b` (forced gen+verifier) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 2 | 6 | 27 | **NO — `http_422`, `n_evidence=0`, ~2 ms every probe** | `evals/ollama/qwen3-1.7b.json` |
 
 **Per-artifact = "every evaluation saved separately."** The shipped `label`/
@@ -212,6 +212,5 @@ performed by this doc**; no parallel provider runs; **not** every cached model
 was measured (interrupted + stopped); **not** claiming production-readiness,
 real-document RAG quality, variance/significance, or top-3 beyond **measured**;
 `qwen3` **not rankable**; **all servers stopped**. Real `gemma3:1b` default
-**unchanged**. See `docs/engineering/validation-report.md`,
-`PERFORMANCE_REPORT.md`, `PROJECT_AUDIT.md`, `SECURITY_AUDIT.md`, prior
-`e7dc166` + commits `bd6bbfb`,`147685d`,`87689b0`.
+**unchanged**. See [`backend-changelog-and-recommendations.md`](backend-changelog-and-recommendations.md)
+and [`../research-readiness/PROVIDER_COMPARISON_REPORT.md`](../research-readiness/PROVIDER_COMPARISON_REPORT.md).

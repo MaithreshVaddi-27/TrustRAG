@@ -183,7 +183,11 @@ async def verification_node(state: AgentState) -> AgentState:
         state["verdict_status"] = "FAIL"
         state["reliability_score"] = 0.0
         state["diagnosis_type"] = "RETRIEVAL_FAILURE"
-        state["diagnosis_failures"] = ["No claims extracted for verification"]
+        state["diagnosis_failures"] = [
+            "No claims extracted from the generated answer (retrieved evidence was non-empty)"
+            if state.get("chunks")
+            else "No claims extracted for verification"
+        ]
         return state
 
     supported = sum(1 for c in claims if c["state"] == "SUPPORTED")

@@ -72,4 +72,4 @@ The benchmark harnesses (`scripts/bench/bench_api.py`, `scripts/bench/bench_pipe
 (`scripts/verify/validate_integration.py`, `scripts/verify/validate_resilience.py`) stay
 one level up: they measure **latency, retrieval quality and behaviour**, not
 answer correctness. The results of both kinds live in
-`docs/backend/`.
+`docs/engineering/benchmark-results/` and `docs/engineering/evals/`.

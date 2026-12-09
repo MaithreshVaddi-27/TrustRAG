@@ -78,7 +78,7 @@ class AnalysisCreate(BaseModel):
             "mlx": set(_local_llm_mod.get_discovered_llms("mlx")),
             # Cloud allowlists live in models.yaml (single source of truth) —
             # never hardcode model IDs here, or the next model release 422s
-            # again (cf. gemini-3.8-flash).
+            # again.
             "gemini": set(cfg.supported_gemini_models),
         }
         operator_llm_overrides = {

@@ -325,7 +325,7 @@ half — support is the overlap; everything outside it is unsupported. Flat line
 accent, drawn from the same palette as the interface.
 
 - Master: `assets/brand/trustrag-symbol.svg` · usage board: `assets/brand/brand-board.png` · docs: `assets/brand/README.md`
-- Rendered in the app by `src/components/common/TrustRagLogo.jsx` (`TrustRagEmblem`)
+- Rendered in the app by `src/components/shared/TrustRagLogo.jsx` (`TrustRagEmblem`)
 - Web/app icons: `public/icons/`, wired through `index.html` and `public/manifest.json`
 
 Rules: clear space = the crimson point's diameter; minimum 20 px for the mark, 16 px for the

@@ -11,7 +11,7 @@
  * Auth is minted once in setup() and shared across VUs to stay well under the
  * per-IP auth rate ceiling.
  *
- * NOTE (verified live, see docs/engineering/PERFORMANCE_REPORT.md §3): a GLOBAL
+ * NOTE (verified live, see docs/engineering/backend-changelog-and-recommendations.md): a GLOBAL
  * rate limiter can still return HTTP 429 on protected routes (e.g.
  * /knowledge-bases, /auth/register) under synthetic 10-VU flooding, and 429 on
  * /auth/register on repeated runs. This gate does NOT hide 429s (thresholds

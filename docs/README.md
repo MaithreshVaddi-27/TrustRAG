@@ -67,9 +67,10 @@ docs/
 ├── engineering/
 │   ├── backend-changelog-and-recommendations.md  # Living engineering log
 │   ├── benchmark-results/*.json       # Frozen benchmark / quality / accuracy snapshots
-│   └── ...                            # Audits, second-pass reports, model comparison
+│   ├── evals/                         # Frozen provider evaluation snapshots
+│   └── rag-model-comparison.md        # Local model comparison notes
 ├── research/                          # Audits, evaluation, planning, publication (see research/README.md)
-└── research-readiness/                # Restructuring plan, execution report, structure map, project audit, stale-reference/deep-clean/remediation reports and the per-provider model benchmark
+└── research-readiness/                # Restructuring records, final re-audit, provider & health reports
 ```
 
 ---
@@ -96,7 +97,7 @@ docs/
 - [**Backend Changelog & Recommendations**](engineering/backend-changelog-and-recommendations.md)
   — the living engineering log: findings, measured before/after, accepted
   degradations, refinements and open decisions.
-- **Benchmark artifacts** (`backend/*.json`) — frozen API latency, retrieval
+- **Benchmark artifacts** (`engineering/benchmark-results/*.json`) — frozen API latency, retrieval
   quality, RAG accuracy, resilience and integration snapshots cited by the log.
 
 ### Architecture
@@ -149,8 +150,8 @@ docs/
 Measured on `feature/trustrag-refined`; full numbers and method are in the
 [backend living log](engineering/backend-changelog-and-recommendations.md).
 
-- **Backend tests**: 918 passed. Coverage 81.56 % (gate 78 %).
-- **Frontend**: 108 Vitest tests across 23 files, ESLint clean, Vite build green.
+- **Backend tests**: 992 passed. Coverage 82.56 % (gate 78 %).
+- **Frontend**: 112 Vitest tests across 24 files, ESLint clean, Vite build green.
 - **UI**: Lighthouse desktop and mobile 100 / 100 / 100 / 100 on the landing
   page; no console errors, no overflow, no idle animations; reduced motion
   resolves to static states.
