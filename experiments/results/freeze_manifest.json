@@ -1,0 +1,52 @@
+{
+  "manifest_version": "1.0",
+  "generated_at": "2026-12-09T07:58:56.396942+00:00",
+  "git": {
+    "commit": "c39bfb09c90d08b184ceb538bb0619483cfc93bb",
+    "branch": "feature/trustrag-refined",
+    "dirty": true
+  },
+  "environment": {
+    "python_version": "3.11.15",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64"
+  },
+  "configs": {
+    "models_yaml": {
+      "path": "apps/api/config/models.yaml",
+      "present": true,
+      "sha256": "b73bd667987aa3cfc3f2ddd0c3d8f9365ab41a7411eb871ff3c3b21fb6c2cfd7",
+      "bytes": 20820
+    },
+    "ports_yaml": {
+      "path": "config/ports.yaml",
+      "present": true,
+      "sha256": "0ded2035c4ef024ff6d702a31ee0a2ae321c37a759bd6ee69c7a362d78b926f7",
+      "bytes": 2170
+    },
+    "summary": {
+      "config_version": "1.30",
+      "llm_provider": "auto",
+      "llm_temperature": 0.0,
+      "llm_top_p": 0.9,
+      "llm_max_output_tokens": 512,
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "embedding_dimensionality": 384,
+      "embedding_version": "1"
+    }
+  },
+  "onnx_weights": [
+    {
+      "path": "apps/api/.model_cache/bge-small-en-v1.5.onnx",
+      "present": true,
+      "sha256": "a28850e98bb6b080240244aa19e1b8ffd003f8aff6fb16653b68f1887dead844",
+      "bytes": 134507602
+    },
+    {
+      "path": "apps/api/.model_cache/reranker-ms-marco-MiniLM-L-6-v2_int8.onnx",
+      "present": true,
+      "sha256": "8b0fe5bc3c5ddc752524552d8e081baa7726e389b1d23396e56ad31d69b88d52",
+      "bytes": 90964641
+    }
+  ]
+}

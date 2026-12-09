@@ -10,11 +10,16 @@ scripts, results JSON, and this README are the durable record.
 ```text
 experiments/
   data/        raw downloads (gitignored): ragtruth/ rgb/ halueval/ ragbench/ timeqa/ alce/ freshqa/ auxiliary/
-  scripts/     download_datasets.py (sampled rows), run_experiments.py (all analyses + experiments)
+  scripts/     download_datasets.py (sampled rows); one script per dataset:
+               rgb_retrieval.py · halueval_discrimination.py · ragtruth_detection.py ·
+               ragbench_support.py · dataset_analysis.py · _common.py (shared ONNX/stats helpers)
   results/     raw result JSON/CSV/JSONL produced by the scripts — never hand-edited
 ```
 
-Run: `apps/api/.venv/bin/python experiments/scripts/run_experiments.py [--only rgb|halueval|ragtruth|ragbench|analyze]`
+Run (per dataset): `apps/api/.venv/bin/python experiments/scripts/<dataset_script>.py`
+(e.g. `ragtruth_detection.py`, `rgb_retrieval.py --only fact`). Scripts share `_common.py` (same
+scoring math as the original monolith `run_experiments.py`, split 2026-12-09; RAGTruth/RAGBench
+sentence scoring is batched in bulk ONNX calls — identical per-text math, far fewer calls).
 Models reused as-is from TrustRAG's own engines: `BAAI/bge-small-en-v1.5` ONNX (384-d) and
 `cross-encoder/ms-marco-MiniLM-L-6-v2` int8 ONNX. No generator LLM, no NLI weights, no live stack were available
 (all localhost provider ports refused connections), so **no generation, Self-RAG, CRAG, or T-Full results exist**.

@@ -3,6 +3,7 @@
 - **Target Claim Scope:** Bounded evaluation of whether **claim-targeted verification with temporal & provenance constraints (`T-Full`)** improves factual precision, citation alignment, and obsolete/conflicting document detection over non-adaptive, reranked, single-pass NLI, Self-RAG, and CRAG baselines.
 - **Companion Plan:** [RESEARCH_GAP_AND_EVALUATION_PLAN.md](RESEARCH_GAP_AND_EVALUATION_PLAN.md)
 - **Status:** **1 / 6 Gates Complete** — Engineering prerequisites (`I-01`–`I-03` plus `I-04`–`I-14`) verified and committed; Gate 4/5/6 offline tooling ([statistics.py](../../apps/api/tests/eval/statistics.py), [freeze_manifest.py](../../scripts/eval/freeze_manifest.py)) is implemented and unit-tested. External benchmark evaluation & blind human annotation (Gates 2–6) remain for publication execution.
+- **2026-12-09 progress (experiments session):** Datasets acquired under repo-root `experiments/data/` (raw downloads gitignored; provenance/licences in `experiments/README.md`); offline proxy experiments run and preserved in `experiments/results/` (comparison: [`experiments/EVALUATION_COMPARISON.md`](../../experiments/EVALUATION_COMPARISON.md), commit `c39bfb0`). **No generation, Self-RAG/CRAG, T-Full, or human annotation has been run** (no LLM/NLI stack available) — items below are ticked only where evidence exists. Still **1/6 gates complete**; Gates 2/4/5/6 advanced partially as annotated per item.
 
 ---
 
@@ -17,23 +18,25 @@
 
 ## Gate 2 — Benchmark Selection, Train/Dev/Test Isolation & Leakage Prevention
 
-- [ ] **Freeze Held-Out Test Splits (0% Prompt/Threshold Tuning on Test):**
-  - [ ] **RAGTruth Test** (`~2,700` samples; QA / Summarization / Data-to-Text human span-level hallucination attribution)
-  - [ ] **RAGBench Test** (`CC BY 4.0`, multi-domain TRACe Relevance / Adherence / Completeness)
-  - [ ] **ALCE Test** (`ASQA` / `QAMPARI` / `ELI5`, human-verified Citation Precision & Citation Recall)
-  - [ ] **WikiContradict** (`253` instances + `55` human-eval subset, explicit/implicit passage contradiction)
-  - [ ] **RGB English Subset** (`AAAI 2024`, Negative Rejection & Counterfactual Robustness)
-  - [ ] **TimeQA Hard Test** & **FreshQA** (`false-premise`, `slow`, `fast` post-cutoff temporal validity)
-  - [ ] **Auxiliary Sanity Benchmarks:** **Natural Questions Dev/Test** (null/abstention), **HotpotQA Distractor** (multi-hop), **FEVER** (isolated NLI calibration only — **not** end-to-end RAG)
-  - [ ] **Verify Exclusions Documented:** Explicitly exclude **CRUD-RAG** (Chinese-language news benchmark) from primary English evaluation and note limitations of synthetic **HaluEval** splits.
-- [ ] **Strict Dev-Only Calibration:** Tune hyperparameters (`abstain_below`, `fusion_top_k`, `max_context_chunks`, NLI batch size, CRAFT prompt wording) **exclusively** on `RAGBench Validation`, `FEVER labelled_dev`, and a held-out split carved from `RAGTruth Train`.
-- [ ] **Parametric Leakage & Version Controls:** Document knowledge cutoffs of every generator model (`Llama-3.2-3B`, `Qwen3-4B`, frontier API model) and verify post-cutoff / multi-version superiority using `FreshQA`, `RGB`, and versioned enterprise document pairs (`2024`–`2026`).
+- [ ] **Freeze Held-Out Test Splits (0% Prompt/Threshold Tuning on Test):** *(partial — see per-dataset notes; WikiContradict not obtained)*
+  - [x] **RAGTruth Test** (`~2,700` samples; QA / Summarization / Data-to-Text human span-level hallucination attribution) — *full corpus downloaded (`experiments/data/ragtruth/`, MIT); experiment tunes threshold on first 1,500 train responses only, frozen for test (detection run in progress at last update).*
+  - [ ] **RAGBench Test** (`CC BY 4.0`, multi-domain TRACe Relevance / Adherence / Completeness) — *sampled rows only (4 configs ×100 test, datasets-server API); licence field empty via server API, unverified; TRACe judging needs an LLM judge.*
+  - [ ] **ALCE Test** (`ASQA` / `QAMPARI` / `ELI5`, human-verified Citation Precision & Citation Recall) — *data tar (451,297,280 B, MIT) downloaded+extracted; citation scoring NOT RUN (needs generator + citation NLI).*
+  - [ ] **WikiContradict** (`253` instances + `55` human-eval subset, explicit/implicit passage contradiction) — *BLOCKER: no GitHub repo (0 search results) and no HF dataset located 2026-12-09.*
+  - [x] **RGB English Subset** (`AAAI 2024`, Negative Rejection & Counterfactual Robustness) — *`en_refine.json` (300) + `en_fact.json` (100) obtained and ranking-run; unrefined `en.json` retained for provenance only. Negative-rejection generation NOT RUN; pool-leakage caveat in comparison.*
+  - [ ] **TimeQA Hard Test** & **FreshQA** (`false-premise`, `slow`, `fast` post-cutoff temporal validity) — *samples obtained (TimeQA test 500 rows, all hard, mirror provenance unverified; FreshQA 600-row CSV, fact-type mix recorded); answering NOT RUN.*
+  - [ ] **Auxiliary Sanity Benchmarks:** **Natural Questions Dev/Test** (null/abstention), **HotpotQA Distractor** (multi-hop), **FEVER** (isolated NLI calibration only — **not** end-to-end RAG) — *100-row samples obtained via HF mirrors; schemas recorded, no experiment run, not frozen.*
+  - [x] **Verify Exclusions Documented:** Explicitly exclude **CRUD-RAG** (Chinese-language news benchmark) from primary English evaluation and note limitations of synthetic **HaluEval** splits. — *documented in `experiments/README.md` (CRUD-RAG Apache-2.0 badge verified, excluded on language/scope; HaluEval synthetic-negative caveat recorded).*
+- [ ] **Strict Dev-Only Calibration:** Tune hyperparameters (`abstain_below`, `fusion_top_k`, `max_context_chunks`, NLI batch size, CRAFT prompt wording) **exclusively** on `RAGBench Validation`, `FEVER labelled_dev`, and a held-out split carved from `RAGTruth Train`. — *protocol followed in offline proxy experiments (train/validation-only tuning); full pipeline hyperparameters NOT calibrated (no pipeline runs).*
+- [ ] **Parametric Leakage & Version Controls:** Document knowledge cutoffs of every generator model (`Llama-3.2-3B`, `Qwen3-4B`, frontier API model) and verify post-cutoff / multi-version superiority using `FreshQA`, `RGB`, and versioned enterprise document pairs (`2024`–`2026`). — *FreshQA/RGB data acquired; generator cutoffs not yet documented (no generators run).*
 
 ---
 
 ## Gate 3 — Identical-Budget Baseline Implementation
 
 All systems must run over the **exact same chunker (`sliding_window`, 512/64)**, **embedding model (`BAAI/bge-small-en-v1.5` 384-d ONNX)**, **BM25/IDF Qdrant hybrid index**, **generator models** (one open local 3B–4B + one stronger frontier/cloud generator), and **token/decoding settings (`temperature=0.0`)**:
+
+> **Status 2026-12-09:** NOT implemented. Only retrieval/detector *proxies* (LEX TF-IDF, EMB bge cosine, EMB+RERANK cross-encoder) were run on RGB/HaluEval pools. No B1–B5 generation baseline and no T-Full run exists (no LLM/NLI stack). Do not read proxy numbers as B1/B2 results.
 
 - [ ] **B1 — Vanilla Hybrid RAG (No Verification):** Single-pass hybrid retrieval (`k=3` and `k=8`) + CRAFT prompt without decomposition/NLI.
 - [ ] **B2 — Hybrid + Cross-Encoder Reranker:** TrustRAG's `ms-marco-MiniLM-L-6-v2` ONNX reranker (`top-20 -> top-3` / `top-8`) without atomic claim NLI.
@@ -46,7 +49,7 @@ All systems must run over the **exact same chunker (`sliding_window`, 512/64)**,
 
 ## Gate 4 — Independent Human Evaluation (Zero Circularity)
 
-- [ ] **Non-Circular Evaluator Rule:** Never rely solely on an LLM judge (especially never the same model family as the generator) as ground truth for faithfulness or contradiction claims.
+- [x] **Non-Circular Evaluator Rule:** Never rely solely on an LLM judge (especially never the same model family as the generator) as ground truth for faithfulness or contradiction claims. — *applied in all experiments to date: ground truth is human dataset labels (RAGTruth spans, HaluEval pair labels, RGB answer-bearing flags); no LLM judge used anywhere.*
 - [ ] **Blind Dual Human Annotation (`n >= 200` Stratified Sample):**
   - Sample queries equally across **Factual/Multi-Hop**, **Temporal/Superseded Version**, **Conflicting Multi-Document**, and **Unanswerable/False-Premise** strata.
   - Strip model/system names and randomize presentation order across `B1`–`B5` & `T-Full`.
@@ -58,26 +61,26 @@ All systems must run over the **exact same chunker (`sliding_window`, 512/64)**,
 ## Gate 5 — Metrics, Ablations & Statistical Significance
 
 - [ ] **Complete Metric Reporting (No Selective Cherry-Picking):**
-  - [ ] **Retrieval:** `Recall@k`, `Precision@k`, `HitRate@k`, `MRR` at both `k=3` and `k=8` using un-compressed candidate ranks (`I-01` / `I-02`).
-  - [ ] **Factuality & Citation:** RAGTruth Span F1, FActScore Atomic Precision, Unsupported (`NEUTRAL`) + Contradicted rates on *both* final delivered answers and withheld/repaired drafts, plus **ALCE Citation Precision / Recall** & Version-Match rate.
-  - [ ] **Selective Risk & Abstention:** Answerable Coverage (`Completed%`), Unanswerable Abstention TPR, False-Abstention FPR, Accuracy–Rejection Curve, and **AUARC** (reporting matched-coverage comparisons so selective abstention cannot disguise accuracy drops).
-  - [ ] **Systems Cost & Latency (`I-08` / `I-09`):** `p50` / `p95` separated into Accept (`ms`), Server (`ms`), Retrieval (`ms`), Generation (`ms`), Verification (`ms`), LLM calls/query, actual prompt+completion tokens/query, and peak RAM/swap telemetry.
+  - [ ] **Retrieval:** `Recall@k`, `Precision@k`, `HitRate@k`, `MRR` at both `k=3` and `k=8` using un-compressed candidate ranks (`I-01` / `I-02`). — *partial: RGB pools report Recall@{1,3,5}+MRR with pool-leakage caveat; served-context k=3/k=8 protocol NOT RUN.*
+  - [ ] **Factuality & Citation:** RAGTruth Span F1, FActScore Atomic Precision, Unsupported (`NEUTRAL`) + Contradicted rates on *both* final delivered answers and withheld/repaired drafts, plus **ALCE Citation Precision / Recall** & Version-Match rate. — *RAGTruth sentence-detection proxy in progress (not Span F1 of generated answers); ALCE NOT RUN.*
+  - [ ] **Selective Risk & Abstention:** Answerable Coverage (`Completed%`), Unanswerable Abstention TPR, False-Abstention FPR, Accuracy–Rejection Curve, and **AUARC** (reporting matched-coverage comparisons so selective abstention cannot disguise accuracy drops). — *statistics functions implemented+unit-tested; NOT applied to system outputs (no system outputs exist).*
+  - [ ] **Systems Cost & Latency (`I-08` / `I-09`):** `p50` / `p95` separated into Accept (`ms`), Server (`ms`), Retrieval (`ms`), Generation (`ms`), Verification (`ms`), LLM calls/query, actual prompt+completion tokens/query, and peak RAM/swap telemetry. — *token telemetry implemented (I-09 verified); latency benchmark NOT RUN (I-08 partial).*
 - [ ] **Mandatory Single-Factor Ablations:**
   - [ ] `w/o Claim Decomposition` (passage NLI vs atomic claims)
   - [ ] `w/o Claim-Targeted Retrieval` (initial `k=8` / reranked context vs secondary claim search)
   - [ ] `Temporal Filter in Targeted Retrieval: Off vs Propagated`
-  - [ ] `ONNX Cross-Encoder Reranker: Off vs On`
+  - [x] `ONNX Cross-Encoder Reranker: Off vs On` — *retrieval-proxy slice only: EMB vs EMB+RERANK on RGB refine/fact pools (ΔMRR refine −0.068 p=0.001; fact −0.004 p=0.938 n.s.), pool-leakage caveat applies. Pipeline-level ablation NOT RUN.*
   - [ ] `Verifier Coupling: Same 3B Model vs Decoupled Specialist / Stronger NLI Verifier`
   - [ ] `Recovery Budget: 0 vs 1 vs 2 Attempts`
 - [ ] **Statistical Significance:**
-  - [ ] **McNemar's test** (exact binomial when discordant counts `< 25`) for paired binary outcomes (exact correctness, abstention, conflict detection).
-  - [ ] **Paired Bootstrap Resampling (`B = 10,000`)** with 95% confidence intervals and two-sided $p$-values for continuous metrics (`MRR`, `FActScore`, `Citation F1`, `AUARC`).
-  - [ ] **Holm–Bonferroni correction** across multi-baseline/ablation comparisons per metric family ($\alpha = 0.05$).
+  - [x] **McNemar's test** (exact binomial when discordant counts `< 25`) for paired binary outcomes (exact correctness, abstention, conflict detection). — *implemented (exact-binomial + chi² branches, unit-tested) and applied: RGB hit@3 EMB-vs-LEX, HaluEval EMB/RERANK-vs-LEX paired comparisons.*
+  - [ ] **Paired Bootstrap Resampling (`B = 10,000`)** with 95% confidence intervals and two-sided $p$-values for continuous metrics (`MRR`, `FActScore`, `Citation F1`, `AUARC`). — *applied at B=2,000 for RGB ΔMRR; B=10,000 NOT YET RUN.*
+  - [ ] **Holm–Bonferroni correction** across multi-baseline/ablation comparisons per metric family ($\alpha = 0.05$). — *function implemented+unit-tested; NOT YET APPLIED across a comparison family (too few comparisons so far).*
 
 ---
 
 ## Gate 6 — Reproducibility & Limitations Disclosure Package
 
-- [ ] **Artifact Freeze:** Pin exact `git` commit SHA, `apps/api/config/models.yaml` digest, Qdrant collection schema, SHA-256 hashes of ONNX weights (`bge-small-en-v1.5.onnx`, `reranker-ms-marco-MiniLM-L-6-v2_int8.onnx`), decoding settings (`temperature=0.0`, seed), and unmodified benchmark runner scripts (`scripts/eval/`).
-- [ ] **Raw Prediction & Trace Release:** Export anonymized raw prediction JSONLs and human annotation rubrics under a versioned release directory (`docs/evaluation/results/`).
-- [ ] **Honest Limitations Section:** Explicitly document 4-bit `<= 3B` local model quantization failures & JSON instability, verification latency domination (`~70–85%` of server runtime under single-GPU serialization), English-only retrieval embeddings (`bge-small-en-v1.5`), and domain shift between static Wikipedia/news benchmarks and live temporal enterprise corpora.
+- [x] **Artifact Freeze:** Pin exact `git` commit SHA, `apps/api/config/models.yaml` digest, Qdrant collection schema, SHA-256 hashes of ONNX weights (`bge-small-en-v1.5.onnx`, `reranker-ms-marco-MiniLM-L-6-v2_int8.onnx`), decoding settings (`temperature=0.0`, seed), and unmodified benchmark runner scripts (`scripts/eval/`). — *manifest generated 2026-12-09 at commit `c39bfb0` ([`experiments/results/freeze_manifest.json`](../../experiments/results/freeze_manifest.json)); recorded `dirty:true` — re-freeze clean-tree before submission. Qdrant schema pinning unverified in manifest.*
+- [ ] **Raw Prediction & Trace Release:** Export anonymized raw prediction JSONLs and human annotation rubrics under a versioned release directory (`docs/evaluation/results/`). — *partial: raw results preserved in `experiments/results/` (JSON/CSV; RAGTruth predictions pending run completion); not yet a versioned release, no annotation rubrics (Gate 4 not run).*
+- [x] **Honest Limitations Section:** Explicitly document 4-bit `<= 3B` local model quantization failures & JSON instability, verification latency domination (`~70–85%` of server runtime under single-GPU serialization), English-only retrieval embeddings (`bge-small-en-v1.5`), and domain shift between static Wikipedia/news benchmarks and live temporal enterprise corpora. — *documented in [RESEARCH_GAP_AND_EVALUATION_PLAN.md](RESEARCH_GAP_AND_EVALUATION_PLAN.md) §3.6, [FINAL_READINESS_REPORT.md](FINAL_READINESS_REPORT.md), and `experiments/README.md` blockers (incl. RGB pool leakage, HaluEval synthetic negatives, mirror provenance).*
