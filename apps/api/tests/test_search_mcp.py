@@ -333,7 +333,7 @@ async def test_mcp_rejects_revoked_service_token():
     revoked_coll.find_one = AsyncMock(return_value={"_id": "revoked"})
 
     with (
-        patch("app.mcp.server.mongodb_mod._database", MagicMock()),
+        patch("app.mcp.server.mongodb_mod.client._database", MagicMock()),
         patch("app.mcp.server.get_collection", return_value=revoked_coll),
     ):
         with pytest.raises(AuthenticationError, match="revoked"):

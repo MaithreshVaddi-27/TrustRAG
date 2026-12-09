@@ -1,6 +1,6 @@
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Zap, Menu, Cpu, Layers, RefreshCw } from 'lucide-react'
-import { TrustRagEmblem } from '@/components/common/TrustRagLogo'
+import { TrustRagEmblem } from '@/components/shared/TrustRagLogo'
 import { shortModelId, providerShortLabel } from '@/lib/modelLabels'
 import { usePlaygroundEngine } from '@/hooks/usePlaygroundEngine'
 import { AccountMenu } from './AccountMenu'

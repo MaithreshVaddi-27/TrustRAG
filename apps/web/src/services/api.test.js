@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   delete: vi.fn(),
 }))
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/httpClient', () => ({
   default: {
     get: (...args) => mocks.get(...args),
     post: (...args) => mocks.post(...args),

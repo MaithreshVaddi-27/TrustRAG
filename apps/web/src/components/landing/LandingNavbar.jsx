@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
-import { TrustRagEmblem } from '@/components/common/TrustRagLogo'
+import { TrustRagEmblem } from '@/components/shared/TrustRagLogo'
 import { NAV_LINKS } from './data/nav'
 
 /**

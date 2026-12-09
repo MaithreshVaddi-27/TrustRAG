@@ -14,7 +14,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import api from '@/lib/api'
+import api from '@/lib/httpClient'
 
 const POLL_MS = 20_000
 const TIMEOUT_MS = 5_000

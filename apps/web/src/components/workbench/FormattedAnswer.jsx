@@ -7,7 +7,7 @@ import { isSafeHttpUrl } from '@/lib/url'
  * FormattedAnswer — renders the model's Markdown output as a document.
  *
  * The markdown arrives from a model, so the renderer owns the typography
- * entirely: the prose rules live in `styles/app/markdown.css` rather than
+ * entirely: the prose rules live in `styles/workspace/markdown.css` rather than
  * in utility classes repeated here. That keeps one reading measure for
  * every answer the product produces.
  */

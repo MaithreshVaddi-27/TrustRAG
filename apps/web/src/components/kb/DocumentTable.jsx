@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Upload, Check, AlertTriangle, FileText } from 'lucide-react'
-import AsyncState from '@/components/app/AsyncState'
+import AsyncState from '@/components/shared/AsyncState'
 import ConfirmDialog from '@/components/kb/ConfirmDialog'
 import DocumentRow from './DocumentRow'
 import { kbService } from '@/services/api'

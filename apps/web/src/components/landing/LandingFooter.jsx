@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { TrustRagEmblem } from '@/components/common/TrustRagLogo'
+import { TrustRagEmblem } from '@/components/shared/TrustRagLogo'
 import { FOOTER } from './data/footer'
 
 /**

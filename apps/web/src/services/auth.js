@@ -2,7 +2,7 @@
  * Auth service — API calls for the FastAPI /api/v1/auth/* routes.
  */
 
-import api from '@/lib/api'
+import api from '@/lib/httpClient'
 import { authStore } from '@/store/authStore'
 
 export const authService = {

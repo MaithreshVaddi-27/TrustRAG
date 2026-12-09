@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
-import { TrustRagEmblem } from '@/components/common/TrustRagLogo'
+import { TrustRagEmblem } from '@/components/shared/TrustRagLogo'
 import VerificationSeal from '@/components/landing/VerificationSeal'
 
 /**

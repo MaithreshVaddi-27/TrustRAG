@@ -24,7 +24,7 @@ import asyncio
 
 import pytest
 
-import app.persistence.mongodb as mongodb_mod
+import app.persistence.mongodb.client as mongodb_mod
 from app.security.exceptions import DatabaseError
 
 # Every one of these is permanently unusable, so no amount of retrying helps.

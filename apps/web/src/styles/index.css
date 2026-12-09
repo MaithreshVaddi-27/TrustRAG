@@ -22,11 +22,11 @@
 @import './base.css';
 @import './utilities.css';
 @import './components/index.css';
-@import './app/shell.css';
-@import './app/auth.css';
-@import './app/surfaces.css';
-@import './app/layers.css';
-@import './app/markdown.css';
+@import './workspace/shell.css';
+@import './workspace/auth.css';
+@import './workspace/surfaces.css';
+@import './workspace/layers.css';
+@import './workspace/markdown.css';
 
 @tailwind base;
 @tailwind components;

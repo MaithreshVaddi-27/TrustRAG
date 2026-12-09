@@ -68,7 +68,8 @@ docs/
 │   ├── backend-changelog-and-recommendations.md  # Living engineering log
 │   ├── benchmark-results/*.json       # Frozen benchmark / quality / accuracy snapshots
 │   └── ...                            # Audits, second-pass reports, model comparison
-└── research/                          # Audits, evaluation, planning, publication (see research/README.md)
+├── research/                          # Audits, evaluation, planning, publication (see research/README.md)
+└── research-readiness/                # Restructuring plan, execution report and structure map
 ```
 
 ---

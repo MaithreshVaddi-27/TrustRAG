@@ -4,7 +4,7 @@
  * Uses standardized response handling with retry logic.
  */
 
-import api from '@/lib/api'
+import api from '@/lib/httpClient'
 import { withRetryAndResponse } from '@/lib/apiResponse'
 
 // ─── Helper: unwrap standardized response or throw ────────────────────────────

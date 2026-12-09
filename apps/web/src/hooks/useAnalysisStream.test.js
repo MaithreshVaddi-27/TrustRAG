@@ -1,13 +1,13 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { analysisService } from '@/services/api'
-import { openAnalysisStream } from '@/lib/api'
+import { openAnalysisStream } from '@/lib/httpClient'
 import { useAnalysisStream } from './useAnalysisStream'
 
 vi.mock('@/services/api', () => ({
   analysisService: { create: vi.fn(), get: vi.fn(), detail: vi.fn(), trace: vi.fn() },
 }))
-vi.mock('@/lib/api', () => ({ openAnalysisStream: vi.fn() }))
+vi.mock('@/lib/httpClient', () => ({ openAnalysisStream: vi.fn() }))
 
 const params = { kbId: 'kb', query: 'What is the policy?' }
 

@@ -1,6 +1,6 @@
 import { useRef, useCallback } from 'react'
 import { analysisService } from '@/services/api'
-import { openAnalysisStream } from '@/lib/api'
+import { openAnalysisStream } from '@/lib/httpClient'
 
 const TERMINAL_STATUSES = new Set(['completed', 'abstained', 'failed', 'outage'])
 const POLL_INTERVAL_MS = 2000

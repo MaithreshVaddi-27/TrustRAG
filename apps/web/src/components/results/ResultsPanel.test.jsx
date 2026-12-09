@@ -2,9 +2,9 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { ResultsPanel } from './ResultsPanel'
-import api from '@/lib/api'
+import api from '@/lib/httpClient'
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/httpClient', () => ({
   default: { get: vi.fn() },
 }))
 

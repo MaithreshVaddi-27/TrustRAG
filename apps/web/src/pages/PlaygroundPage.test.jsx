@@ -3,10 +3,10 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { analysisService, kbService } from '@/services/api'
-import { openAnalysisStream } from '@/lib/api'
+import { openAnalysisStream } from '@/lib/httpClient'
 import PlaygroundPage from './PlaygroundPage'
 
-vi.mock('@/lib/api', async (importOriginal) => ({
+vi.mock('@/lib/httpClient', async (importOriginal) => ({
   ...await importOriginal(),
   openAnalysisStream: vi.fn(),
 }))

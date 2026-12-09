@@ -151,7 +151,7 @@ async def test_execute_claim_verification(
     mock_db.__getitem__ = MagicMock(return_value=mock_collection)
 
     with (
-        patch.object(mongodb, "_database", mock_db),
+        patch.object(mongodb.client, "_database", mock_db),
         patch("app.persistence.mongodb.get_collection", return_value=mock_collection),
     ):
         chunks = [{"text": "segment 1"}]
@@ -197,7 +197,7 @@ async def test_neutral_batch_verdict_stays_neutral_without_targeted_retrieval(
     mock_db.__getitem__ = MagicMock(return_value=mock_collection)
 
     with (
-        patch.object(mongodb, "_database", mock_db),
+        patch.object(mongodb.client, "_database", mock_db),
         patch("app.persistence.mongodb.get_collection", return_value=mock_collection),
     ):
         claims = await execute_claim_verification(
@@ -267,7 +267,7 @@ async def test_partial_fused_output_falls_back_to_full_decomposition(
         patch("app.rag.verification.verifier._is_small", return_value=False),
         patch("app.config.get_model_config", return_value=cfg),
         patch("app.rag.verification.pipeline.nli.get_verification_model"),
-        patch.object(mongodb, "_database", mock_db),
+        patch.object(mongodb.client, "_database", mock_db),
         patch("app.persistence.mongodb.get_collection", return_value=mock_collection),
     ):
         # Ensure the fused path is eligible (non-small, non-reasoning model).
@@ -341,7 +341,7 @@ async def test_execute_claim_verification_maps_sorted_segments_to_original_evide
     mock_db.__getitem__ = MagicMock(return_value=mock_collection)
 
     with (
-        patch.object(mongodb, "_database", mock_db),
+        patch.object(mongodb.client, "_database", mock_db),
         patch("app.persistence.mongodb.get_collection", return_value=mock_collection),
     ):
         claims = await execute_claim_verification(
@@ -385,7 +385,7 @@ async def test_batch_verification_retried_once_before_individual_fallback(
     mock_db.__getitem__ = MagicMock(return_value=mock_collection)
 
     with (
-        patch.object(mongodb, "_database", mock_db),
+        patch.object(mongodb.client, "_database", mock_db),
         patch("app.persistence.mongodb.get_collection", return_value=mock_collection),
     ):
         claims = await execute_claim_verification(
@@ -446,7 +446,7 @@ async def test_individual_nli_fallback_is_capped(
     mock_db.__getitem__ = MagicMock(return_value=mock_collection)
 
     with (
-        patch.object(mongodb, "_database", mock_db),
+        patch.object(mongodb.client, "_database", mock_db),
         patch("app.persistence.mongodb.get_collection", return_value=mock_collection),
     ):
         claims = await execute_claim_verification(
@@ -647,7 +647,7 @@ async def test_total_batch_failure_recovers_via_individual_calls(
     mock_db.__getitem__ = MagicMock(return_value=mock_collection)
 
     with (
-        patch.object(mongodb, "_database", mock_db),
+        patch.object(mongodb.client, "_database", mock_db),
         patch("app.persistence.mongodb.get_collection", return_value=mock_collection),
     ):
         claims = await execute_claim_verification(
@@ -700,7 +700,7 @@ async def test_empty_structured_decomposition_falls_back_to_sentences(
         mock_db.__getitem__ = MagicMock(return_value=mock_collection)
 
         with (
-            patch.object(mongodb, "_database", mock_db),
+            patch.object(mongodb.client, "_database", mock_db),
             patch("app.persistence.mongodb.get_collection", return_value=mock_collection),
         ):
             claims = await execute_claim_verification(
@@ -735,7 +735,7 @@ async def test_empty_decomposition_of_refusal_stays_empty(
     mock_db.__getitem__ = MagicMock(return_value=mock_collection)
 
     with (
-        patch.object(mongodb, "_database", mock_db),
+        patch.object(mongodb.client, "_database", mock_db),
         patch("app.persistence.mongodb.get_collection", return_value=mock_collection),
     ):
         claims = await execute_claim_verification(
@@ -911,7 +911,7 @@ async def test_fused_path_skips_two_step_calls(
     mock_db.__getitem__ = MagicMock(return_value=mock_collection)
 
     with (
-        patch.object(mongodb, "_database", mock_db),
+        patch.object(mongodb.client, "_database", mock_db),
         patch("app.persistence.mongodb.get_collection", return_value=mock_collection),
         patch(
             "app.rag.verification.verifier.decompose_answer_to_claims",
@@ -1000,7 +1000,7 @@ async def test_fused_failure_falls_back_to_two_step(
     mock_db.__getitem__ = MagicMock(return_value=mock_collection)
 
     with (
-        patch.object(mongodb, "_database", mock_db),
+        patch.object(mongodb.client, "_database", mock_db),
         patch("app.persistence.mongodb.get_collection", return_value=mock_collection),
     ):
         claims = await execute_claim_verification(
@@ -1079,7 +1079,7 @@ async def test_fused_kill_switch_restores_two_step(
     mock_db.__getitem__ = MagicMock(return_value=mock_collection)
 
     with (
-        patch.object(mongodb, "_database", mock_db),
+        patch.object(mongodb.client, "_database", mock_db),
         patch("app.persistence.mongodb.get_collection", return_value=mock_collection),
     ):
         claims = await execute_claim_verification(
@@ -1128,7 +1128,7 @@ async def test_fused_meta_claims_filtered(
     mock_db.__getitem__ = MagicMock(return_value=mock_collection)
 
     with (
-        patch.object(mongodb, "_database", mock_db),
+        patch.object(mongodb.client, "_database", mock_db),
         patch("app.persistence.mongodb.get_collection", return_value=mock_collection),
     ):
         claims = await execute_claim_verification(

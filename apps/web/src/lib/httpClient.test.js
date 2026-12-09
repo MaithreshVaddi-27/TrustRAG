@@ -7,7 +7,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { openAnalysisStream } from '@/lib/api'
+import { openAnalysisStream } from '@/lib/httpClient'
 import { authStore } from '@/store/authStore'
 
 const mocks = vi.hoisted(() => ({

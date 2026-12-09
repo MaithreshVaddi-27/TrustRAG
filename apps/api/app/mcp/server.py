@@ -215,7 +215,7 @@ async def _check_service_token_not_revoked(
     """Reject revoked service tokens when MongoDB is active."""
     if _internal:
         return
-    if mongodb_mod._database is None:
+    if not mongodb_mod.is_connected():
         return
     revoked = await get_collection(Collections.REVOKED_TOKENS).find_one({"_id": jti_key(payload)})
     if revoked:

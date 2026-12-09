@@ -9,9 +9,9 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import AppLayout from '@/layouts/AppLayout'
-import PageHeader from '@/components/common/PageHeader'
-import AsyncState from '@/components/app/AsyncState'
-import ExplainerList from '@/components/app/ExplainerList'
+import PageHeader from '@/components/shared/PageHeader'
+import AsyncState from '@/components/shared/AsyncState'
+import ExplainerList from '@/components/shared/ExplainerList'
 import { conflictService } from '@/services/api'
 
 const CONFLICT_KINDS = [
