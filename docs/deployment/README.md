@@ -165,7 +165,7 @@ Follow these steps only if you select Gemini. The default stack uses local MLX o
 1. Go to [Google AI Studio](https://aistudio.google.com/app/apikey)
 2. Create an API key (free tier available)
 3. Set `GEMINI_API_KEY` in `.env`
-4. Verify the configured model ID (`gemini-3.5-flash-lite` by default in `apps/api/config/models.yaml`) is available for your API key
+4. Verify the configured model ID (`gemini-4-hydrogen` by default in `apps/api/config/models.yaml`) is available for your API key
 
 > **Model ID verification:** Run `python -c "from app.llm.model_registry import get_llm; print(get_llm())"` after setting up credentials.
 
@@ -396,7 +396,7 @@ Knowledge bases indexed with a retired embedding model must be re-uploaded.
 ### Gemini API errors (only when a Gemini provider/model is selected)
 
 - Verify `GEMINI_API_KEY` is set
-- Verify the configured Gemini model ID (default `gemini-3.5-flash-lite`) is available in your region/plan at [AI Studio](https://aistudio.google.com)
+- Verify the configured Gemini model ID (default `gemini-4-hydrogen`) is available in your region/plan at [AI Studio](https://aistudio.google.com)
 - Check rate limits (Gemini free tier: 15 RPM, 1M tokens/day)
 
 ### CORS errors in browser

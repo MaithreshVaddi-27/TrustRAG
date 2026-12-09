@@ -156,6 +156,8 @@ Docker Compose connects to host MongoDB; Atlas remains supported via
 
 **Action required:** Verify the exact model ID at [Google AI Studio](https://aistudio.google.com/app/apikey) before deployment and update `models.yaml` if needed.
 
+**Amendment 2026-12-09:** the Gemini default is now `gemini-4-hydrogen`, the only Gemini 4 text model on the free tier (Carbon, Neon and Argon are paid; Argon is deprecated). The allowlist lives in `apps/api/config/models.yaml`.
+
 ---
 
 ## D-12: Google Gemini 384d MRL Embeddings & PyTorch Decoupling (Supersedes D-10)

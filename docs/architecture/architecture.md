@@ -72,7 +72,7 @@ FastAPI (Python 3.11+, Default Port 8000)
             │       BAAI/bge-small-en-v1.5 (384d local embeddings, ONNX Runtime — torch-free, sole embedding engine)
          │
          ├─── Cloud Engine, LLM-only (Optional, `cloud` extra):
-          │       Google Gemini: gemini-3.5-flash-lite default (embeddings: local BGE)
+          │       Google Gemini: gemini-4-hydrogen default (embeddings: local BGE)
          │
           ├─── Qdrant (Vector & Payload Store)
           │       Dense vector indexing (384d only — 768d retired) + sparse-text

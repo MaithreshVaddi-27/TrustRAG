@@ -65,7 +65,7 @@ stack (llama.cpp/Ollama + local BGE/ONNX embeddings) boots with zero keys.
 
 1. Go to [Google AI Studio API Keys](https://aistudio.google.com/app/apikey).
 2. Click **Create API Key** and copy your `GEMINI_API_KEY`.
-3. Verify access to the configured Gemini model (default `gemini-3.5-flash-lite`, standard free quota available).
+3. Verify access to the configured Gemini model (default `gemini-4-hydrogen`, standard free quota available).
 
 ### 1.4 Generate JWT Secret
 Run this in your local terminal to create a cryptographic 64-byte secret:
