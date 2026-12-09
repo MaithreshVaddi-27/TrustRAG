@@ -58,7 +58,8 @@ def build_segment_provenance(
     for seg_num, chunk_idx in enumerate(chunk_indices, start=1):
         c = chunks[chunk_idx]
         eff_from = c.get("effective_from")
-        eff_from_str = eff_from.isoformat() if hasattr(eff_from, "isoformat") else eff_from
+        iso_fn = getattr(eff_from, "isoformat", None)
+        eff_from_str = iso_fn() if callable(iso_fn) else eff_from
         version_id = (
             c.get("document_version")
             or c.get("version_id")

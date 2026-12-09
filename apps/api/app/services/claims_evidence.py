@@ -298,10 +298,9 @@ async def list_corpus_conflicts(
 ) -> list[dict[str, Any]]:
     """Detect divergent factual values across active documents within user KBs."""
     kb_coll = _get_collection(Collections.KNOWLEDGE_BASES)
-    user_kbs = (
-        await kb_coll.find({"user_id": ObjectId(user_id_str)}, {"_id": 1, "name": 1})
-        .to_list(200)
-    )
+    user_kbs = await kb_coll.find(
+        {"user_id": ObjectId(user_id_str)}, {"_id": 1, "name": 1}
+    ).to_list(200)
     if not user_kbs:
         return []
 

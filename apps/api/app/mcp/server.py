@@ -307,9 +307,7 @@ async def handle_tool_call(
         bound_kb = _payload.get("bound_kb_id")
         if bound_kb:
             if not ObjectId.is_valid(str(bound_kb)):
-                raise AuthenticationError(
-                    "Service token not authorized", detail="invalid bound KB"
-                )
+                raise AuthenticationError("Service token not authorized", detail="invalid bound KB")
             _filter["_id"] = ObjectId(str(bound_kb))
         cursor = coll.find(_filter, {"name": 1, "description": 1, "document_count": 1})
         kbs = []

@@ -85,9 +85,7 @@ def _is_trusted_proxy(peer_host: str | None) -> bool:
     """True when direct peer is an RFC1918/ULA proxy or configured in TRUSTED_PROXIES."""
     if not peer_host:
         return False
-    explicit = {
-        h.strip() for h in os.environ.get("TRUSTED_PROXIES", "").split(",") if h.strip()
-    }
+    explicit = {h.strip() for h in os.environ.get("TRUSTED_PROXIES", "").split(",") if h.strip()}
     if peer_host in explicit:
         return True
     try:

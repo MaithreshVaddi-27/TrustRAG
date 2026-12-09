@@ -60,7 +60,9 @@ def _kb_doc(kb_id: str, **overrides):
     return doc
 
 
-@pytest.mark.parametrize("source", ["pending", "processing", "too_many_documents", "too_many_chunks"])
+@pytest.mark.parametrize(
+    "source", ["pending", "processing", "too_many_documents", "too_many_chunks"]
+)
 def test_snapshot_rejects_ineligible_source_before_copy(source):
     coll = MagicMock()
     coll.find_one = AsyncMock(return_value=_kb_doc(KB_ID))
@@ -156,8 +158,10 @@ def _point(kb_id, doc_id, *, index=0, ref=None):
     return MagicMock(
         id=hashlib_qdrant_id(str(doc_id), index),
         payload={
-            "knowledge_base_id": kb_id, "document_id": str(doc_id),
-            "chunk_index": index, "page_image_ref": ref,
+            "knowledge_base_id": kb_id,
+            "document_id": str(doc_id),
+            "chunk_index": index,
+            "page_image_ref": ref,
         },
         vector={"dense": [0.1]},
     )
@@ -210,7 +214,9 @@ def test_rollback_route_rejects_foreign_snapshot_with_409(mock_create_indexes, m
         assert response.status_code == 409
 
 
-@pytest.mark.parametrize("damage", ["unverified", "missing_vector", "wrong_vector", "missing_image"])
+@pytest.mark.parametrize(
+    "damage", ["unverified", "missing_vector", "wrong_vector", "missing_image"]
+)
 def test_rollback_rejects_unverified_or_partial_snapshot(damage, tmp_path, monkeypatch):
     monkeypatch.setenv("PAGE_IMAGES_DIR", str(tmp_path))
     coll = MagicMock()
@@ -225,19 +231,28 @@ def test_rollback_rejects_unverified_or_partial_snapshot(damage, tmp_path, monke
     if damage != "unverified":
         snapshot["snapshot_manifest"] = _snapshot_manifest([str(doc_id)], refs)
     coll.find_one = AsyncMock(side_effect=[_kb_doc(KB_ID), snapshot])
-    coll.find = MagicMock(side_effect=[
-        _FakeCursor([{"_id": doc_id, "ingestion_status": "completed"}]),
-        _FakeCursor([
-            {"document_id": doc_id, "chunk_index": i, "page_image_ref": ref}
-            for (_, i), ref in refs.items()
-        ]),
-    ])
+    coll.find = MagicMock(
+        side_effect=[
+            _FakeCursor([{"_id": doc_id, "ingestion_status": "completed"}]),
+            _FakeCursor(
+                [
+                    {"document_id": doc_id, "chunk_index": i, "page_image_ref": ref}
+                    for (_, i), ref in refs.items()
+                ]
+            ),
+        ]
+    )
     qdrant.collection_exists = AsyncMock(return_value=True)
     qdrant.count = AsyncMock(return_value=MagicMock(count=1 if damage == "missing_vector" else 2))
-    qdrant.scroll = AsyncMock(return_value=(
-        [_point(SNAP_ID, doc_id, ref=image_ref),
-         _point(SNAP_ID, doc_id, index=2 if damage == "wrong_vector" else 1)], None
-    ))
+    qdrant.scroll = AsyncMock(
+        return_value=(
+            [
+                _point(SNAP_ID, doc_id, ref=image_ref),
+                _point(SNAP_ID, doc_id, index=2 if damage == "wrong_vector" else 1),
+            ],
+            None,
+        )
+    )
 
     with (
         patch("app.services.kb_service.get_collection", return_value=coll),
@@ -454,7 +469,9 @@ async def test_snapshot_of_restored_kb_copies_documents_and_chunks():
     assert copied_chunk["document_id"] == copied_doc["_id"]
     assert copied_doc["knowledge_base_id"] == copied_chunk["knowledge_base_id"] == ObjectId(SNAP_ID)
     copy_vectors.assert_awaited_once_with(
-        KB_ID, SNAP_ID, {str(restored_doc["_id"]): str(copied_doc["_id"])},
+        KB_ID,
+        SNAP_ID,
+        {str(restored_doc["_id"]): str(copied_doc["_id"])},
         {(str(restored_doc["_id"]), 0): None},
     )
 
@@ -621,7 +638,9 @@ async def test_snapshot_copies_page_images_with_remapped_refs(tmp_path, monkeypa
     mock_collection.update_one = AsyncMock(return_value=MagicMock(matched_count=1))
     mock_qdrant = MagicMock()
     mock_qdrant.collection_exists = AsyncMock(return_value=True)
-    mock_qdrant.scroll = AsyncMock(return_value=([_point(KB_ID, live_doc_id, ref=source_ref)], None))
+    mock_qdrant.scroll = AsyncMock(
+        return_value=([_point(KB_ID, live_doc_id, ref=source_ref)], None)
+    )
     mock_qdrant.upsert = AsyncMock(return_value=MagicMock(status=models.UpdateStatus.COMPLETED))
 
     with (
@@ -631,12 +650,15 @@ async def test_snapshot_copies_page_images_with_remapped_refs(tmp_path, monkeypa
     ):
         result = await kb_service.create_kb_snapshot(KB_ID, USER_ID, version="1.1")
 
-    chunk, = [d for d in inserted if d.get("text") == "scanned record text"]
-    point, = mock_qdrant.upsert.await_args.kwargs["points"]
+    (chunk,) = [d for d in inserted if d.get("text") == "scanned record text"]
+    (point,) = mock_qdrant.upsert.await_args.kwargs["points"]
     assert point.id == hashlib_qdrant_id(str(chunk["document_id"]), 0)
     assert point.payload["page_image_ref"] == chunk["page_image_ref"]
     assert chunk["page_image_ref"] != source_ref
-    assert page_images.resolve_page_image_path(chunk["page_image_ref"]).read_bytes() == b"synthetic PNG bytes"
+    assert (
+        page_images.resolve_page_image_path(chunk["page_image_ref"]).read_bytes()
+        == b"synthetic PNG bytes"
+    )
     assert result.document_count == 1
     mock_collection.update_one.assert_awaited_once()
 

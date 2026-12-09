@@ -68,9 +68,7 @@ def is_reasoning_model(model: str | None) -> bool:
     return any(kw in name for kw in REASONING_MODEL_KEYWORDS)
 
 
-def is_deep_reasoning_model(
-    model: str | None, configured_deep_model: str | None = None
-) -> bool:
+def is_deep_reasoning_model(model: str | None, configured_deep_model: str | None = None) -> bool:
     """True when the model requires DEEP_REASONING_MODE across local providers."""
     if not isinstance(model, str) or not model.strip():
         return False

@@ -29,9 +29,7 @@ def _reset():
     asyncio.run(reset_global_semaphore())
 
 
-@pytest.mark.parametrize(
-    ("override", "expected"), [("0", 2), ("-1", 2), ("invalid", 2), ("5", 5)]
-)
+@pytest.mark.parametrize(("override", "expected"), [("0", 2), ("-1", 2), ("invalid", 2), ("5", 5)])
 def test_concurrency_override(monkeypatch, override, expected):
     monkeypatch.setenv("LOCAL_LLM_MAX_CONCURRENCY", override)
     monkeypatch.setattr(concurrency, "get_system_memory_info", lambda: {"total_gb": 8})

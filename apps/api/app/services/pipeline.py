@@ -380,9 +380,7 @@ async def create_analysis(
     # decoupled via explicit config, OR upgraded away from an unsafe tiny <=2.6B
     # local generator when a non-tiny verifier for the same provider is ready.
     raw_verif_provider = (
-        cfg._get("verification", "provider", required=False)
-        if hasattr(cfg, "_get")
-        else None
+        cfg._get("verification", "provider", required=False) if hasattr(cfg, "_get") else None
     )
     has_explicit_verifier = bool(
         (
@@ -399,9 +397,7 @@ async def create_analysis(
         )
         verif_fn = getattr(cfg, "verification_model_for", None)
         effective_verification_model = (
-            verif_fn(effective_verification_provider)
-            if callable(verif_fn)
-            else effective_llm_model
+            verif_fn(effective_verification_provider) if callable(verif_fn) else effective_llm_model
         )
     else:
         effective_verification_provider = effective_llm_provider
@@ -907,9 +903,7 @@ async def run_analysis_pipeline(
         # prior recovery attempts never leave duplicate or stale claims.
         kept_claims = final_state.get("claims") or []
         kept_ids = [
-            c.get("_id")
-            for c in kept_claims
-            if isinstance(c, dict) and c.get("_id") is not None
+            c.get("_id") for c in kept_claims if isinstance(c, dict) and c.get("_id") is not None
         ]
         if kept_ids:
             try:

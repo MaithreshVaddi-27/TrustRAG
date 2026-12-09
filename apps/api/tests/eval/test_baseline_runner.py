@@ -121,15 +121,39 @@ def row(query_id="q", expected="completed", *, gold=True):
 
 
 def test_cli_exports_every_attempt_with_separate_latency_samples(monkeypatch, tmp_path, clock):
-    rows = [row("submission"), row("timeout"), row("observation"), row("outage"),
-            row("failed"), row("abstained", "abstained", gold=False), row("completed")]
+    rows = [
+        row("submission"),
+        row("timeout"),
+        row("observation"),
+        row("outage"),
+        row("failed"),
+        row("abstained", "abstained", gold=False),
+        row("completed"),
+    ]
     dataset = tmp_path / "fixtures.jsonl"
     dataset.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
     out = tmp_path / "out"
-    monkeypatch.setattr(sys, "argv", [
-        str(SCRIPT), "--kb-id", "fixture", "--dataset", str(dataset), "--out-dir", str(out),
-        "--token", "test", "--poll-timeout", "2", "--poll-interval", "1", "--delay-seconds", "0",
-    ])
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            str(SCRIPT),
+            "--kb-id",
+            "fixture",
+            "--dataset",
+            str(dataset),
+            "--out-dir",
+            str(out),
+            "--token",
+            "test",
+            "--poll-timeout",
+            "2",
+            "--poll-interval",
+            "1",
+            "--delay-seconds",
+            "0",
+        ],
+    )
 
     def request(method, base, path, token, payload, **kwargs):
         if method == "POST":
@@ -142,10 +166,13 @@ def test_cli_exports_every_attempt_with_separate_latency_samples(monkeypatch, tm
         if path.endswith("/detail"):
             if query == "completed":
                 raise runner.ApiError("detail unavailable")
-            return {"analysis": {}, "trace": [
-                {"timestamp": "2026-12-08T00:00:00Z"},
-                {"timestamp": "2026-12-08T00:00:00.100Z"},
-            ]}
+            return {
+                "analysis": {},
+                "trace": [
+                    {"timestamp": "2026-12-08T00:00:00Z"},
+                    {"timestamp": "2026-12-08T00:00:00.100Z"},
+                ],
+            }
         if query == "timeout":
             return {"id": query, "status": "processing"}
         if query == "observation":
@@ -165,9 +192,13 @@ def test_cli_exports_every_attempt_with_separate_latency_samples(monkeypatch, tm
     assert all(s["retrieved_contexts"] is None and s["reference"] is None for s in samples)
     by_id = {r["query_id"]: r for r in artifact["queries"]}
     assert {key: r["outcome"] for key, r in by_id.items()} == {
-        "submission": "submission_error", "timeout": "observation_timeout",
-        "observation": "observation_error", "outage": "retrieval_outage", "failed": "failed",
-        "abstained": "abstained", "completed": "completed",
+        "submission": "submission_error",
+        "timeout": "observation_timeout",
+        "observation": "observation_error",
+        "outage": "retrieval_outage",
+        "failed": "failed",
+        "abstained": "abstained",
+        "completed": "completed",
     }
     assert by_id["timeout"]["status"] == "processing"
     assert by_id["observation"]["analysis_id"] == "observation"
@@ -185,7 +216,8 @@ def test_cli_exports_every_attempt_with_separate_latency_samples(monkeypatch, tm
     assert agg["latency"]["trace_span_ms"]["p50_ms"] == 100
     assert agg["recall_at_k"] is None
     assert agg["eligibility"]["recall_at_k"] == {
-        "scored": 0, "excluded": {"rank_snapshot_unavailable": 6, "no_positive_judgments": 1},
+        "scored": 0,
+        "excluded": {"rank_snapshot_unavailable": 6, "no_positive_judgments": 1},
     }
     assert agg["outcome_match_rate"] == 0.5
     assert agg["eligibility"]["outcome_match"]["scored"] == 4
@@ -202,8 +234,14 @@ def test_immediate_terminal_does_not_use_evidence_as_provenance(monkeypatch, clo
         return {"evidence": [{"id": "e", "text": "thirty days"}]}
 
     monkeypatch.setattr(runner, "api_request", request)
-    args = Namespace(kb_id="fixture", api_url="test", poll_timeout=4, poll_interval=1, top_k=5,
-                     judge_profile=None)
+    args = Namespace(
+        kb_id="fixture",
+        api_url="test",
+        poll_timeout=4,
+        poll_interval=1,
+        top_k=5,
+        judge_profile=None,
+    )
     result, _ = runner.run_query(args, "test", row(), None)
     assert calls == ["/api/v1/analyses", "/api/v1/analyses/a/detail"]
     assert result["observed_terminal_ms"] == 0
@@ -213,21 +251,30 @@ def test_immediate_terminal_does_not_use_evidence_as_provenance(monkeypatch, clo
 
 
 def test_trace_timestamps_with_no_timezone_are_interpreted_as_utc():
-    assert runner.parse_trace_span_ms([
-        {"timestamp": "bad"}, {"timestamp": "2026-12-08T00:00:00"},
-        {"timestamp": "2026-12-08T00:00:00.250Z"},
-    ]) == 250
+    assert (
+        runner.parse_trace_span_ms(
+            [
+                {"timestamp": "bad"},
+                {"timestamp": "2026-12-08T00:00:00"},
+                {"timestamp": "2026-12-08T00:00:00.250Z"},
+            ]
+        )
+        == 250
+    )
 
 
 def test_judge_error_preserves_terminal_and_unchecked_is_not_judged(monkeypatch, clock):
     def request(method, base, path, token, payload, **kwargs):
         if not path.endswith("/detail"):
             return {"id": "a", "status": "completed"}
-        return {"claims": [
-            {"state": "UNCHECKED", "text": "unchecked", "evidence_ids": ["e"]},
-            {"state": "SUPPORTED", "text": "supported", "evidence_ids": ["e"]},
-            {"state": "NEUTRAL", "text": "neutral", "evidence_ids": ["e"]},
-        ], "evidence": [{"id": "e", "text": "source"}]}
+        return {
+            "claims": [
+                {"state": "UNCHECKED", "text": "unchecked", "evidence_ids": ["e"]},
+                {"state": "SUPPORTED", "text": "supported", "evidence_ids": ["e"]},
+                {"state": "NEUTRAL", "text": "neutral", "evidence_ids": ["e"]},
+            ],
+            "evidence": [{"id": "e", "text": "source"}],
+        }
 
     def judge(profile, evidence, claim):
         assert evidence == "source"

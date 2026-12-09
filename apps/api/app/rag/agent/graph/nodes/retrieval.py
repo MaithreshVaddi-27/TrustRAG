@@ -52,7 +52,8 @@ def _build_retrieval_rank_snapshot(
     candidates_payload: list[dict[str, Any]] = []
     for idx, c in enumerate(ranked_chunks[:20], start=1):
         eff_from = c.get("effective_from")
-        eff_from_str = eff_from.isoformat() if hasattr(eff_from, "isoformat") else eff_from
+        iso_fn = getattr(eff_from, "isoformat", None)
+        eff_from_str = iso_fn() if callable(iso_fn) else eff_from
         version_id = (
             c.get("document_version")
             or c.get("version_id")
@@ -187,9 +188,7 @@ async def retrieval_node(state: AgentState) -> AgentState:
             routed_ref_time = _graph_mod.route_query(
                 state["query"], max_sub_queries=cfg.max_fanout_sub_queries
             ).reference_time
-        effective_ref_time = (
-            explicit_ref_time if explicit_ref_time is not None else routed_ref_time
-        )
+        effective_ref_time = explicit_ref_time if explicit_ref_time is not None else routed_ref_time
         if effective_ref_time is not None:
             retrieve_kwargs["reference_time"] = effective_ref_time
         if routed is not None and len(routed.sub_queries) > 1:
@@ -294,9 +293,7 @@ async def retrieval_node(state: AgentState) -> AgentState:
                                 async for d_obj in doc_coll.find(
                                     {"_id": {"$in": doc_ids}}, {"filename": 1}
                                 ):
-                                    doc_map[str(d_obj["_id"])] = d_obj.get(
-                                        "filename", "document"
-                                    )
+                                    doc_map[str(d_obj["_id"])] = d_obj.get("filename", "document")
 
                             batch_texts = [
                                 f"[{doc_map.get(str(c['document_id']), 'document')} | "
@@ -310,9 +307,7 @@ async def retrieval_node(state: AgentState) -> AgentState:
                             for i, c in enumerate(batch):
                                 doc_id_str = str(c["document_id"])
                                 chunk_zone = c.get("zone", "body")
-                                sparse_vec = generate_sparse_vector(
-                                    batch_texts[i], zone=chunk_zone
-                                )
+                                sparse_vec = generate_sparse_vector(batch_texts[i], zone=chunk_zone)
                                 point_id = pipeline_mod.hashlib_qdrant_id(
                                     doc_id_str, c["chunk_index"]
                                 )
@@ -368,9 +363,7 @@ async def retrieval_node(state: AgentState) -> AgentState:
 
                         candidates = await _graph_mod.retrieve_hybrid_chunks(**retrieve_kwargs)
                         try:
-                            await _graph_mod.get_collection(
-                                Collections.KNOWLEDGE_BASES
-                            ).update_one(
+                            await _graph_mod.get_collection(Collections.KNOWLEDGE_BASES).update_one(
                                 {"_id": ObjectId(state["kb_id"])},
                                 {"$set": {"self_healed_at": datetime.now(UTC)}},
                             )

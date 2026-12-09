@@ -357,9 +357,7 @@ def _register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(FileTooLargeError)
     async def file_too_large_handler(request: Request, exc: FileTooLargeError) -> JSONResponse:
-        return _error_response(
-            status.HTTP_413_CONTENT_TOO_LARGE, "FILE_TOO_LARGE", exc.message
-        )
+        return _error_response(status.HTTP_413_CONTENT_TOO_LARGE, "FILE_TOO_LARGE", exc.message)
 
     @app.exception_handler(IngestionError)
     async def ingestion_error_handler(request: Request, exc: IngestionError) -> JSONResponse:

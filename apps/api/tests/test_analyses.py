@@ -1206,9 +1206,11 @@ async def test_token_usage_persists_and_exports_on_analysis_and_jsonld(monkeypat
     tok = begin_analysis()
     try:
         record_call(model="lfm2.5", input_tokens=120, output_tokens=30)
-        usage = __import__(
-            "app.llm.llm_ledger", fromlist=["current_ledger"]
-        ).current_ledger().token_usage()
+        usage = (
+            __import__("app.llm.llm_ledger", fromlist=["current_ledger"])
+            .current_ledger()
+            .token_usage()
+        )
     finally:
         end_analysis(tok)
     assert usage["prompt_tokens"] == 120

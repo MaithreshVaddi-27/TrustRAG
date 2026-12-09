@@ -118,9 +118,7 @@ async def verification_node(state: AgentState) -> AgentState:
         exec_fn = _graph_mod.execute_claim_verification
         sig = inspect.signature(exec_fn)
         extra_kwargs: dict[str, Any] = {}
-        has_var_kw = any(
-            p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
-        )
+        has_var_kw = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
         if "query" in sig.parameters or has_var_kw:
             extra_kwargs["query"] = state.get("current_query") or state.get("query")
         if state.get("reference_time") is not None and (

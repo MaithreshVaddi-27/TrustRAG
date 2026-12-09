@@ -407,8 +407,7 @@ async def execute_claim_verification(
 
             retrieve_sig = inspect.signature(retrieve_evidence_for_claim)
             accepts_ref = "reference_time" in retrieve_sig.parameters or any(
-                p.kind is inspect.Parameter.VAR_KEYWORD
-                for p in retrieve_sig.parameters.values()
+                p.kind is inspect.Parameter.VAR_KEYWORD for p in retrieve_sig.parameters.values()
             )
 
             async def _fetch_claim_chunks(pos: int) -> list[dict[str, Any]]:

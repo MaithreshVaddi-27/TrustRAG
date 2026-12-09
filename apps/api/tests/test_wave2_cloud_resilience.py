@@ -611,9 +611,7 @@ def test_dynamic_num_ctx_clamps_local_and_survives_offline_tiktoken(monkeypatch)
     monkeypatch.setattr(dynamic_ctx, "_ENCODER_CACHE", {})
     with patch.object(dynamic_ctx.tiktoken, "get_encoding", side_effect=OSError("offline")):
         big = "word " * 4000
-        local_ctx = dynamic_ctx.calculate_dynamic_num_ctx(
-            big, "", "q", 512, "ollama", "gemma3:1b"
-        )
+        local_ctx = dynamic_ctx.calculate_dynamic_num_ctx(big, "", "q", 512, "ollama", "gemma3:1b")
         cloud_ctx = dynamic_ctx.calculate_dynamic_num_ctx(
             big, "", "q", 512, "gemini", "gemini-2.5-flash"
         )

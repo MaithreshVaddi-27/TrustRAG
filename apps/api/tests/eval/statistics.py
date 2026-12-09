@@ -67,9 +67,7 @@ def accuracy_rejection_curve(
     if n == 0:
         return {"n": 0, "auarc": 0.0, "points": []}
 
-    active_indices = [
-        i for i in range(n) if abstained is None or not abstained[i]
-    ]
+    active_indices = [i for i in range(n) if abstained is None or not abstained[i]]
     ranked = sorted(active_indices, key=lambda idx: confidences[idx], reverse=True)
     if not ranked:
         return {"n": n, "auarc": 0.0, "points": []}
@@ -264,9 +262,7 @@ def fleiss_kappa(counts_matrix: list[list[int]]) -> float:
             raise ValueError("All rows must share the same category count and total rater count")
 
     n_items = len(counts_matrix)
-    p_j = [
-        sum(row[j] for row in counts_matrix) / (n_items * n_raters) for j in range(k_categories)
-    ]
+    p_j = [sum(row[j] for row in counts_matrix) / (n_items * n_raters) for j in range(k_categories)]
     pe = sum(p * p for p in p_j)
 
     p_i = [

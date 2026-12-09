@@ -306,6 +306,5 @@ class TestDeepReasoningCrossProviderAndHardwareConsistency:
         )
         profile = detect_hardware_profile()
         assert (
-            profile["recommendations"]["primary_llm"]
-            == "LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M"
+            profile["recommendations"]["primary_llm"] == "LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M"
         )

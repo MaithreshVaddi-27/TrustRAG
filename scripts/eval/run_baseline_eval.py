@@ -438,9 +438,7 @@ def run_query(
         or ""
     )
     cited = [int(n) for n in re.findall(r"\[Segment\s+(\d+)\]", answer_text)]
-    segment_provenance = (
-        detail.get("segment_provenance") if isinstance(detail, dict) else None
-    )
+    segment_provenance = detail.get("segment_provenance") if isinstance(detail, dict) else None
     citation_correctness_score: float | None = None
     served_contexts: list[str] | None = None
     if isinstance(segment_provenance, list) and segment_provenance:
