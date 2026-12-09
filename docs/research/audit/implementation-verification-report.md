@@ -4,7 +4,7 @@
 - **Method:** (1) full test suites, (2) targeted `-v` runs naming the acceptance tests, (3) manual module-level probes
   executed in the project venv against real functions with synthetic inputs, (4) live-stack probes.
   **No application code or configuration was changed.** Untracked files pre-existing this session were preserved,
-  including the newly appeared `docs/research-readiness/experiments/` (see Gate 2 note).
+  including the newly appeared `docs/research/experiments/` (see Gate 2 note).
 - **Live stack:** NOT running — `127.0.0.1:{8000,5173,11434,8080,6333}` all unreachable (curl `000`), no
   uvicorn/mlx/ollama/llama-server/vite/mongod processes. Every "live" verdict below is therefore **NOT TESTED**,
   regardless of unit/mocked results. This session did not start services (would require Mongo/Qdrant/LLM hosts).

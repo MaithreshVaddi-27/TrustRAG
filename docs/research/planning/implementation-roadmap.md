@@ -30,7 +30,7 @@
   - `apps/api/tests/eval/test_baseline_runner.py`
   - `apps/api/tests/eval/metrics.py`
   - `apps/api/tests/eval/datasets/baseline_v1.jsonl` (record defects without silent edits, or version to `v2`)
-- **Recommended Change:** Implement the full Batch-A contract from [REMEDIATION_PLAN.md](REMEDIATION_PLAN.md): define `--judge-profile` CLI option, implement `score_retrieval(snapshot, gold, corpus_id, k)` scoring un-compressed pre-integrity ranked candidates with `(document_id, version_id, snippet)` identity, return `null` with explicit exclusion reasons when rank/identity provenance is absent, emit one record per attempted query separating accept/client/server latency, report verifier agreement separately from accuracy, and document `q006`/`q009` Q/A mismatches.
+- **Recommended Change:** Implement the full Batch-A contract from [remediation-plan.md](remediation-plan.md): define `--judge-profile` CLI option, implement `score_retrieval(snapshot, gold, corpus_id, k)` scoring un-compressed pre-integrity ranked candidates with `(document_id, version_id, snippet)` identity, return `null` with explicit exclusion reasons when rank/identity provenance is absent, emit one record per attempted query separating accept/client/server latency, report verifier agreement separately from accuracy, and document `q006`/`q009` Q/A mismatches.
 - **Expected Benefit & Risks:** Restores green CI across all eval unit tests (`17/17`) and guarantees historical benchmark scores are non-inflated and rank-honest. *Risk:* Re-baselining invalidates comparisons against old polluted numbers (mitigated by explicit version tagging).
 - **Acceptance Criteria & Verification Tests:** Running `apps/api/.venv/bin/python -m pytest -v apps/api/tests/eval/test_baseline_runner.py` passes **17/17**; irrelevant rank-1 + hit rank-2 yields `RR = 0.5`; wrong-doc/wrong-version snippet match earns `0`; empty ranking with known positives scores `0` miss while unavailable snapshot yields `null`.
 - **Dependencies & Priority:** **P0 (#1)** — No dependencies; blocks all quantitative research experiments (`I-02`, Publication Gates).
@@ -109,7 +109,7 @@
 ---
 
 ### `I-07`: Guard Finalization State Transitions Against Trace Errors & Multi-Worker Reaper Races (Batch-B Remaining Items)
-- **Severity & Root Cause:** **High (Lifecycle Reliability).** While `d5b8862` moved `background_tasks.add_task` before `analysis.started` and widened the single-worker reaper to `pending`/`processing`, [REMEDIATION_PLAN.md](REMEDIATION_PLAN.md) Batch B also identified that: (1) normal finalization can still enter the exception handler if pre-finalization tracing throws before status persistence, overwriting terminal states via unconditional `update_one`; and (2) the startup reaper in `main.py` assumes single-worker deployment and would reap active analyses if multiple Uvicorn workers or overlapping rollout pods share MongoDB.
+- **Severity & Root Cause:** **High (Lifecycle Reliability).** While `d5b8862` moved `background_tasks.add_task` before `analysis.started` and widened the single-worker reaper to `pending`/`processing`, [remediation-plan.md](remediation-plan.md) Batch B also identified that: (1) normal finalization can still enter the exception handler if pre-finalization tracing throws before status persistence, overwriting terminal states via unconditional `update_one`; and (2) the startup reaper in `main.py` assumes single-worker deployment and would reap active analyses if multiple Uvicorn workers or overlapping rollout pods share MongoDB.
 - **Affected Files / Modules:**
   - `apps/api/app/services/pipeline.py` (state transitions `pending -> processing -> terminal`)
   - `apps/api/app/main.py` (lifespan reaper)
@@ -193,7 +193,7 @@
 ## P4 — UI Accessibility, UX Polish & Cross-Platform Validation
 
 ### `I-13`: Fix Frontend Accessibility (`S1`–`S3`) & Minor Code Cleanups (`O1`–`O2`)
-- **Severity & Root Cause:** **Medium (WCAG / Operability).** From [FRONTEND_AUDIT.md](FRONTEND_AUDIT.md):
+- **Severity & Root Cause:** **Medium (WCAG / Operability).** From [frontend-audit.md](../reports/frontend-audit.md):
   - `S1`: `ReliabilityAreaChart.jsx` renders per-point scores only via mouse hover (`onMouseMove`), unreachable via keyboard/screen reader.
   - `S2`: `ClaimRow.jsx` binds two separate toggle buttons (prose + chevron) to one disclosure state and constructs `bodyId` from filtered array index (`ClaimInspector.jsx`), breaking `aria-controls` on filter change.
   - `S3`: `ClaimRow.jsx` renders truncated 6-char `#xxxxxx` ObjectId prefix (timestamps collide within same second) with no full-ID title/copy/link.
@@ -215,7 +215,7 @@
   - `apps/web/src/components/kb/CollectionLedger.jsx`, `apps/web/src/components/workbench/ClaimInspector.jsx`
   - `apps/web/e2e/` (new Playwright specs alongside `auth.spec.js` & `design.spec.js`)
 - **Recommended Change:** Render helpful `409 Conflict` duplicate-document guidance (linking existing doc/versioning workflow), flag `UNCHECKED` or citation-fallback claims clearly in `ClaimInspector`, and add an opt-in live-stack Playwright spec covering upload, `/documents/:id` chunks, Playground SSE, Trace, and Export.
-- **Expected Benefit & Risks:** Prevents silent UX regressions across the core analysis workflow (`FRONTEND_AUDIT.md` open item `N3`). *Risk:* Live RAG Playwright tests require a running LLM server (`mlx`/`llama.cpp`) so they should stay cleanly separated from fast auth smoke specs in CI.
+- **Expected Benefit & Risks:** Prevents silent UX regressions across the core analysis workflow (`frontend-audit.md` open item `N3`). *Risk:* Live RAG Playwright tests require a running LLM server (`mlx`/`llama.cpp`) so they should stay cleanly separated from fast auth smoke specs in CI.
 - **Acceptance Criteria & Verification Tests:** New Playwright spec passes cleanly end-to-end against local native stack with `0` console/page/HTTP errors.
 - **Dependencies & Priority:** **P4 (#14)** — Benefits from `I-04` and `I-13`.
 

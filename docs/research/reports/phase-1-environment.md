@@ -12,7 +12,7 @@ Pre-existing working-tree state (preserved):
  M scripts/eval/run_baseline_eval.py
 ?? apps/api/tests/eval/test_baseline_runner.py
 ?? apps/api/trustrag-brave-festival-guide.txt
-?? docs/research-readiness/   (FRONTEND_AUDIT.md, PROGRESS.md, REMEDIATION_PLAN.md, PHASE1_ENVIRONMENT.md)
+?? docs/research/   (frontend-audit.md, progress.md, remediation-plan.md, phase-1-environment.md)
 ```
 
 ---

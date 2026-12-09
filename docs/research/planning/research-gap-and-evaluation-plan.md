@@ -1,6 +1,6 @@
 # TrustRAG Research Readiness — Benchmark Survey, Gap Analysis & Peer-Reviewed Evaluation Plan
 
-- **System Audited:** TrustRAG ([branch `feature/trustrag-refined`](file:///Users/maithresh/Documents/TechCode/Projects/TrustRAG))
+- **System Audited:** TrustRAG ([branch `feature/trustrag-refined`](../../..))
 - **Purpose:** Evaluate existing English-language RAG/hallucination benchmarks, establish an uninflated research gap grounded in TrustRAG's measured architecture, and specify a peer-reviewed evaluation methodology.
 - **Zero-Fabrication Notice:** No benchmark numbers are claimed beyond measurements directly executed against the running system in Phase 2–3 (`baseline_v1.jsonl` & adversarial audits). Benchmark metadata below reflects verified primary sources.
 
@@ -101,5 +101,5 @@ Run single-factor ablations on the fixed Dev/Test harness:
 - **Multiple Comparisons:** Apply **Holm–Bonferroni correction** across baselines/ablations per metric family ($\alpha = 0.05$).
 
 ### 3.6 Reproducibility & Explicit Limitations
-- Publish pinned commits, exact container/runtime versions (`models.yaml` digest, Qdrant collection schema, `BGE` + `MiniLM` ONNX hashes), greedy decoding (`temperature = 0.0`, fixed seed where supported), unmodified benchmark scripts, and full raw prediction/trace JSONLs (`docs/research-readiness/`).
+- Publish pinned commits, exact container/runtime versions (`models.yaml` digest, Qdrant collection schema, `BGE` + `MiniLM` ONNX hashes), greedy decoding (`temperature = 0.0`, fixed seed where supported), unmodified benchmark scripts, and full raw prediction/trace JSONLs (`docs/research/`).
 - Document key limitations honestly in the paper: small-scale local quantization noise (`4-bit <=3B` models failing JSON/NLI formatting or echoing system/attack directives), single-GPU serialization latency (`~70–85%` in verification), English-only retrieval embeddings (`bge-small-en-v1.5`), and the inability of static benchmarks (even `RAGTruth` / `TimeQA`) to capture live multi-user enterprise drift without continuous human re-adjudication (`FreshQA` pattern).

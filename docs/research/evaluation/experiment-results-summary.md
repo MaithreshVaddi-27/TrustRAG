@@ -2,7 +2,7 @@
 
 All values below were **recalculated independently from raw files** during this audit where raw predictions exist.
 Stored JSON values are shown only where recalculation was impossible (and marked as such).
-Full designs/licences/provenance: `experiments/README.md`. Headline comparison: `experiments/EVALUATION_COMPARISON.md`.
+Full designs/licences/provenance: `experiments/README.md`. Headline comparison: `docs/research/evaluation/evaluation-comparison.md`.
 
 ## 1. RGB retrieval ranking (proxy) — executed; interpretation INVALID as retriever comparison (F1/F2)
 

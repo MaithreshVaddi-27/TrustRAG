@@ -1,7 +1,7 @@
 # Final Research Audit — TrustRAG (Independent Peer-Review Audit)
 
 - **Date:** 2026-12-09 · **Auditor role:** independent peer-review research auditor (separate from all prior sessions)
-- **Scope:** all prior reports in `docs/research-readiness/`, roadmap/checklist, implementation evidence, datasets under
+- **Scope:** all prior reports in `docs/research/`, roadmap/checklist, implementation evidence, datasets under
   `experiments/data/`, raw experimental results under `experiments/results/`. **No application code changed.**
 - **Recalculation performed:** HaluEval fully recalculated from raw `halueval_pairs.csv`; RGB checked for internal
   consistency (per-query raw rankings were **not saved** — see F6); all dataset counts recounted from raw files;
@@ -29,7 +29,7 @@
 - **F8 — Mirror provenance and licence gaps.** TimeQA (`hugosousa/TimeQA`), FEVER (`copenlu/fever_gold_evidence`), HotpotQA (`lucadiliello/hotpotqa`) are unaudited HF mirrors; server licence fields empty. RAGBench licence field empty via API (card licence unverified). RGB licence = "Other"/NOASSERTION (prior survey: CC BY-NC-SA 4.0 — unverified this audit). FreshQA: README links several spreadsheets; the first-exported sheet (600 rows) was taken without confirming it is the canonical current version. ALCE/RAGTruth/HaluEval licences are solid (MIT, verified at source).
 - **F9 — Multiple comparisons uncorrected.** Holm–Bonferroni is implemented and unit-tested but never applied; bootstrap used B=2,000 (checklist requires B=10,000). With few comparisons so far the practical risk is low, but reported p-values are uncorrected.
 - **F10 — Missing experiments are the load-bearing ones.** No B1–B5, no T-Full, no identical-budget generation, no ALCE citation scoring, no wrong-version *answering*, no selective-risk/AUARC on system outputs, no systems latency breakdown, no blind human annotation/κ, 5 of 6 ablations absent. The executed proxy experiments cannot substitute for any of these.
-- **F11 — Unsupported/overclaimed statements in prior docs.** (a) Roadmap header "I-01–I-14 complete" overstates I-06/I-08/I-10/I-11/I-12/I-14 (see IMPLEMENTATION_VERIFICATION_REPORT). (b) `FINAL_READINESS_REPORT.md` is stale (HEAD `9dee169`, pre-implementation of I-01+). (c) `PROGRESS.md`/`REMEDIATION_PLAN.md`/`FRONTEND_AUDIT.md` (untracked) describe pre-implementation states. (d) Checklist Gate-1 ticks are correctly scoped (I-01–I-03 only). (e) No prior report fabricates metrics — spot-checked numbers all recounted/recalculated consistently.
+- **F11 — Unsupported/overclaimed statements in prior docs.** (a) Roadmap header "I-01–I-14 complete" overstates I-06/I-08/I-10/I-11/I-12/I-14 (see IMPLEMENTATION_VERIFICATION_REPORT). (b) `final-readiness-report.md` is stale (HEAD `9dee169`, pre-implementation of I-01+). (c) `progress.md`/`remediation-plan.md`/`frontend-audit.md` (untracked) describe pre-implementation states. (d) Checklist Gate-1 ticks are correctly scoped (I-01–I-03 only). (e) No prior report fabricates metrics — spot-checked numbers all recounted/recalculated consistently.
 - **F12 — Live behavior never verified.** Every audit session found all localhost service ports (API, web, Ollama, MLX, Qdrant) unreachable. All "working" evidence is unit/mocked/module-probe level. Production readiness also remains blocked by the verified facts: branch protection absent (previously verified 404), compose dev-key fallback present.
 
 ## What is solid (auditor-confirmed)
@@ -43,4 +43,4 @@
 ## Auditor recommendation
 
 Do not submit or claim research results from the current evidence base. The fastest path to a defensible eval is:
-finish-or-subsample RAGTruth properly (checkpointed, batched), fix the RGB EMB query-prefix unfairness and save per-query raw rankings, then stand up the generator+verifier stack for B1–B5/T-Full. Details and ordering in `REMAINING_PUBLICATION_GAPS.md`.
+finish-or-subsample RAGTruth properly (checkpointed, batched), fix the RGB EMB query-prefix unfairness and save per-query raw rankings, then stand up the generator+verifier stack for B1–B5/T-Full. Details and ordering in `remaining-publication-gaps.md`.

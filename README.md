@@ -149,7 +149,7 @@ TrustRAG/
 ├── config/ports.yaml           # canonical port registry
 ├── scripts/                    # bootstrap.py, setup.sh, start_local_llm.sh, start_mlx_server.sh,
 │                               #   eval_provider.sh, apply_ports.py, ensure_onnx_models.py, ...
-├── docs/                       # specs, architecture, ADRs, evaluation, research-readiness, deployment, backend log
+├── docs/                       # specs, architecture, ADRs, evaluation, research, deployment, backend log
 ├── load-test/smoke.js          # k6 smoke test
 ├── ruff.toml                   # the lint rules, shared by the whole repository
 ├── docker-compose.yml          # api + web + qdrant
@@ -899,13 +899,13 @@ tracked in the living
 [`backend changelog`](docs/backend/BACKEND_CHANGELOG_AND_RECOMMENDATIONS.md).
 
 Research-readiness verification, model compatibility, manual UI/API audits,
-and benchmark/evaluation plans live in [`docs/research-readiness/`](docs/research-readiness/):
+and benchmark/evaluation plans live in [`docs/research/`](docs/research/):
 
-- [`PHASE1_ENVIRONMENT.md`](docs/research-readiness/PHASE1_ENVIRONMENT.md)
-- [`MODEL_COMPATIBILITY_REPORT.md`](docs/research-readiness/MODEL_COMPATIBILITY_REPORT.md)
-- [`MANUAL_TEST_REPORT.md`](docs/research-readiness/MANUAL_TEST_REPORT.md)
-- [`QUALITY_PERFORMANCE_SECURITY_REPORT.md`](docs/research-readiness/QUALITY_PERFORMANCE_SECURITY_REPORT.md)
-- [`RESEARCH_GAP_AND_EVALUATION_PLAN.md`](docs/research-readiness/RESEARCH_GAP_AND_EVALUATION_PLAN.md)
+- [`phase-1-environment.md`](docs/research/reports/phase-1-environment.md)
+- [`model-compatibility-report.md`](docs/research/reports/model-compatibility-report.md)
+- [`manual-test-report.md`](docs/research/reports/manual-test-report.md)
+- [`quality-performance-security-report.md`](docs/research/reports/quality-performance-security-report.md)
+- [`research-gap-and-evaluation-plan.md`](docs/research/planning/research-gap-and-evaluation-plan.md)
 
 ---
 

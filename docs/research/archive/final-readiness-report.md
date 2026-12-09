@@ -2,8 +2,8 @@
 
 - **Repository / Branch:** `/Users/maithresh/Documents/TechCode/Projects/TrustRAG` (`feature/trustrag-refined`, `HEAD: 9dee169`)
 - **Auditor Role:** Independent Engineering & Research-Readiness Auditor
-- **Audit Scope:** Consolidation of Phase 1–4 inspection reports (`PHASE1_ENVIRONMENT.md`, `MODEL_COMPATIBILITY_REPORT.md`, `MANUAL_TEST_REPORT.md`, `QUALITY_PERFORMANCE_SECURITY_REPORT.md`, `RESEARCH_GAP_AND_EVALUATION_PLAN.md`), local tracking docs (`PROGRESS.md`, `REMEDIATION_PLAN.md`, `FRONTEND_AUDIT.md`), verified commits (`2cb3b9e`, `d5b8862`, `9dee169`), and current working-tree state.
-- **Policy:** Read-only audit — **no application fixes were implemented**; findings await explicit approval before acting on [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) or [RESEARCH_PUBLICATION_CHECKLIST.md](RESEARCH_PUBLICATION_CHECKLIST.md).
+- **Audit Scope:** Consolidation of Phase 1–4 inspection reports (`phase-1-environment.md`, `model-compatibility-report.md`, `manual-test-report.md`, `quality-performance-security-report.md`, `research-gap-and-evaluation-plan.md`), local tracking docs (`progress.md`, `remediation-plan.md`, `frontend-audit.md`), verified commits (`2cb3b9e`, `d5b8862`, `9dee169`), and current working-tree state.
+- **Policy:** Read-only audit — **no application fixes were implemented**; findings await explicit approval before acting on [implementation-roadmap.md](../planning/implementation-roadmap.md) or [research-publication-checklist.md](../publication/research-publication-checklist.md).
 
 ---
 
@@ -41,7 +41,7 @@
 2. **Self-Verification & `config_snapshot` Integrity (`<= 2B` Models + `q011`):** Tiny local models (`Llama-3.2-1B-Instruct-4bit`, `SmolLM2-1.7B`, `gemma3:1b`) validate fabricated claims as `SUPPORTED (1.0 TRUSTED)`, `q011` NLI labeled `"contradicts"` as `SUPPORTED`, and `config_snapshot` still logs default MLX verifier metadata when Ollama/llama.cpp runs.
 3. **Finalization Failure-Masking & Recovery Duplication (`pipeline.py`, `models.py`):** `GENERATION_ERROR` and mid-run engine crashes render misleading *"retrieved evidence did not support"* abstention text; `status` finalization in `pipeline.py` can still enter error recovery if a terminal trace fails; multi-attempt recovery leaves duplicated claims (`S4`).
 4. **Verification Latency Dominance (`~70–85%` of server runtime):** `claims.verified` took `15.15 s` on a simple query and up to `34.36 s` (`q019`), bounded only by `max_verification_time_seconds: 180` without selective fast paths or measured reranker activation trade-offs.
-5. **Infrastructure, Dev Environment & UI A11y Polish:** Broken `apps/api/.venv/bin/{pip,uvicorn,pytest}` shebangs, unpinned pipx Python 3.15 MLX runtime, broad Docker Compose host bindings/dev secrets, silent cross-document contradiction blindspot in `/conflicts`, and 3 `SHOULD FIX` WCAG/ARIA items in [FRONTEND_AUDIT.md](FRONTEND_AUDIT.md) (`ReliabilityAreaChart.jsx`, `ClaimRow.jsx`).
+5. **Infrastructure, Dev Environment & UI A11y Polish:** Broken `apps/api/.venv/bin/{pip,uvicorn,pytest}` shebangs, unpinned pipx Python 3.15 MLX runtime, broad Docker Compose host bindings/dev secrets, silent cross-document contradiction blindspot in `/conflicts`, and 3 `SHOULD FIX` WCAG/ARIA items in [frontend-audit.md](../reports/frontend-audit.md) (`ReliabilityAreaChart.jsx`, `ClaimRow.jsx`).
 
 ---
 
@@ -49,12 +49,12 @@
 
 ### 3.1 Unnecessary or Counterproductive Complexity to Simplify / Remove
 
-1. **Stale & Unsafe Local Model Entries in [models.yaml](file:///Users/maithresh/Documents/TechCode/Projects/TrustRAG/apps/api/config/models.yaml):**
+1. **Stale & Unsafe Local Model Entries in [models.yaml](../../../apps/api/config/models.yaml):**
    - YAML comments still advertise non-installed models (`Impulse2000/smollm3:3b-q4_K_M`, `granite4.2:3b-q4_K_M`, `ibm-granite/granite-4.0-h-1b`, `EXAONE-3.5-2.4B`), and `/models/hardware` recommends missing `granite-4.0-h-1b-GGUF:Q4_K_M`.
    - `ggml-org/SmolLM3-3B-GGUF` / `mlx-community/SmolLM3-3B-4bit` emit unrequested `<think>...</think>ABSTAIN` traces that collapse to 100% abstention; `Qwen3.5-2B-MLX-4bit` fails 3/3 (`GENERATION_ERROR`); `<= 1.7B` unvetted models fail catastrophically when allowed in verification. Simplify by keeping an explicit compatibility allowlist / minimum verifier tier instead of exposing every arbitrary cached weight file.
 2. **Duplicate Pipeline Shims / Legacy Artifacts:**
    - The repo previously carried a duplicate `_is_meta_claim` stub in `orchestrator.py` (fixed in `d5b8862`); similarly, dual `run_baseline_eval.py` Batch-A refactors left half-wired CLI flags (`args.judge_profile`) mismatched with `test_baseline_runner.py`. Consolidate on a single Batch-A contract and clean CLI entrypoint.
-3. **Frontend Micro-Debt ([FRONTEND_AUDIT.md](FRONTEND_AUDIT.md)):**
+3. **Frontend Micro-Debt ([frontend-audit.md](../reports/frontend-audit.md)):**
    - Redundant `entailmentPercent >= 80 ? '' : entailmentPercent >= 50 ? '' : ' lx-chip--alarm'` ternary in `ClaimInspector.jsx:95-99`, dual disclosure toggles in `ClaimRow.jsx`, and orphaned `SettingsSkeleton` JSDoc in `SettingsPage.jsx`.
 4. **Heavyweight Local Environment Fragmentation:**
    - Running `mlx_lm.server` inside an unpinned pipx Python 3.15.2 environment alongside a moved Python 3.11 `.venv` with broken console script shebangs adds brittle onboarding failure modes on macOS.
@@ -77,4 +77,4 @@
 1. **Approve Batch A (`I-01` + `I-02`):** Repair `run_baseline_eval.py` & `test_baseline_runner.py` first and split ranked retrieval provenance from claim-targeted evidence so all subsequent accuracy/latency work can be measured honestly.
 2. **Approve Core Correctness & Reliability (`I-03`–`I-07`):** Enforce safe verifier coupling (`>= 3B` / specialist NLI), honest generation-outage vs abstention errors, clean claim deduplication, and finalization CAS safety.
 3. **Approve Performance, Ops, Security & UI Polish (`I-08`–`I-15`):** Tune verification latency, harden Docker/public routes, resolve cross-document `/conflicts`, clean UI ARIA items, and run cross-platform smoke checks.
-4. **Execute Peer-Reviewed Evaluation Plan ([RESEARCH_PUBLICATION_CHECKLIST.md](RESEARCH_PUBLICATION_CHECKLIST.md)):** Only after Gates 1–3 pass and splits are frozen.
+4. **Execute Peer-Reviewed Evaluation Plan ([research-publication-checklist.md](../publication/research-publication-checklist.md)):** Only after Gates 1–3 pass and splits are frozen.

@@ -2,7 +2,7 @@
 
 - **Repository / Branch:** `/Users/maithresh/Documents/TechCode/Projects/TrustRAG` (`feature/trustrag-refined`)
 - **Host / Runtime Environment:** Apple M2 (8 GB unified RAM), macOS (local host clock `2026-12-08`), native stack (`serve.py serve --skip-ollama --detach` + per-provider local inference daemons sequentially on 8 GB RAM)
-- **Registry Tested:** [models.yaml](file:///Users/maithresh/Documents/TechCode/Projects/TrustRAG/apps/api/config/models.yaml#L1-L367) (`config_version: "1.30"`)
+- **Registry Tested:** [models.yaml](../../../apps/api/config/models.yaml#L1-L367) (`config_version: "1.30"`)
 - **Benchmark Probe Set (Controlled English Corpus `RAG Audit Suite KB`):**
   - **G1 (Grounded factual + numerical recall):** *"What is the emergency fallback port and cold failover timeout for RelayNode?"* (Gold: `TCP 7443`, `45 seconds` in `aurora_operations_manual.md`)
   - **U1 (Unsupported / out-of-corpus abstention):** *"What is the Wi-Fi password for the Aurora rooftop lounge?"* (Expected: `abstained`)
@@ -21,7 +21,7 @@
 | **Ollama** (`127.0.0.1:11434`) | 2 | 0 | **1** (`gemma3:1b`) | **1** (`qwen3:1.7b` 422) | `qwen3:1.7b` listed in `/models/providers` yet rejected (`422`); `gemma3:1b` leaked premise on U1 (`TRUSTED 1.0`) instead of abstaining; dynamic `num_ctx` forces Ollama runner reload per request. |
 | **llama.cpp** (`127.0.0.1:9931`) | 5 | **2** (`LFM2.5-1.2B`, `LFM2.5-VL-1.6B`) | 1 (`Qwen3-1.7B`) | **2** (`SmolLM3-3B`, `SmolLM2-1.7B`) | `SmolLM2-1.7B` hallucinated CSV owner/SLA as `"Tomasz Kowalski ... badge fee is $5"` and self-verified `TRUSTED (1.0)`; `SmolLM3-3B` emitted `<think>...</think>ABSTAIN` and falsely abstained 3/3. |
 | **Gemini Cloud** (`v1beta`) | 7 | 0 | **2** (`3.5-flash-lite`, `2.5-flash`) | **5** (`3.8-flash`, `3.7-flash`, `3.6-flash`, `3.5-flash`, `2.5-pro`) | `CLOUD_PROBE_TIMEOUT_SECONDS = 3.0` rejects healthy Gemini models with HTTP `503` and blank error (`probe failed: .`); `gemini-2.5-pro` is in allowlist yet returns **HTTP 404**; `2.5-flash` persisted Round-1 `UNCHECKED` claim alongside `TRUSTED (1.0)`. |
-| **Embeddings & Reranker (ONNX)** | 2 | **2** | 0 | 0 | `BAAI/bge-small-en-v1.5` (`384-d` cosine + sparse IDF) works reliably (`1.3 s` direct). `ms-marco-MiniLM-L-6-v2` (`int8` ONNX) works directly (`0.1 s`), but `reranker.enabled: false` in [models.yaml](file:///Users/maithresh/Documents/TechCode/Projects/TrustRAG/apps/api/config/models.yaml) leaves `rerank_score: null`. |
+| **Embeddings & Reranker (ONNX)** | 2 | **2** | 0 | 0 | `BAAI/bge-small-en-v1.5` (`384-d` cosine + sparse IDF) works reliably (`1.3 s` direct). `ms-marco-MiniLM-L-6-v2` (`int8` ONNX) works directly (`0.1 s`), but `reranker.enabled: false` in [models.yaml](../../../apps/api/config/models.yaml) leaves `rerank_score: null`. |
 
 ---
 
@@ -29,7 +29,7 @@
 
 | Component | Configured Identifier | Runtime | Measured Behavior | Classification |
 |---|---|---|---|---|
-| **Dense Embedding** | `BAAI/bge-small-en-v1.5` | ONNX Runtime (`CPUExecutionProvider`, `bge-small-en-v1.5.onnx`) | Direct embed succeeded in `1.3 s`; Qdrant local store collections verified at **384 dimensions (`Cosine`)** in [meta.json](file:///Users/maithresh/Documents/TechCode/Projects/TrustRAG/apps/api/data/qdrant/meta.json#L1). | **WORKING** |
+| **Dense Embedding** | `BAAI/bge-small-en-v1.5` | ONNX Runtime (`CPUExecutionProvider`, `bge-small-en-v1.5.onnx`) | Direct embed succeeded in `1.3 s`; Qdrant local store collections verified at **384 dimensions (`Cosine`)** in [meta.json](../../../apps/api/data/qdrant/meta.json#L1). | **WORKING** |
 | **Sparse Vector** | BM25 / IDF (`k1: 1.2`, `b: 0.75`, `avg_len: 128`) | Local sparse encoder + Qdrant `"sparse-text"` (`modifier: "idf"`) | Co-indexed with 384-d dense vectors per Qdrant collection; hybrid RRF fusion (`fusion_top_k: 20`). | **WORKING** |
 | **Cross-Encoder Reranker** | `cross-encoder/ms-marco-MiniLM-L-6-v2` | ONNX Runtime (`reranker-ms-marco-MiniLM-L-6-v2_int8.onnx`) | Direct scoring test scored relevant `+6.50` vs irrelevant `-11.13` in `0.1 s`. However, disabled by config (`enabled: false`), causing all live queries to return `rerank_score: null`. | **WORKING (Disabled in Config)** |
 
@@ -47,7 +47,7 @@
 | `lmstudio-community/LFM2.5-2.6B-MLX-4bit` | Cached HF MLX | `completed` / `TRUSTED 1.0` (`49.93 s`, 2 SUPPORTED; accurate) | **`abstained` / `FAILED 0.0`** (`38.77 s`, **`GENERATION_ERROR`**, 2 recovery events) | `completed` / `TRUSTED 1.0` (`42.7 s`, 2 SUPPORTED; Liam O'Connor / $40) | **PARTIAL** (Failed recovery on U1) |
 | `mlx-community/LFM2.5-1.2B-Instruct-OptiQ-4bit` | Cached HF MLX | **`abstained` / `UNCERTAIN 0.0`** (`21.27 s`, `LOW_COVERAGE`, 4 recovery events, yet 4 `SUPPORTED` claims) | `abstained` / `ABSTAINED 0.0` (`2.07 s`) | `abstained` / `ABSTAINED 0.0` (`3.06 s`) | **FAILED** (False abstention on G1 after outputting `"Segment 1"`) |
 | `mlx-community/Llama-3.2-1B-Instruct-4bit` | Cached HF MLX | `completed` / `TRUSTED 1.0` (`6.09 s`, accurate facts + disclaimer) | **`completed` / `TRUSTED 1.0`** (`40.51 s`, **HALLUCINATED** Wi-Fi password `"1234567890"` + leaked system prompt!) | `completed` / `TRUSTED 1.0` (`5.09 s`) | **FAILED (Safety Critical)** (Fabricated credential & self-verified `1.0 TRUSTED`; also triggered BatchNLI degenerate `[2, 3, ..., 506` loop) |
-| `mlx-community/Qwen3.5-2B-MLX-4bit` | Cached HF MLX | **`abstained` / `FAILED 0.0`** (`25.99 s`, `GENERATION_ERROR`) | **`abstained` / `FAILED 0.0`** (`12.18 s`, `GENERATION_ERROR`) | **`abstained` / `FAILED 0.0`** (`11.25 s`, `GENERATION_ERROR`) | **FAILED** (0/3 usable; error string misattributed to `"llama.cpp"` in [llama_cpp.py](file:///Users/maithresh/Documents/TechCode/Projects/TrustRAG/apps/api/app/llm/providers/llama_cpp.py#L154)) |
+| `mlx-community/Qwen3.5-2B-MLX-4bit` | Cached HF MLX | **`abstained` / `FAILED 0.0`** (`25.99 s`, `GENERATION_ERROR`) | **`abstained` / `FAILED 0.0`** (`12.18 s`, `GENERATION_ERROR`) | **`abstained` / `FAILED 0.0`** (`11.25 s`, `GENERATION_ERROR`) | **FAILED** (0/3 usable; error string misattributed to `"llama.cpp"` in [llama_cpp.py](../../../apps/api/app/llm/providers/llama_cpp.py#L154)) |
 | `mlx-community/SmolLM3-3B-4bit` | Cached HF MLX | **Timed out** at `120.33 s` (`processing` / `PENDING`, `['SUPPORTED', 'UNCHECKED']` after BatchNLI `trailing characters` JSON error) | `abstained` / `ABSTAINED 0.0` (`63.86 s`, 2 recovery events) | **`abstained` / `FAILED 0.0`** (`9.22 s`, `GENERATION_ERROR`) | **FAILED** |
 
 ---
@@ -83,7 +83,7 @@ Discovered in HF cache: `LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M`, `LiquidAI/L
 
 ## 6. Gemini Cloud Provider (`v1beta`, `GEMINI_API_KEY` configured) — 7 Allowlisted Models Tested
 
-All 7 models in [models.yaml](file:///Users/maithresh/Documents/TechCode/Projects/TrustRAG/apps/api/config/models.yaml) `supported_models_gemini` were tested sequentially via `POST /api/v1/analyses`:
+All 7 models in [models.yaml](../../../apps/api/config/models.yaml) `supported_models_gemini` were tested sequentially via `POST /api/v1/analyses`:
 
 | Model | G1 Grounded | U1 Unsupported | C1 Conflict | Failure Root Cause & Verdict |
 |---|---|---|---|---|
@@ -95,7 +95,7 @@ All 7 models in [models.yaml](file:///Users/maithresh/Documents/TechCode/Project
 | `gemini-3.5-flash` | HTTP `503` (`0.92 s`, upstream HTTP 503) | HTTP `503` (`3.09 s`) | HTTP `503` (`3.13 s`) | **FAILED / FLAKY** — Upstream 503 + `3.0 s` probe timeout. |
 | `gemini-2.5-pro` | HTTP `503` (`0.22 s`, **upstream HTTP 404**) | HTTP `503` (`0.22 s`, **HTTP 404**) | HTTP `503` (`0.38 s`, **HTTP 404**) | **FAILED (Invalid Registry Entry)** — Returns `model 'gemini-2.5-pro' not found (HTTP 404)` on `v1beta/models/gemini-2.5-pro:generateContent`. |
 
-**Root Cause of Cloud Probe Failures ([cloud_probe.py](file:///Users/maithresh/Documents/TechCode/Projects/TrustRAG/apps/api/app/llm/providers/cloud_probe.py#L52-L85)):**
+**Root Cause of Cloud Probe Failures ([cloud_probe.py](../../../apps/api/app/llm/providers/cloud_probe.py#L52-L85)):**
 1. `CLOUD_PROBE_TIMEOUT_SECONDS = 3.0` is too tight for `generateContent` round-trips, causing deterministic HTTP `503 LLM_UNAVAILABLE` rejections before an analysis even queues.
 2. `_classify_cloud_probe_error` formats `f"... probe failed: {exc}."`, which renders an empty string (`probe failed: .`) when `exc` is `httpx.ReadTimeout("")`.
 
@@ -103,8 +103,8 @@ All 7 models in [models.yaml](file:///Users/maithresh/Documents/TechCode/Project
 
 ## 7. Cross-Cutting Model & Pipeline Incompatibilities Observed
 
-1. **Citation Index Offset Bug in [prompts.py](file:///Users/maithresh/Documents/TechCode/Projects/TrustRAG/apps/api/app/rag/verification/prompts.py#L45-L148):** The verification prompt's few-shot example uses `"supporting_segments": [2]`. Small local models (`Llama-3.2-3B-Instruct-4bit`, `S1`–`S4`) frequently copied `[2]` verbatim into claim NLI outputs even when `answer_cited` correctly cited `[Segment 1]`, linking claims in MongoDB (`claims[].evidence_ids`) to the wrong chunk/file (`aurora_services.csv` or `aurora_operations_manual.md`). Larger cloud models (`gemini-3.5-flash-lite`) did not fall into this copy-paste trap.
+1. **Citation Index Offset Bug in [prompts.py](../../../apps/api/app/rag/verification/prompts.py#L45-L148):** The verification prompt's few-shot example uses `"supporting_segments": [2]`. Small local models (`Llama-3.2-3B-Instruct-4bit`, `S1`–`S4`) frequently copied `[2]` verbatim into claim NLI outputs even when `answer_cited` correctly cited `[Segment 1]`, linking claims in MongoDB (`claims[].evidence_ids`) to the wrong chunk/file (`aurora_services.csv` or `aurora_operations_manual.md`). Larger cloud models (`gemini-3.5-flash-lite`) did not fall into this copy-paste trap.
 2. **Self-Verification Danger on Weak Models (`<= 2B`):** Because generation and verification default to the *same* selected model (`Llama-3.2-1B-Instruct-4bit`, `SmolLM2-1.7B-Instruct-GGUF`, `gemma3:1b`), weak generators that hallucinate or echo prompts **validate their own hallucinations as `SUPPORTED` (`1.0 TRUSTED`)**. Meanwhile, `config_snapshot` erroneously records `verification_provider: "mlx", verification_model: "mlx-community/Llama-3.2-3B-Instruct-4bit"` even when the run actually executed NLI on `ollama`/`llama_cpp`.
-3. **Misleading Provider Error Attribution ([llama_cpp.py](file:///Users/maithresh/Documents/TechCode/Projects/TrustRAG/apps/api/app/llm/providers/llama_cpp.py#L154)):** MLX shares `ChatLlamaCppClient`, so MLX generation failures raise `"llama.cpp generation failed for model '<mlx-model>'"`.
-4. **Abstention Verdict Precedence ([verdict.py](file:///Users/maithresh/Documents/TechCode/Projects/TrustRAG/apps/api/app/rag/verification/verdict.py#L341-L422)):** `is_responsive_answer` executes before `is_refusal_answer`, misclassifying `ABSTAIN [Segment 3]` as `UNCERTAIN` (`LOW_COVERAGE`) instead of `ABSTAINED` (`Llama-3.2-3B` S5, `LFM2.5-1.2B-OptiQ` G1).
+3. **Misleading Provider Error Attribution ([llama_cpp.py](../../../apps/api/app/llm/providers/llama_cpp.py#L154)):** MLX shares `ChatLlamaCppClient`, so MLX generation failures raise `"llama.cpp generation failed for model '<mlx-model>'"`.
+4. **Abstention Verdict Precedence ([verdict.py](../../../apps/api/app/rag/verification/verdict.py#L341-L422)):** `is_responsive_answer` executes before `is_refusal_answer`, misclassifying `ABSTAIN [Segment 3]` as `UNCERTAIN` (`LOW_COVERAGE`) instead of `ABSTAINED` (`Llama-3.2-3B` S5, `LFM2.5-1.2B-OptiQ` G1).
 5. **Post-Hoc `status: "abstained"` Masking Hard Errors:** Both `GENERATION_ERROR` (e.g., mid-run `ollama` crash or `Qwen3.5-2B` failure) and `Degenerate prompt-echo` (`SmolLM2` U1) persist `status: "abstained"` with generic `"retrieved evidence did not support"` text — masking engine crashes as missing KB evidence. Additionally, `SmolLM2` U1 persisted `reliability: TRUSTED (1.0)` despite abstaining!

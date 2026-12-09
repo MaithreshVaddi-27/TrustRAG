@@ -2,20 +2,20 @@
 
 - **Date:** 2026-12-09 · **Branch:** `feature/trustrag-refined` · **HEAD:** `35397cb` (synced with `origin/feature/trustrag-refined`, no ahead/behind)
 - **Scope of this session:** Read-only audit. No code or configuration changed. This file is the only write.
-- **Sources checked:** `IMPLEMENTATION_ROADMAP.md` (I-01–I-15), `RESEARCH_PUBLICATION_CHECKLIST.md` (Gates 1–6),
-  `FINAL_READINESS_REPORT.md`, `PHASE1_ENVIRONMENT.md`, `MANUAL_TEST_REPORT.md`,
-  `QUALITY_PERFORMANCE_SECURITY_REPORT.md`, `MODEL_COMPATIBILITY_REPORT.md`,
-  `RESEARCH_GAP_AND_EVALUATION_PLAN.md`, plus code and targeted tests (below).
-  `PROGRESS.md`, `REMEDIATION_PLAN.md`, `FRONTEND_AUDIT.md` were also read — all three are **untracked** and stale (see §4).
+- **Sources checked:** `implementation-roadmap.md` (I-01–I-15), `research-publication-checklist.md` (Gates 1–6),
+  `final-readiness-report.md`, `phase-1-environment.md`, `manual-test-report.md`,
+  `quality-performance-security-report.md`, `model-compatibility-report.md`,
+  `research-gap-and-evaluation-plan.md`, plus code and targeted tests (below).
+  `progress.md`, `remediation-plan.md`, `frontend-audit.md` were also read — all three are **untracked** and stale (see §4).
 
 ## 1. Git state (preserved as found)
 
 ```text
 ## feature/trustrag-refined...origin/feature/trustrag-refined   (no ahead/behind, no staged/unstaged diff)
 ?? apps/api/trustrag-brave-festival-guide.txt      (194 B stray fixture; pre-existing since Phase 1 — left untouched)
-?? docs/research-readiness/FRONTEND_AUDIT.md        (untracked, stale — §4)
-?? docs/research-readiness/PROGRESS.md              (untracked, stale — §4)
-?? docs/research-readiness/REMEDIATION_PLAN.md      (untracked, stale — §4)
+?? docs/research/reports/frontend-audit.md        (untracked, stale — §4)
+?? docs/research/archive/progress.md              (untracked, stale — §4)
+?? docs/research/planning/remediation-plan.md      (untracked, stale — §4)
 ```
 
 Recent commits after the roadmap baseline (`9dee169`): `fd71548` (P0/I-01–I-03) → `5a3cd2f` (P1/I-04–I-07) →
@@ -46,7 +46,7 @@ criterion not fully met · **Unverified** = claimed but no evidence this session
 | I-14 E2E + 409/UNCHECKED UX | Fixed | 409 guidance `DocumentTable.jsx:76`; UNCHECKED count/flag `ClaimInspector.jsx:42,106`; `e2e/workflow.live.spec.js` exists | **Partial/unverified** — live spec is only a route smoke (login/headings/console; **no upload, SSE, segments, JSON-LD export assertions** despite its header) and is skipped unless `E2E_LIVE_STACK=1`; not run this session |
 | I-15 Cross-platform | Remaining | No Linux/Windows/Docker clean-room evidence in repo; `README.md:870` claims a CI `cross-platform` matrix — not verified here | **Incomplete/unverified** — correctly still open in roadmap |
 
-## 3. Publication Gates 1–6 (`RESEARCH_PUBLICATION_CHECKLIST.md` — accurate as written)
+## 3. Publication Gates 1–6 (`research-publication-checklist.md` — accurate as written)
 
 | Gate | Status | Evidence |
 |---|---|---|
@@ -59,11 +59,11 @@ criterion not fully met · **Unverified** = claimed but no evidence this session
 
 ## 4. Stale documentation (do not trust at face value — none of this was changed this session)
 
-1. **`FINAL_READINESS_REPORT.md`** (tracked) — written at HEAD `9dee169`, pre-I-01. Its §2.2 open-debt list is superseded by I-01–I-14.
-2. **`PROGRESS.md`** (untracked) — checkpoint at `cab82fb`; says "P1/P2 proposed, not implemented." Superseded.
-3. **`REMEDIATION_PLAN.md`** (untracked) — says "neither batch has started." Superseded by `fd71548`/`5a3cd2f`.
-4. **`FRONTEND_AUDIT.md`** (untracked) — S1–S3/O1–O2 "awaiting approval, no implementation." Superseded by `c3d8859` (I-13).
-5. `IMPLEMENTATION_ROADMAP.md` header overclaims slightly: I-06, I-08, I-10, I-11, I-12, I-14 are **partial** per §2, not fully complete.
+1. **`final-readiness-report.md`** (tracked) — written at HEAD `9dee169`, pre-I-01. Its §2.2 open-debt list is superseded by I-01–I-14.
+2. **`progress.md`** (untracked) — checkpoint at `cab82fb`; says "P1/P2 proposed, not implemented." Superseded.
+3. **`remediation-plan.md`** (untracked) — says "neither batch has started." Superseded by `fd71548`/`5a3cd2f`.
+4. **`frontend-audit.md`** (untracked) — S1–S3/O1–O2 "awaiting approval, no implementation." Superseded by `c3d8859` (I-13).
+5. `implementation-roadmap.md` header overclaims slightly: I-06, I-08, I-10, I-11, I-12, I-14 are **partial** per §2, not fully complete.
 
 ## 5. Verification performed this session (targeted only — full suites NOT rerun)
 
@@ -76,9 +76,9 @@ criterion not fully met · **Unverified** = claimed but no evidence this session
 | `vitest run ReliabilityAreaChart.test.jsx ClaimInspector.test.jsx DocumentTable.test.jsx` | **13 passed (3 files)** |
 | `gh api repos/{owner}/{repo}/branches/feature/trustrag-refined/protection` | **404 — branch not protected** |
 
-Not rerun: full backend suite (historical 935-pass figure in `PROGRESS.md` predates `35397cb`), full frontend suite,
+Not rerun: full backend suite (historical 935-pass figure in `progress.md` predates `35397cb`), full frontend suite,
 Playwright (any spec), live stack (Mongo/Qdrant/LLM), Docker Compose runtime, `uv sync --locked`, `npm ci`/build.
-Local `.venv` is Python 3.11.15 (CI also pins 3.11) — historical interpreter-mismatch warnings in `PROGRESS.md` not reproduced in these runs.
+Local `.venv` is Python 3.11.15 (CI also pins 3.11) — historical interpreter-mismatch warnings in `progress.md` not reproduced in these runs.
 
 ## 6. Bottom line for review
 

@@ -1,6 +1,6 @@
 # TrustRAG Research Experiments (offline, no generation)
 
-Location history: datasets were first staged under `docs/research-readiness/experiments/data/` (2026-12-09),
+Location history: datasets were first staged under `docs/research/experiments/data/` (2026-12-09),
 then moved here to repo-root `experiments/` and the old docs directory deleted, per owner decision.
 No application code was changed for these experiments. Raw downloads are git-untracked (see `.gitignore` here);
 scripts, results JSON, and this README are the durable record.
@@ -23,7 +23,7 @@ sentence scoring is batched in bulk ONNX calls — identical per-text math, far 
 Models reused as-is from TrustRAG's own engines: `BAAI/bge-small-en-v1.5` ONNX (384-d) and
 `cross-encoder/ms-marco-MiniLM-L-6-v2` int8 ONNX. No generator LLM, no NLI weights, no live stack were available
 (all localhost provider ports refused connections), so **no generation, Self-RAG, CRAG, or T-Full results exist**.
-Detector/retrieval "baselines" below are relevance proxies — not entailment verifiers. See `../docs/research-readiness/RESEARCH_PUBLICATION_CHECKLIST.md` Gate 3.
+Detector/retrieval "baselines" below are relevance proxies — not entailment verifiers. See `../docs/research/publication/research-publication-checklist.md` Gate 3.
 
 ## Dataset provenance, licensing, ground truth (web-verified 2026-12-09)
 
@@ -59,7 +59,7 @@ Full per-file schemas/counts: `results/dataset_analysis.json`.
 - **Novelty: NOT ESTABLISHED.** Closest prior work (Self-RAG, CRAG, FActScore-style filters, RAGTruth detectors) was not
   implemented; T-Full was not run (no generator/NLI). TrustRAG's defensible increment at this point is engineering
   (rank provenance, segment→chunk mapping, temporal propagation, verifier decoupling — verified unit-level in
-  `docs/research-readiness/IMPLEMENTATION_VERIFICATION_REPORT.md`), not a validated research novelty claim.
+  `docs/research/audit/implementation-verification-report.md`), not a validated research novelty claim.
 - **H1 (targeted verification improves factual precision): NOT TESTED** — needs generation + decoupled NLI + baselines.
   Proxy detectors (below) measure related but different things.
 - **H2 (temporal propagation improves wrong-version/conflict detection): NOT TESTED end-to-end.** Unit evidence only:

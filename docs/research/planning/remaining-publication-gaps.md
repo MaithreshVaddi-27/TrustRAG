@@ -1,7 +1,7 @@
 # Remaining Publication Gaps — Ordered (2026-12-09 audit)
 
 Ordered by dependency: each step unblocks the next. Effort/risk notes are auditor estimates, not commitments.
-Companion: `FINAL_RESEARCH_AUDIT.md` (findings F1–F12), `EXPERIMENT_RESULTS_SUMMARY.md` (recalculated evidence).
+Companion: `final-research-audit.md` (findings F1–F12), `experiment-results-summary.md` (recalculated evidence).
 
 ## P0 — Finish or fix what is already running (days, no new infra)
 
