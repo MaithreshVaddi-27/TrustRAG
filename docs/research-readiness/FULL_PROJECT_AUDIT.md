@@ -134,3 +134,27 @@ Error path: requesting a non-existent model from MLX returned HTTP **404** (corr
 1. Native teardown error after pytest (item 5).
 2. Whether `apps/api/trustrag-brave-festival-guide.txt` should be kept or deleted (item 6).
 3. Whether the repo MLX default should move from 3B to 1B (item 8).
+
+## 8. Post-audit remediation (dependency + native teardown)
+
+**Python (uv.lock, all extras synced):** pyjwt 2.15.1, pymongo 4.20.2, urllib3 2.8.0,
+setuptools 84.2.1, pyasn1 0.6.5, ragas 0.4.4, pillow 13.0.0, mcp 2.3.0, multidict 6.9.1,
+opentelemetry-api 1.46.1, filelock 4.4.1, langgraph-sdk 0.4.14, certifi 2026.11.20,
+dnspython 2.9.2, aiohttp 3.14.5, yarl 1.25.1.
+
+**Residual Python advisories (no published fix):** `diskcache 5.6.3` (PYSEC-2026-2447),
+`ecdsa 0.19.2` (PYSEC-2026-1325), `python-jose 3.5.0` (PYSEC-2026-4298). `python-jose`
+is the JWT library; replacing it would be a code change, not a dependency bump.
+
+**Web:** production audit 0; the remaining moderate advisories are in eslint 8's
+`glob@7` chain (via rimraf) and require an eslint 9 flat-config migration.
+
+**Native teardown abort:** the full pytest run intermittently exits 134 (SIGABRT)
+after printing the summary, with `recursive_mutex lock failed` from a native
+destructor. It was observed several times and also followed by six consecutive
+exit-0 runs; the test results are always 991 passed. A per-module sweep and a
+pairwise/triple sweep of the native-heavy modules (pymupdf, onnxruntime, torch,
+qdrant) did not reproduce it in isolation, so it is an order-dependent native
+shutdown race, not a test failure. Mitigation if it recurs in CI: pin or upgrade
+`pymupdf`/`onnxruntime`, or run the suite in a subprocess whose exit code is read
+from the JUnit XML rather than the interpreter status.
