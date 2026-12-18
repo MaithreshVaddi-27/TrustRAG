@@ -17,11 +17,11 @@
  * The hero copy and its measurement footnote.
  */
 export const HERO = {
-  headline: ['Every claim,', 'checked against', 'its evidence.'],
+  headline: ['Check what', 'your sources', 'support.'],
   lede:
-    'CiteLatch splits a draft answer into claims and checks them against retrieved evidence. It can search again or withhold the answer when support falls short.',
+    'Ask a question about your documents. CiteLatch checks individual claims against the passages it finds and can retry or abstain when evidence is weak.',
   note: {
-    text: 'Served evidence contained the expected text for 26 of 27 answerable questions in a historical 33-question evaluation.',
+    text: 'In a 33-question test, retrieval found the expected text for 26 of 27 answerable questions.',
     href: 'https://github.com/MaithreshVaddi-27/TrustRAG/blob/main/docs/engineering/benchmark-results/eval_accuracy_gemma3_1b.json',
     linkText: 'View the evaluation results',
   },
@@ -43,7 +43,7 @@ export const HERO_RECORDS = [
   {
     index: 'q012 · claim 5 of 5',
     claim: 'Default request rate limit: 50 requests per second per tenant',
-    citation: 'limits-2025.txt · chunk 0 · retrieval 0.670',
+    citation: 'limits-2025.txt · chunk 0',
     hash: '9dccc0bfdbfa9f19…2a9b9ab5',
     status: 'supported',
     metric: { label: 'retrieval', value: '0.670' },
@@ -52,12 +52,12 @@ export const HERO_RECORDS = [
   {
     index: 'mlx q011 · claim 1 of 1',
     claim: 'Default token lifetime is 14 days',
-    citation: 'service-api.md · chunk 0 · retrieval 0.712',
+    citation: 'service-api.md · chunk 0',
     hash: '726570e5475034a4…61b6b5d',
     status: 'contradicted',
     metric: { label: 'retrieval', value: '0.712' },
     conflict:
-      'The context states that the default token lifetime in 2025 is 14 days in the ‘limits-2025.txt’ segment, but the ‘service-api.md’ segment specifies a default token lifetime of 30 days. Since the claim asserts a default token lifetime of 14 days, and the service API specifies 30 days, the claim is contradicted by the most current and specific context.',
+      'The sources disagree. The limits file says 14 days. The verifier used the API guide, which says 30 days.',
     sealed: true,
   },
 ]

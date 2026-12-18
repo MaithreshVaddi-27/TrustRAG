@@ -20,7 +20,7 @@ export default function LandingCTA() {
 
       <div className="lx-cta__actions">
         <Link to="/register" className="lx-btn lx-btn--primary lx-btn--large">
-          Start auditing
+          Create account
           <ArrowRight className="lx-btn__icon" size={16} strokeWidth={1.5} aria-hidden="true" />
         </Link>
         <Link to="/login" className="lx-btn lx-btn--secondary lx-btn--large">

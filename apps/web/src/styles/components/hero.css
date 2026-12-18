@@ -13,7 +13,7 @@
 
 @media (min-width: 1024px) {
   .lx-hero {
-    padding-top: var(--step-24);
+    padding-top: var(--step-16);
     padding-bottom: var(--step-24);
   }
 }
@@ -205,6 +205,27 @@
 
 .lx-preview__body {
   padding: var(--step-5);
+}
+
+@media (max-width: 480px) {
+  .lx-hero {
+    padding-top: var(--step-10);
+  }
+
+  .lx-hero__actions .lx-btn {
+    flex: 1 0 auto;
+    padding-inline: var(--step-3);
+  }
+
+  .lx-preview__chrome {
+    flex-wrap: wrap;
+    gap: var(--step-2);
+    padding-inline: var(--step-3);
+  }
+
+  .lx-preview__body {
+    padding: var(--step-3);
+  }
 }
 
 @media (min-width: 1024px) {

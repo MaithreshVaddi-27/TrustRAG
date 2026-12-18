@@ -7,10 +7,24 @@ import { authStore } from '@/store/authStore'
 
 let restoreInFlight = null
 
+// A static host can return its HTML fallback with status 200 for an API route.
+const invalidResponse = 'Could not confirm your account. Check the API connection and try again.'
+
+function requireProfile(user) {
+  if (typeof user?.id !== 'string' || !user.id.trim() ||
+      typeof user.email !== 'string' || !user.email.trim()) {
+    throw new Error(invalidResponse)
+  }
+  return user
+}
+
 export const authService = {
   async login(email, password) {
     const { data } = await api.post('/api/v1/auth/login', { email, password })
-    authStore.setSession(data.access_token, data.user)
+    if (typeof data?.access_token !== 'string' || !data.access_token.trim()) {
+      throw new Error(invalidResponse)
+    }
+    authStore.setSession(data.access_token, requireProfile(data.user))
     return data
   },
 
@@ -25,7 +39,7 @@ export const authService = {
     restoreInFlight = (async () => {
       try {
         const { data } = await api.get('/api/v1/auth/me')
-        authStore.setCookieSession(data)
+        authStore.setCookieSession(requireProfile(data))
         return data
       } catch {
         return null
@@ -43,7 +57,7 @@ export const authService = {
       password,
       full_name: fullName,
     })
-    return data
+    return requireProfile(data)
   },
 
   async logout() {

@@ -17,7 +17,7 @@
  * The closing statement.
  */
 export const CTA = {
-  headline: 'Put a claim checker in front of your answers.',
+  headline: 'Try it with your own documents.',
   lede:
-    'Deploy a knowledge base, audit what the model claims, and recover the answers that do not hold up — before a reader finds the gap.',
+    'Create a collection, upload a document and ask your first question. Open the evidence to see which passages support the answer.',
 }

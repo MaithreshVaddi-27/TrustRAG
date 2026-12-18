@@ -34,11 +34,11 @@ export default function HeroSection() {
 
           <div className="lx-hero__actions lx-enter">
             <Link to="/register" className="lx-btn lx-btn--primary lx-btn--large">
-              Start auditing
+              Create account
               <ArrowRight className="lx-btn__icon" size={16} strokeWidth={1.5} aria-hidden="true" />
             </Link>
             <a href="#simulation" className="lx-btn lx-btn--secondary lx-btn--large">
-              See a verification run
+              View example
             </a>
           </div>
 
@@ -61,7 +61,7 @@ export default function HeroSection() {
             aria-label="Two claims from measured verification runs"
           >
             <div className="lx-preview__chrome">
-              <span className="lx-preview__title">verification ledger · measured runs</span>
+              <span className="lx-preview__title">Saved runs</span>
               <span className="lx-preview__chrome-meta">
                 <span className="lx-micro">
                   2 claims · <span className="lx-signal">1 contradicted</span>
@@ -83,8 +83,8 @@ export default function HeroSection() {
               ))}
 
               <p className="lx-preview__caption">
-                Two claims taken from the frozen 27-query reliability baseline. The document
-                reference and the SHA-256 root hash are the real ones, recorded at ingestion.
+                Examples from two saved evaluations. Retrieval scores measure relevance,
+                while the verdict describes whether the passage supports the claim.
               </p>
             </div>
           </div>
