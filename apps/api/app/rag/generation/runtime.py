@@ -32,9 +32,8 @@ from app.rag.generation.dynamic_ctx import calculate_dynamic_num_ctx
 from app.rag.generation.invoke import _invoke_kwargs_for_provider
 from app.rag.generation.prompt import (
     _grounding_prompt,
-    neutralize_prompt_fences,
+    grounded_question,
     sanitize_untrusted_context,
-    strip_query_injection_directives,
 )
 from app.security.exceptions import ConfigurationError, GenerationError
 
@@ -110,6 +109,11 @@ async def generate_grounded_answer(
         return "ABSTAIN"
 
     try:
+        sanitized_query = grounded_question(query)
+        if not sanitized_query:
+            logger.info("No usable question after filtering, abstaining")
+            return "ABSTAIN"
+
         # Load config for dynamic context sizing
         cfg = get_model_config()
 
@@ -133,13 +137,6 @@ async def generate_grounded_answer(
         context_str, chunk_indices = format_context_with_chunk_indices(
             chunks, provider=resolved_provider
         )
-
-        # Sanitize query and untrusted context before prompt assembly. Pure
-        # override/exfiltration queries abstain immediately without invoking the LLM.
-        sanitized_query = strip_query_injection_directives(neutralize_prompt_fences(query))
-        if not sanitized_query or sum(ch.isalnum() for ch in sanitized_query) < 3:
-            logger.warning("Prompt-injection override query detected; abstaining immediately")
-            return "ABSTAIN"
 
         sanitized_context = sanitize_untrusted_context(context_str)
 

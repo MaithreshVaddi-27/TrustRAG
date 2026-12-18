@@ -31,7 +31,7 @@ class AgentState(TypedDict):
     user_id: str | None
     kb_id: str
     query: str
-    current_query: str
+    current_query: str  # Search terms only. Rewrites may omit constraints from query.
     answer: str | None
     chunks: list[dict[str, Any]]
     evidence_ids: list[ObjectId]
@@ -40,6 +40,7 @@ class AgentState(TypedDict):
     segment_provenance: list[dict[str, Any]]
     attempts: int
     verdict_status: str  # "PASS" | "FAIL"
+    last_regeneration_fingerprint: str | None
     recovery_strategy: str | None  # "query_rewrite" | "re_retrieve" | "regenerate" | None
     reliability_score: float | None
     diagnosis_type: str | None
@@ -105,6 +106,7 @@ def initial_state(
         segment_provenance=[],
         attempts=0,
         verdict_status="FAIL",
+        last_regeneration_fingerprint=None,
         recovery_strategy=None,
         reliability_score=None,
         diagnosis_type=None,

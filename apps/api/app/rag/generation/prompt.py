@@ -120,6 +120,12 @@ def strip_query_injection_directives(query: str | None) -> str:
     return " ".join(kept).strip()
 
 
+def grounded_question(query: str) -> str:
+    """Apply the same question guard before generation and search expansion."""
+    cleaned = strip_query_injection_directives(neutralize_prompt_fences(query))
+    return cleaned if sum(ch.isalnum() for ch in cleaned) >= 3 else ""
+
+
 def sanitize_untrusted_context(context: str | None) -> str:
     """Neutralize prompt fences and redact imperative injection sentences in context."""
     fenced = neutralize_prompt_fences(context)

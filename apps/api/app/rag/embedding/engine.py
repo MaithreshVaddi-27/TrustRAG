@@ -215,7 +215,9 @@ class ONNXBGEEmbeddings(Embeddings):
 
         out: list[np.ndarray] = []
         override = int(getattr(self, "embed_micro_batch_override", 0) or 0)
-        if override > 0:
+        if len(texts) == 1:
+            step = 1
+        elif override > 0:
             step = override
         else:
             try:
@@ -244,6 +246,8 @@ class ONNXBGEEmbeddings(Embeddings):
             ort_outputs = self.session.run(self.output_names, ort_inputs)
             embeddings = ort_outputs[0]  # Already L2 normalized by the model
             out.append(embeddings)
+        if len(out) == 1:
+            return out[0]
         return (
             np.concatenate(out, axis=0)
             if out
@@ -253,14 +257,14 @@ class ONNXBGEEmbeddings(Embeddings):
     def embed_query(self, text: str) -> list[float]:
         """Embed a single query text."""
         emb = self._encode_batch([text], is_query=True)
-        return cast(list[float], emb[0].astype(np.float32).tolist())
+        return cast(list[float], emb[0].astype(np.float32, copy=False).tolist())
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         """Embed a batch of document texts."""
         if not texts:
             return []
         emb = self._encode_batch(texts, is_query=False)
-        return cast(list[list[float]], emb.astype(np.float32).tolist())
+        return cast(list[list[float]], emb.astype(np.float32, copy=False).tolist())
 
     async def aembed_query(self, text: str) -> list[float]:
         """Async embed query (runs in thread pool)."""

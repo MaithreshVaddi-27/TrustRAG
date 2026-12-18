@@ -345,11 +345,19 @@ def test_reranker_sends_token_type_ids_when_the_graph_expects_them():
     assert "token_type_ids" in session.run_calls[0]
 
 
+def test_single_query_skips_ingest_batch_sizing():
+    emb = _make_embedder(_FakeSession(), micro_batch_size=0)
+    with patch("app.rag.embedding.engine.get_ingest_embed_batch_size") as size:
+        assert len(emb.embed_query("Museum hours")) == EMBED_DIM
+    size.assert_not_called()
+
+
 def test_reranker_handles_two_dimensional_logits():
     """A (N,1) logit head must collapse to N scores, not N x 1."""
     session = _FakeRerankSession()
     rr = _make_reranker(session)
     scores = rr.predict([("q", f"d{i}") for i in range(3)], batch_size=8)
+    assert np.shares_memory(scores, session.logits)
     assert np.asarray(scores).shape == (3,), f"bad score shape: {np.asarray(scores).shape}"
 
 

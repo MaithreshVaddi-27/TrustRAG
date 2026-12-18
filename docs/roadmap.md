@@ -20,12 +20,20 @@ Keep the API, graph and local ONNX index together for now. The saved runs point 
 | Order | Change | Evidence that would justify keeping it |
 |---|---|---|
 | First | Join the [ranked passages](../apps/api/app/rag/retrieval/retriever.py), [prompt segments](../apps/api/app/rag/generation/context.py) and [stored answer](../apps/api/app/services/pipeline.py) by attempt, document version and segment. Reuse trace events and store identifiers instead of copying private text. | A reviewer can distinguish a retrieval miss, context truncation, missing citation, unsupported claim and withheld answer on each of the seven cases. |
-| Next | Extend the [recovery policy](../apps/api/app/rag/agent/graph/nodes/recovery.py) to compare evidence IDs, settings and failure reason across attempts. First record when it would stop without changing decisions. | A paired replay saves calls with no loss of supported answers or increase in false acceptance. Include cases where a retry recovers from a transient error. |
+| Next | Review flagged repeats in [recovery runs](../apps/api/app/rag/agent/graph/nodes/recovery.py) before changing retry limits. | A paired replay saves calls with no loss of supported answers or increase in false acceptance. Include cases where a retry recovers from a transient error. |
 | Next | Show a claim beside its source passage and document date. Distinguish a model citation from evidence linked later by the verifier. Show the reason for an abstention. | A reader can locate a supporting or conflicting clause and identify missing evidence without reading the raw trace. |
 | Later | Add a provider check that separates endpoint availability, model discovery, loaded state and a user-triggered generation check. | Users can resolve a closed app, unselected model or quota problem without an automatic billable request. |
 | Conditional | Move long-running analyses to durable workers only if restart tests demonstrate lost jobs or measured queues exceed the agreed target. Preserve request identity, cancellation and ownership. | Recovery after a restart produces one final record per request without duplicate provider calls. |
 
 For research, prioritize blinded review of answerability and conflict handling over expanding the model catalog. See the [submission checklist](research-paper/REMAINING_WORK.md).
+
+## Reading recovery records
+
+Search rewrites can drop a date or condition. Generation and verification now use the original question even when retrieval uses different search terms.
+
+In new `recovery_runs` records, `diagnosis_type` explains the failure. Compare `strategy` with `effective_strategy` to see when a full context window turns a wider search into regeneration. A null effective strategy means no further round was scheduled.
+
+`repeated_regeneration` flags consecutive regeneration decisions for low coverage or conflicting evidence when the draft, diagnosis, ordered evidence IDs, question, search terms and model settings match. The flag excludes refusals, transient errors and incomplete evidence IDs. It does not stop the retry. Older records lack these fields, so the saved baseline cannot tell us how many calls were avoidable.
 
 ## Release checks
 

@@ -178,11 +178,11 @@ class ONNXCrossEncoder:
             # (token_type_ids exists only when the export included it).
             inputs: dict[str, np.ndarray] = {}
             if "input_ids" in session_inputs:
-                inputs["input_ids"] = encoded["input_ids"].astype(np.int64)
+                inputs["input_ids"] = encoded["input_ids"].astype(np.int64, copy=False)
             if "attention_mask" in session_inputs:
-                inputs["attention_mask"] = encoded["attention_mask"].astype(np.int64)
+                inputs["attention_mask"] = encoded["attention_mask"].astype(np.int64, copy=False)
             if "token_type_ids" in session_inputs and "token_type_ids" in encoded:
-                inputs["token_type_ids"] = encoded["token_type_ids"].astype(np.int64)
+                inputs["token_type_ids"] = encoded["token_type_ids"].astype(np.int64, copy=False)
 
             outputs = self._session.run(None, inputs)
 
@@ -197,13 +197,11 @@ class ONNXCrossEncoder:
             else:
                 # For classification heads, take the positive class (usually index 1)
                 scores = logits[:, 1] if logits.shape[1] > 1 else logits[:, 0]
-            all_scores.append(scores.astype(np.float32))
+            all_scores.append(scores.astype(np.float32, copy=False))
 
-        return (
-            np.concatenate(all_scores).astype(np.float32)
-            if all_scores
-            else np.array([], dtype=np.float32)
-        )
+        if len(all_scores) == 1:
+            return all_scores[0]
+        return np.concatenate(all_scores) if all_scores else np.array([], dtype=np.float32)
 
     def __call__(self, *args: Any, **kwargs: Any) -> np.ndarray:
         """Allow calling like a function."""

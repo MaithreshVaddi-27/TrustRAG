@@ -135,7 +135,7 @@ async def verification_node(state: AgentState) -> AgentState:
         extra_kwargs: dict[str, Any] = {}
         has_var_kw = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
         if "query" in sig.parameters or has_var_kw:
-            extra_kwargs["query"] = state.get("current_query") or state.get("query")
+            extra_kwargs["query"] = state.get("query", state.get("current_query"))
         if state.get("reference_time") is not None and (
             "reference_time" in sig.parameters or has_var_kw
         ):

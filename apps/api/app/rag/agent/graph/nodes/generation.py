@@ -60,7 +60,7 @@ async def generation_node(state: AgentState) -> AgentState:
         )
 
         answer = await _graph_mod.generate_grounded_answer(
-            state["current_query"],
+            state.get("query", state["current_query"]),
             state["chunks"],
             provider=state.get("llm_provider"),
             model=state.get("llm_model"),
