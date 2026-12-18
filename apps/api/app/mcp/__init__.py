@@ -1,1 +1,1 @@
-"""TRUSTRAG — Model Context Protocol (MCP) Package."""
+"""CiteLatch — Model Context Protocol (MCP) Package."""

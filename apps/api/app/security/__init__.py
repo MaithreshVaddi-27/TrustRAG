@@ -1,5 +1,5 @@
 """
-TRUSTRAG — security and authentication capability package.
+CiteLatch — security and authentication capability package.
 
 Re-exports from the canonical submodules so ``app.security`` behaves as a
 single package:

@@ -74,9 +74,9 @@ export default function LandingNavbar() {
     <>
       <header className="lx-nav" data-scrolled={scrolled}>
         <div className="lx-container lx-nav__inner">
-          <Link to="/" className="lx-nav__brand" aria-label="TrustRAG home">
+          <Link to="/" className="lx-nav__brand" aria-label="CiteLatch home">
             <TrustRagEmblem size={30} />
-            <span className="lx-nav__wordmark">TRUSTRAG</span>
+            <span className="lx-nav__wordmark">CiteLatch</span>
           </Link>
 
           <nav className="lx-nav__links" aria-label="Sections">
@@ -120,7 +120,7 @@ export default function LandingNavbar() {
           aria-label="Menu"
         >
           <div className="lx-drawer__top">
-            <span className="lx-nav__wordmark">TRUSTRAG</span>
+            <span className="lx-nav__wordmark">CiteLatch</span>
             <button
               type="button"
               className="lx-nav__toggle"

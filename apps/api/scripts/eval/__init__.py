@@ -1,5 +1,5 @@
 """
-TRUSTRAG — the evaluation package.
+CiteLatch — the evaluation package.
 
 Everything that measures *accuracy* lives here, so that a run is one command
 and the ground truth it is scored against is never separated from the

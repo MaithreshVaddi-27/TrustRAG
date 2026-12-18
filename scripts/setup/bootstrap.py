@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-TRUSTRAG — Pre-backend bootstrap (run before uvicorn / docker compose).
+CiteLatch — Pre-backend bootstrap (run before uvicorn / docker compose).
 
 What it does:
   1. Ensures ONNX embedding + reranker weights are cached locally
@@ -85,7 +85,7 @@ def main() -> int:
     force = "--force" in args
     skip_discovery = "--skip-discovery" in args
 
-    print("[bootstrap] TRUSTRAG pre-backend bootstrap")
+    print("[bootstrap] CiteLatch pre-backend bootstrap")
 
     # ── Phase 1: ONNX weights (the slow part on first run, ~1s when cached) ──
     forward = []

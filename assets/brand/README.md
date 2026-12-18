@@ -1,4 +1,4 @@
-# TrustRAG — brand mark · Overlap
+# CiteLatch — brand mark · Overlap
 
 **Idea.** The claim is a solid Chrome Silver disc; the corpus is a Chrome Silver ring.
 Exactly half the claim is grounded inside the evidence, and the single Laser Crimson point
@@ -19,7 +19,7 @@ Obsidian substrate, Chrome Silver as the voice, and Laser Crimson exactly once �
 | `brand-board.html` · `brand-board.png` | Usage board (dark) |
 
 In the product the mark is rendered by
-`apps/web/src/components/common/TrustRagLogo.jsx` (`TrustRagEmblem`). Web icons live in
+`apps/web/src/components/shared/TrustRagLogo.jsx` (`TrustRagEmblem`). Web icons live in
 `apps/web/public/icons/` and are wired through `index.html` and `public/manifest.json`.
 
 ## Colour

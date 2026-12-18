@@ -1,5 +1,5 @@
 /**
- * TrustRAG — landing page content.
+ * CiteLatch — landing page content.
  *
  * Every string on the marketing page lives here so the components stay
  * presentational and the copy can be reviewed in one place.
@@ -7,7 +7,7 @@
  * Split by section. Each module owns one export; `data/index.js` re-exports
  * them for the components that want a single import.
  *
- * Benchmark figures carry their provenance in the `note` field. TrustRAG's
+ * Benchmark figures carry their provenance in the `note` field. CiteLatch's
  * own numbers are measured on the internal reliability fixture documented in
  * `docs/evaluation/`; competitor figures are published literature values.
  * Do not add a number without a source.
@@ -163,7 +163,7 @@ audited = await audit_evidence_integrity(chunks)
     title: 'Model Context Protocol server',
     tagline: 'Standard JSON-RPC 2.0 agent connectivity',
     desc:
-      'TrustRAG exposes its search and verification tools over MCP, so an external agent — Claude Desktop, Cursor, or your own orchestrator — can call the audit directly instead of re-implementing it. Every call is scoped to the knowledge base the caller is allowed to read.',
+      'CiteLatch exposes its search and verification tools over MCP, so an external agent — Claude Desktop, Cursor, or your own orchestrator — can call the audit directly instead of re-implementing it. Every call is scoped to the knowledge base the caller is allowed to read.',
     highlights: [
       'Claude and Cursor compatible',
       'Stdio JSON-RPC transport',

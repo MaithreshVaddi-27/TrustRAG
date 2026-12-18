@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Shared ONNX Runtime session factory (less RAM + faster inference).
+CiteLatch — Shared ONNX Runtime session factory (less RAM + faster inference).
 
 Single place where every ORT ``SessionOptions`` in the backend is built.
 Both the embedding engine (``onnx_embeddings.py``) and the reranker

@@ -1,10 +1,10 @@
-# TrustRAG product specification
+# CiteLatch product specification
 
 This document describes product requirements and design intent. For current behavior consult the [API router](../../apps/api/app/api/router.py), [web routes](../../apps/web/src/App.jsx), [model policy](../../apps/api/config/models.yaml) and [application checks](../engineering/backend-model-readiness-2026-12-18.md). Planned comparisons and acceptance criteria remain subject to verification.
 
 ## 1. Product Definition
 
-**TRUSTRAG** is an AI reliability workbench for Retrieval-Augmented Generation (RAG).
+**CiteLatch** is an AI reliability workbench for Retrieval-Augmented Generation (RAG).
 
 ### Core problem
 
@@ -16,7 +16,7 @@ Standard RAG can fail because:
 - citations exist but do not actually support claims;
 - the system knows it lacks sufficient evidence but still answers.
 
-TRUSTRAG must therefore implement:
+CiteLatch must therefore implement:
 
 ```text
 Query
@@ -42,7 +42,7 @@ Re-verify
 Grounded Answer / Abstain
 ```
 
-TRUSTRAG is **not** a generic chatbot, generic RAG demo, AI testing product, or multi-agent swarm.
+CiteLatch is **not** a generic chatbot, generic RAG demo, AI testing product, or multi-agent swarm.
 
 The portfolio differentiator is the **reliability → diagnosis → recovery loop**.
 
@@ -132,7 +132,7 @@ Provider choice must be documented and verified at deployment time because free-
                            ▼
                         FastAPI
                            │
-                    TRUSTRAG Services
+                    CiteLatch Services
                            │
         ┌──────────────────┼──────────────────┐
         ▼                  ▼                  ▼
@@ -193,7 +193,7 @@ No cloud keys are required. Both stages use `provider: auto`, which selects an e
 - Tracks ingestion status, analysis results, claim verification, recovery history
 - Evidence integrity audit: SHA-256 hash comparison of served chunks vs `document_chunks`
 
-**TRUSTRAG Core Logic (independent of LangChain/LangGraph)**
+**CiteLatch Core Logic (independent of LangChain/LangGraph)**
 
 - Reliability signals & verdict computation (`app/rag/verification/verdict.py`)
 - Evidence integrity & provenance audit (`app/rag/verification/integrity.py`)
@@ -203,7 +203,7 @@ No cloud keys are required. Both stages use `provider: auto`, which selects an e
 - Abstention policy & thresholds (`minimum_evidence_coverage`, `maximum_contradiction_rate`, `abstain_below`)
 - Evaluation harness & frozen dataset (`apps/api/tests/eval/`)
 
-Do not hide TRUSTRAG's core logic inside LangChain chains.
+Do not hide CiteLatch's core logic inside LangChain chains.
 
 ---
 
@@ -264,7 +264,7 @@ provider contract in `apps/api/config/models.yaml` (single source of truth).
 The application-facing dependency must be:
 
 ```text
-TRUSTRAG
+CiteLatch
  ↓
 LangChain
  ↓
@@ -604,7 +604,7 @@ Diagnosis must be based on observed signals.
 
 ## 17. Adaptive Recovery
 
-Recovery is the primary TRUSTRAG differentiator.
+Recovery is the primary CiteLatch differentiator.
 
 Strategies:
 
@@ -953,7 +953,7 @@ Baseline RAG
 Hybrid RAG
 Hybrid + Reranking
 Verified RAG
-TRUSTRAG + Adaptive Recovery
+CiteLatch + Adaptive Recovery
 ```
 
 Possible metrics:
@@ -1374,7 +1374,7 @@ ARCHITECTURE
 [ ] Local provider (MLX/llama.cpp) is the configured default; Gemini is opt-in
 [ ] Qdrant is retrieval infrastructure
 [ ] MongoDB Atlas is persistence
-[ ] TRUSTRAG logic is independently implemented
+[ ] CiteLatch logic is independently implemented
 
 CONFIGURATION
 [ ] no scattered model IDs
@@ -1427,7 +1427,7 @@ DELIVERY
 The final product should communicate this engineering story:
 
 ```text
-TRUSTRAG does not merely ask an LLM for an answer.
+CiteLatch does not merely ask an LLM for an answer.
 
 It asks:
 
@@ -1441,4 +1441,4 @@ It asks:
 8. Can an engineer inspect exactly why the system made that decision?
 ```
 
-That is the core of TRUSTRAG.
+That is the core of CiteLatch.

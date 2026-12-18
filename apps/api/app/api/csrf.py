@@ -1,5 +1,5 @@
 """
-TRUSTRAG — CSRF protection for cookie-authenticated browser sessions.
+CiteLatch — CSRF protection for cookie-authenticated browser sessions.
 
 Cookie auth is ambient: the browser attaches the httpOnly access cookie to
 any request, including cross-site forged ones. Bearer-authenticated

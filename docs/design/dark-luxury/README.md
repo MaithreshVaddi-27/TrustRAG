@@ -1,4 +1,4 @@
-# TrustRAG — Dark Luxury Design System
+# CiteLatch — Dark Luxury Design System
 
 **Direction:** Obsidian Black × Chrome Silver × Laser Crimson
 **Character:** Luxury editorial × Apple precision × Linear simplicity ×
@@ -6,7 +6,7 @@ enterprise sophistication
 **Mode:** Strictly dark. There is no light theme and the tokens expose no
 light values.
 
-This folder is the canonical documentation for the TrustRAG interface
+This folder is the canonical documentation for the CiteLatch interface
 system. The token values here mirror
 `apps/web/src/styles/tokens/` — the CSS is the runtime source of truth,
 `apps/web/tailwind.config.js` is the build-layer mirror, and this folder

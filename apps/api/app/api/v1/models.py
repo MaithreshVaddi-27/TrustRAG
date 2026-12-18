@@ -1,5 +1,5 @@
 """
-TRUSTRAG API — Model discovery & local provider status endpoints.
+CiteLatch API — Model discovery & local provider status endpoints.
 """
 
 from __future__ import annotations

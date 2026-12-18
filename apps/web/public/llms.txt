@@ -1,10 +1,10 @@
-# TrustRAG
+# CiteLatch
 
 > Ask questions about a collection of documents and inspect the passages, claims and verification results behind an answer.
 
 ## How it works
 
-- TrustRAG combines local ONNX text embeddings with keyword retrieval. Optional cross-encoder reranking estimates relevance.
+- CiteLatch combines local ONNX text embeddings with keyword retrieval. Optional cross-encoder reranking estimates relevance.
 - The configured language model drafts an answer. The verifier checks claims against the evidence and can use the same model. The system may retry or abstain.
 - Check the source passages yourself. A matching hash indicates text integrity. A verifier verdict cannot guarantee correctness.
 - Local generation supports MLX on Apple Silicon, llama.cpp and Ollama. Gemini and web search are optional and send data to external services.
@@ -17,6 +17,6 @@
 
 ## Project links
 
-- [Installation and first query](https://github.com/MaithreshVaddi-27/TrustRAG/blob/feature/trustrag-refined/README.md)
-- [Evaluation methodology](https://github.com/MaithreshVaddi-27/TrustRAG/blob/feature/trustrag-refined/docs/evaluation/methodology.md)
-- [MIT license](https://github.com/MaithreshVaddi-27/TrustRAG/blob/feature/trustrag-refined/LICENSE)
+- [Installation and first query](https://github.com/MaithreshVaddi-27/TrustRAG/blob/feature/citelatch-rebrand/README.md)
+- [Evaluation methodology](https://github.com/MaithreshVaddi-27/TrustRAG/blob/feature/citelatch-rebrand/docs/evaluation/methodology.md)
+- [MIT license](https://github.com/MaithreshVaddi-27/TrustRAG/blob/feature/citelatch-rebrand/LICENSE)

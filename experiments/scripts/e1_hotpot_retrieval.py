@@ -4,7 +4,7 @@
 Source: lucadiliello/hotpotqa validation parquet (MRQA-2019 formatted
 HotpotQA; official hotpotqa.org unreachable from this host — provenance
 disclosed, licence untagged on the mirror). Passage = full context string
-(BEIR-style passage-level retrieval; TrustRAG's 512-char chunking is NOT
+(BEIR-style passage-level retrieval; CiteLatch's 512-char chunking is NOT
 modelled here). Corpus = all unique contexts (open corpus, no per-query
 pools). Queries = seeded sample (seed 42, n=1000) of validation items.
 
@@ -165,7 +165,7 @@ def main() -> None:
         "n_corpus": len(corpus),
         "n_queries": len(per_query),
         "sample_keys_sha256_note": "sample = RandomState(42).choice(5860, 1000, replace=False), sorted; per-query keys saved",
-        "note": "Passage-level (full context), not TrustRAG chunking. HYBRID = RRF proxy fusion, not Qdrant. LEX fit transductive on corpus. CE pairs (query, document), batched; supersedes pair-order-invalid first run (see git history).",
+        "note": "Passage-level (full context), not CiteLatch chunking. HYBRID = RRF proxy fusion, not Qdrant. LEX fit transductive on corpus. CE pairs (query, document), batched; supersedes pair-order-invalid first run (see git history).",
         "metrics": metrics,
         "comparisons_emb_vs_others": comparisons,
         "per_query_raw": per_query,

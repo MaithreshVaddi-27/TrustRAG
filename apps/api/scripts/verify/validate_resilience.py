@@ -1,5 +1,5 @@
 """
-TRUSTRAG — B5 resilience validation.
+CiteLatch — B5 resilience validation.
 
 Three things the happy-path benchmark cannot show:
 

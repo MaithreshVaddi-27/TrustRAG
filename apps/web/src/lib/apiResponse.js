@@ -1,5 +1,5 @@
 /**
- * TRUSTRAG — Standardized API response handling, retry logic, and error normalization.
+ * CiteLatch — Standardized API response handling, retry logic, and error normalization.
  *
  * Called by: services/api.js (to wrap service methods), hooks/useAnalysisStream.js (for retry on analysis calls), any component making API calls
  * No existing file serves this purpose - new utility for Phase 3 API layer hardening

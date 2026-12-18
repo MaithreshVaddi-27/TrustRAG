@@ -1,5 +1,5 @@
 /**
- * TRUSTRAG — Centralized Axios client + SSE trace stream helper.
+ * CiteLatch — Centralized Axios client + SSE trace stream helper.
  *
  * All service modules (services/api.js, services/auth.js) and pages
  * that open a live trace stream (PlaygroundPage) import from here.

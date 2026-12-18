@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Claim verification pipeline: orchestration.
+CiteLatch — Claim verification pipeline: orchestration.
 
 Main orchestrator for decompose → batch-verify → individual-fallback flow,
 plus claim retrieval and persistence. Coordinates the pipeline sub-modules:

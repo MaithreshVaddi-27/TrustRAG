@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Local LLM provider: llama.cpp client.
+CiteLatch — Local LLM provider: llama.cpp client.
 
 LangChain BaseChatModel interface for llama.cpp HTTP server (llama-server)
 via its OpenAI-compatible /v1/chat/completions API. Also serves Apple MLX

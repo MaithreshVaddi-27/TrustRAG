@@ -1,5 +1,5 @@
 """
-TRUSTRAG — grounded answer generation: provider invoke kwargs.
+CiteLatch — grounded answer generation: provider invoke kwargs.
 
 Provider-aware LLM invoke kwargs. Local-only params (num_ctx, num_batch/n_batch,
 keep_alive, max_tokens) must never reach cloud chat models: Gemini's

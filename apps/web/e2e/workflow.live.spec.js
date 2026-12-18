@@ -1,5 +1,5 @@
 /**
- * TRUSTRAG — Opt-in Live Stack Playwright E2E Workflow (I-14).
+ * CiteLatch — Opt-in Live Stack Playwright E2E Workflow (I-14).
  *
  * Exercises the full live workbench flow when `E2E_LIVE_STACK=1` is set
  * (backend + MongoDB + Qdrant + active local inference server):

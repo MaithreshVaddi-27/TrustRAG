@@ -1,5 +1,5 @@
 """
-TRUSTRAG — High-Efficiency Memory Management Utility.
+CiteLatch — High-Efficiency Memory Management Utility.
 
 Provides:
   - Explicit garbage collection and heap compaction

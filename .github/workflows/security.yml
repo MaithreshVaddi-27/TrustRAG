@@ -2,7 +2,7 @@ name: Security
 
 on:
   push:
-    branches: [main, ui-redesign, feature/trustrag-refined]
+    branches: [main, ui-redesign, feature/trustrag-refined, feature/citelatch-rebrand]
   pull_request:
     branches: [main, ui-redesign]
   # Weekly scan for new CVEs even without code changes

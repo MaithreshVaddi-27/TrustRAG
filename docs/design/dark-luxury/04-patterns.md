@@ -173,7 +173,7 @@ so it is not a decorative section number.
 
 ## The comparison table
 
-Three columns separated by hairlines. The TrustRAG column is marked with
+Three columns separated by hairlines. The CiteLatch column is marked with
 a **crimson** hairline, because it is the column that differs.
 
 At <900px each row stacks and every column carries its own label, so the

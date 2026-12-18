@@ -1,4 +1,4 @@
-# TrustRAG tools
+# CiteLatch tools
 
 Run commands from the repository root after [installation](../README.md#installation). In the examples, `python` means `apps/api/.venv/bin/python` on macOS or Linux and `.\apps\api\.venv\Scripts\python.exe` in PowerShell. Bash scripts need a compatible shell.
 

@@ -60,7 +60,7 @@ export default function PipelineDiagram() {
       data-linked={progress > 0}
       style={{ '--pipeline-progress': progress }}
       role="group"
-      aria-label="The six stages of the TrustRAG verification loop"
+      aria-label="The six stages of the CiteLatch verification loop"
     >
       <div className="lx-pipeline__head">
         <h3 className="lx-h3">The closed loop</h3>

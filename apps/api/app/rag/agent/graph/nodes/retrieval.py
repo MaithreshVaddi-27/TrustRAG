@@ -1,5 +1,5 @@
 """
-TRUSTRAG — LangGraph retrieval node.
+CiteLatch — LangGraph retrieval node.
 
 Encapsulates all retrieval logic previously in graph.py's retrieval_node:
 hybrid dense/sparse search, Qdrant rerank, web-search fallback, recovery

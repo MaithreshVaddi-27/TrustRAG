@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Agentic RAG coordinator.
+CiteLatch — Agentic RAG coordinator.
 
 High-level entry point previously exposed as ``execute_agentic_rag_flow`` from
 graph.py. Wraps graph building, state initialization, execution, and

@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Authentication business logic service.
+CiteLatch — Authentication business logic service.
 """
 
 from __future__ import annotations

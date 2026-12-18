@@ -1,6 +1,6 @@
-# TrustRAG documentation
+# CiteLatch documentation
 
-New here? [Install TrustRAG](../README.md#installation), [start the workbench](../README.md#3-verify-and-launch) and [try two questions](../README.md#via-the-playground-ui). One question has a clear answer. The other asks for information the document leaves out.
+New here? [Install CiteLatch](../README.md#installation), [start the workbench](../README.md#3-verify-and-launch) and [try two questions](../README.md#via-the-playground-ui). One question has a clear answer. The other asks for information the document leaves out.
 
 ## Run and operate the application
 
@@ -29,6 +29,6 @@ Use the [application baseline](evaluation/methodology.md) for the 27-question fi
 
 Start with the [handoff](agent-handoff/README.md), [decisions](agent-handoff/decision-log.md) and [execution history](agent-handoff/execution-log.md). For the research protocol, read the [experiment matrix](agent-handoff/r04-experiment-matrix.md), [experiment guide](../experiments/README.md) and [research index](research/README.md).
 
-The [journal manuscript draft](research-paper/TrustRAG_Research_Paper.pdf) studies retry budgets and abstention. See the [source](research-paper/main.tex) and [evidence and submission checklist](research-paper/REMAINING_WORK.md).
+The [journal manuscript draft](research-paper/CiteLatch_Research_Paper.pdf) studies retry budgets and abstention. See the [source](research-paper/main.tex) and [evidence and submission checklist](research-paper/REMAINING_WORK.md).
 
 The [readiness audits](research-readiness/) and dated reports reflect earlier revisions. Some source datasets and pilot records are private. A link in an old report can refer to a file absent from a fresh clone. Keep the original record intact and cite its revision when using its numbers.

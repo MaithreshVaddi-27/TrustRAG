@@ -165,5 +165,5 @@ moves out of the hero.
 
 ## The brand name
 
-**TRUSTRAG**, always in caps as a wordmark. In prose, "TrustRAG". The
+**CiteLatch**, always in caps as a wordmark. In prose, "CiteLatch". The
 `RAG` is not a separate colour and the wordmark is not a gradient.

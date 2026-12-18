@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Analysis-wide latency budget.
+CiteLatch — Analysis-wide latency budget.
 
 The budget is a wall-clock deadline for the WHOLE analysis (not just the
 recovery node): ``cost_controls.max_analysis_seconds``. Both the routing edges

@@ -1,5 +1,5 @@
 """
-TRUSTRAG — grounded answer generation: runtime LLM invocation.
+CiteLatch — grounded answer generation: runtime LLM invocation.
 
 ``generate_grounded_answer`` — the async entry point that builds grounded
 messages, resolves the provider/model, sizes the context window dynamically,

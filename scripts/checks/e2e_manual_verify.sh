@@ -82,7 +82,7 @@ KB=$(curl -s -X POST http://127.0.0.1:8000/api/v1/knowledge-bases \
 KB_ID=$(echo "$KB" | "$VENV_PY" -c "import sys,json;print(json.load(sys.stdin).get('id',''))" 2>/dev/null)
 [ -n "$KB_ID" ] && ok "KB created: $KB_ID" || bad "KB create: $KB"
 
-printf 'TrustRAG verification pipeline splits answers into atomic claims and checks each against retrieved evidence using natural language inference. Sources are audited with SHA-256 hashes. The system self-heals with bounded recovery attempts or safely abstains.' > "$SCRATCH/trustrag_e2e_doc.md"
+printf 'CiteLatch verification pipeline splits answers into atomic claims and checks each against retrieved evidence using natural language inference. Sources are audited with SHA-256 hashes. The system self-heals with bounded recovery attempts or safely abstains.' > "$SCRATCH/trustrag_e2e_doc.md"
 DOC=$(curl -s -X POST "http://127.0.0.1:8000/api/v1/knowledge-bases/$KB_ID/documents" \
   -H "Authorization: Bearer $TOKEN" -F "file=@$SCRATCH/trustrag_e2e_doc.md")
 DOC_ID=$(echo "$DOC" | "$VENV_PY" -c "import sys,json;print(json.load(sys.stdin).get('id',''))" 2>/dev/null)
@@ -101,7 +101,7 @@ done
 echo "── 4. Analysis run (no LLM required: abstains or answers) ──"
 AN=$(curl -s -X POST http://127.0.0.1:8000/api/v1/analyses \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d "{\"knowledge_base_id\":\"$KB_ID\",\"query\":\"How does TrustRAG verify answers?\"}")
+  -d "{\"knowledge_base_id\":\"$KB_ID\",\"query\":\"How does CiteLatch verify answers?\"}")
 AN_ID=$(echo "$AN" | "$VENV_PY" -c "import sys,json;print(json.load(sys.stdin).get('id',''))" 2>/dev/null)
 [ -n "$AN_ID" ] && ok "analysis created: $AN_ID" || bad "analysis create: $AN"
 

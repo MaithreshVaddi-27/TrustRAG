@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Hardware Acceleration & System Health Intelligence Engine.
+CiteLatch — Hardware Acceleration & System Health Intelligence Engine.
 
 Automatically detects host architecture (Apple Silicon Metal/MPS, NVIDIA CUDA, CPU),
 evaluates available memory tiers, auto-tunes PyTorch/inference devices, and provides

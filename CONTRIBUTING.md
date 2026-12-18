@@ -1,4 +1,4 @@
-# Contributing to TrustRAG
+# Contributing to CiteLatch
 
 Start with the [installation guide](README.md#installation) for macOS, Linux or Windows. You can run the unit tests without starting a database, a model server or the web app. For a live change, [launch the stack](README.md#3-verify-and-launch) and try the [two example questions](README.md#via-the-playground-ui).
 

@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Pluggable Chunking Strategies.
+CiteLatch — Pluggable Chunking Strategies.
 
 Provides multiple chunking strategies that can be selected at runtime
 via models.yaml configuration. All strategies produce consistent output

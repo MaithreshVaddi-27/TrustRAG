@@ -75,7 +75,7 @@ export function ResultsPanel({
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
       anchor.href = url
-      anchor.download = `trustrag-audit-${analysis.id}.jsonld`
+      anchor.download = `citelatch-audit-${analysis.id}.jsonld`
       anchor.click()
       window.clearTimeout(revokeTimerRef.current)
       revokeTimerRef.current = window.setTimeout(() => URL.revokeObjectURL(url), 1000)

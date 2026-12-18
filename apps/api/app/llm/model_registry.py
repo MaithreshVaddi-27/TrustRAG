@@ -1,13 +1,13 @@
 """
-TRUSTRAG — Model Registry.
+CiteLatch — Model Registry.
 
 This is the ONLY place in the application that instantiates LangChain
 model objects. All other modules receive models through dependency injection
 or by calling these factory functions.
 
 Architecture:
-  TRUSTRAG → LangChain → langchain-google-genai → Gemini API
-  TRUSTRAG → LangChain → langchain-huggingface → sentence-transformers (local)
+  CiteLatch → LangChain → langchain-google-genai → Gemini API
+  CiteLatch → LangChain → langchain-huggingface → sentence-transformers (local)
 
 Changing a model requires updating models.yaml only — no code changes.
 """

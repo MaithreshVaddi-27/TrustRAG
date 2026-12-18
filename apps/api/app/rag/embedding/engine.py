@@ -1,5 +1,5 @@
 """
-TRUSTRAG — ONNX Runtime BGE embedding engine (pure inference).
+CiteLatch — ONNX Runtime BGE embedding engine (pure inference).
 
 Pure ONNX Runtime inference wrapper for BGE embedding models. Handles:
 - Tokenization (HF tokenizer, minimal overhead, fast tokenizer)

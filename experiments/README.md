@@ -1,4 +1,4 @@
-# TrustRAG research experiments
+# CiteLatch research experiments
 
 For a quick application regression, use the [27-question fixture](../docs/evaluation/methodology.md). This directory covers separate research datasets, scripts and retained measurements.
 
@@ -31,7 +31,7 @@ Run (per dataset): `apps/api/.venv/bin/python experiments/scripts/<dataset_scrip
 (e.g. `ragtruth_detection.py`, `rgb_retrieval.py --only fact`). Scripts share `_common.py` (same
 scoring math as the original monolith `run_experiments.py`, split 2026-12-09; RAGTruth/RAGBench
 sentence scoring is batched in bulk ONNX calls — identical per-text math, far fewer calls).
-Models reused as-is from TrustRAG's own engines: `BAAI/bge-small-en-v1.5` ONNX (384-d) and
+Models reused as-is from CiteLatch's own engines: `BAAI/bge-small-en-v1.5` ONNX (384-d) and
 `cross-encoder/ms-marco-MiniLM-L-6-v2` int8 ONNX. No generator LLM, no NLI weights, no live stack were available
 (all localhost provider ports refused connections), so the initial offline run excluded generation, Self-RAG, CRAG and T-Full.
 Detector/retrieval "baselines" below are relevance proxies — not entailment verifiers. See `../docs/research/publication/research-publication-checklist.md` Gate 3.
@@ -68,7 +68,7 @@ Full per-file schemas/counts: `results/dataset-analysis.json`.
 ## Novelty / hypotheses status (no claims beyond evidence)
 
 - **Novelty: NOT ESTABLISHED.** Closest prior work (Self-RAG, CRAG, FActScore-style filters, RAGTruth detectors) was not
-  implemented; T-Full was not run (no generator/NLI). TrustRAG's defensible increment at this point is engineering
+  implemented; T-Full was not run (no generator/NLI). CiteLatch's defensible increment at this point is engineering
   (rank provenance, segment→chunk mapping, temporal propagation, verifier decoupling — verified unit-level in
   `docs/research/audit/implementation-verification-report.md`), not a validated research novelty claim.
 - **H1 (targeted verification improves factual precision): NOT TESTED** — needs generation + decoupled NLI + baselines.

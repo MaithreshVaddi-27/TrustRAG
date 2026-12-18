@@ -1,8 +1,8 @@
 """
-TRUSTRAG API — Internal service-to-service endpoints.
+CiteLatch API — Internal service-to-service endpoints.
 
 These endpoints are protected by service token authentication and are
-intended for communication between TrustRAG microservices (workers, gateways, etc.).
+intended for communication between CiteLatch microservices (workers, gateways, etc.).
 """
 
 from __future__ import annotations

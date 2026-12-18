@@ -1,7 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 
 /**
- * TrustRAG — Obsidian Black × Chrome Silver × Laser Crimson.
+ * CiteLatch — Obsidian Black × Chrome Silver × Laser Crimson.
  *
  * The palette is deliberately near-monochrome. Chrome Silver carries the
  * interface; Laser Crimson is a signal, not a decoration. Crimson appears

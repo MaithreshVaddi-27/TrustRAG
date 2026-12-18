@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Analysis service: execution pipeline.
+CiteLatch — Analysis service: execution pipeline.
 
 Background RAG pipeline (``run_analysis_pipeline``) and analysis-run entry
 point (``create_analysis``). Extracted from ``analysis_service.py`` during the

@@ -13,7 +13,7 @@ If GitHub offers **Report a vulnerability** in this repository’s Security tab,
 
 Remove credentials, cookies, tokens, private documents, model prompts and database connection strings. Stop testing if you encounter another user’s data. Coordinate disclosure with the maintainer.
 
-## Running TrustRAG safely
+## Running CiteLatch safely
 
 Keep local services private. Set a fresh `JWT_SECRET` and review [deployment checks](docs/deployment/deployment-guide.md) before exposing a service. Check what leaves the machine when you opt into Gemini, web search or tracing. A model can still accept a false claim.
 

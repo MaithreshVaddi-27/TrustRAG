@@ -1,5 +1,5 @@
 """
-TRUSTRAG — grounded answer generation: prompts.
+CiteLatch — grounded answer generation: prompts.
 
 Grounding system prompt and prompt construction for answer generation.
 """

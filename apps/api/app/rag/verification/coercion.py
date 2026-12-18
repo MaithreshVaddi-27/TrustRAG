@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Claim verification coercion helpers.
+CiteLatch — Claim verification coercion helpers.
 
 Tolerant normalization of NLI verdict aliases, segment lists, claim ids, and
 batch verdict items. Small local models routinely emit near-miss JSON; these

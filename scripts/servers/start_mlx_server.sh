@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TRUSTRAG — MLX local LLM launcher (Apple Silicon).
+# CiteLatch — MLX local LLM launcher (Apple Silicon).
 #
 # Starts mlx_lm.server on the port reserved for MLX in config/ports.yaml
 # (currently 8080). MLX serves ONE model per process, so run additional

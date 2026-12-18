@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Shared Concurrency Control.
+CiteLatch — Shared Concurrency Control.
 
 Local inference clients share the 1/2/4 slot budget used by the llama.cpp launcher.
 

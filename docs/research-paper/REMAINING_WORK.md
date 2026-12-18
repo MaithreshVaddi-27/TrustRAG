@@ -1,8 +1,10 @@
-# Journal draft and evidence checklist
+# CiteLatch: Claim-Level Verification and Selective Abstention in Local Retrieval-Augmented Generation
+
+## Journal draft and evidence checklist
 
 **December 18, 2026 · Author review required**
 
-[Read the manuscript](TrustRAG_Research_Paper.pdf) or edit [main.tex](main.tex). The paper asks whether allowing more retries changed which questions received an answer. Its central comparison covers 27 questions on one local setup. It cannot establish factual superiority, equivalence or production readiness.
+[Read the manuscript](CiteLatch_Research_Paper.pdf) or edit [main.tex](main.tex). The paper asks whether allowing more retries changed which questions received an answer. Its central comparison covers 27 questions on one local setup. It cannot establish factual superiority, equivalence or production readiness.
 
 ## Evidence behind the paper
 
@@ -34,4 +36,4 @@ From `docs/research-paper` with a TeX distribution that includes TikZ, tcolorbox
 latexmk -norc -pdf -interaction=nonstopmode -halt-on-error -outdir=build main.tex
 ```
 
-Inspect `build/main.pdf` and the build log. Replace `TrustRAG_Research_Paper.pdf` only after review. The build directory is ignored by Git.
+Inspect `build/main.pdf` and the build log. Replace `CiteLatch_Research_Paper.pdf` only after review. The build directory is ignored by Git.

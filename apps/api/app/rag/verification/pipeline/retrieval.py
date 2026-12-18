@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Claim verification pipeline: retrieval.
+CiteLatch — Claim verification pipeline: retrieval.
 
 Targeted claim evidence retrieval and persistence operations.
 Extracted from the flat ``verifier.py`` module into its own focused file.

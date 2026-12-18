@@ -1,5 +1,5 @@
 """
-TRUSTRAG — LangGraph edges.
+CiteLatch — LangGraph edges.
 
 Defines the conditional routing logic between workflow nodes previously
 inline in graph.py.

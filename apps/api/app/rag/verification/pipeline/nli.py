@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Claim verification pipeline: NLI verification.
+CiteLatch — Claim verification pipeline: NLI verification.
 
 Single-claim NLI, batch NLI, and fused decompose+verify operations.
 Extracted from the flat ``verifier.py`` module into its own focused file.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RAGTruth sentence-level hallucination detection (proxy detectors, NOT TrustRAG NLI).
+"""RAGTruth sentence-level hallucination detection (proxy detectors, NOT CiteLatch NLI).
 
 Seeded follow-up to the first-N study. Tune the overlap detector on
 1,500 train-split responses ONLY, frozen, applied to full 2,700-response test split.

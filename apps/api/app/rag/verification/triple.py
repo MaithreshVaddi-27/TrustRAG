@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Claim triple extraction heuristic.
+CiteLatch — Claim triple extraction heuristic.
 
 Splits a claim assertion into subject-predicate-object using relational verbs.
 Sentence order is the natural reading order, so the first relational verb

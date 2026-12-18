@@ -1,7 +1,7 @@
 #requires -Version 5.1
 <#
 .SYNOPSIS
-    Windows entry point for the TRUSTRAG local stack.
+    Windows entry point for the CiteLatch local stack.
 
 .DESCRIPTION
     Thin wrapper around scripts/serve.py. The Python script owns all logic and

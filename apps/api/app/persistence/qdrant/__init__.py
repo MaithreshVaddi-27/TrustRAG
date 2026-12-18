@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Qdrant vector database client (Async).
+CiteLatch — Qdrant vector database client (Async).
 
 Handles collection initialization and drops.
 Separates knowledge bases into independent Qdrant collections.

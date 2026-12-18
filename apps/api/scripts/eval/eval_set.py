@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Ground-truth evaluation set.
+CiteLatch — Ground-truth evaluation set.
 
 The first evaluation corpus was a single document with five probes. That is
 too small to claim anything about accuracy: it cannot tell a real improvement
@@ -24,7 +24,7 @@ from __future__ import annotations
 
 __all__ = ["CORPUS", "PROBES", "answerable_probes", "unanswerable_probes"]
 
-RETRIEVAL_POLICY = """TrustRAG Retrieval Policy
+RETRIEVAL_POLICY = """CiteLatch Retrieval Policy
 
 The hybrid retrieval policy combines dense semantic search with sparse
 lexical search. Dense retrieval uses BGE-small embeddings computed locally
@@ -48,7 +48,7 @@ engine computes an evidence coverage ratio and a contradiction rate from the
 verified claims. Answers below the abstain threshold are withheld.
 """
 
-SECURITY_POLICY = """TrustRAG Security Policy
+SECURITY_POLICY = """CiteLatch Security Policy
 
 Bearer tokens expire after 30 minutes. Refresh tokens remain valid for
 7 days. Revocation takes effect immediately on the next request.
@@ -65,7 +65,7 @@ The lockout window lasts 15 minutes. Authentication failures are written to
 the audit log with the source address and the attempted account name.
 """
 
-RETENTION_POLICY = """TrustRAG Data Retention Policy
+RETENTION_POLICY = """CiteLatch Data Retention Policy
 
 User documents are retained for 24 months after the last recorded activity.
 Audit logs are retained for 7 years to satisfy the compliance review.
@@ -80,7 +80,7 @@ A legal hold suspends every deletion rule for the affected records until the
 hold is released by an administrator.
 """
 
-API_LIMITS = """TrustRAG API Limits
+API_LIMITS = """CiteLatch API Limits
 
 The default rate limit is 60 requests per minute per client. The maximum
 page size is 200 items.

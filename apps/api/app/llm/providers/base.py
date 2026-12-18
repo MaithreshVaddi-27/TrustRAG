@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Local LLM providers: shared infrastructure.
+CiteLatch — Local LLM providers: shared infrastructure.
 
 Base HTTP client pooling, message normalization, and concurrency guards shared
 by all local LLM clients (Ollama, llama.cpp, MLX).

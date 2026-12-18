@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Claim verification Pydantic schemas.
+CiteLatch — Claim verification Pydantic schemas.
 
 Structured-output mapping schemas for claim decomposition, NLI verdicts,
 batch verification, and fused decompose+verify calls.

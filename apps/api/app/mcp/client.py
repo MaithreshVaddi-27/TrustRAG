@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Internal Model Context Protocol (MCP) Client Dispatcher.
+CiteLatch — Internal Model Context Protocol (MCP) Client Dispatcher.
 
 Allows internal pipeline components (e.g. LangGraph Agent) to invoke
 registered MCP tools via standardized JSON-RPC interface.

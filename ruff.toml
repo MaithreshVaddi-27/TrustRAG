@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# TRUSTRAG — Ruff configuration (repository-wide)
+# CiteLatch — Ruff configuration (repository-wide)
 #
 # This file is the single source of truth for the lint rules, so that
 # `ruff check .` behaves identically whether it is run from the repository

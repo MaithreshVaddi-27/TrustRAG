@@ -1,4 +1,4 @@
-/* ── TrustRAG · Utilities ────────────────────────────────────────────────────
+/* ── CiteLatch · Utilities ────────────────────────────────────────────────────
  * A deliberately small set of shared utilities. Anything used by more than one
  * component belongs here; anything used once belongs in that component's
  * stylesheet.
@@ -129,7 +129,7 @@
 }
 
 /* ── The crimson signal ─────────────────────────────────────────────────────
- * Laser Crimson is TrustRAG's signal colour. It marks four things and
+ * Laser Crimson is CiteLatch's signal colour. It marks four things and
  * nothing else: a caught contradiction, the active selection, a live
  * status, and keyboard focus. Used anywhere else it stops meaning
  * anything.

@@ -1,5 +1,5 @@
 """
-TRUSTRAG API — top-level API router.
+CiteLatch API — top-level API router.
 
 All route modules must be registered here.
 Routes are versioned under /api/v1/.

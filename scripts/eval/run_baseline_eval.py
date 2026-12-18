@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TRUSTRAG baseline smoke runner — live evaluation against a running API.
+"""CiteLatch baseline smoke runner — live evaluation against a running API.
 
 Runs one analysis per fixture in ``baseline_v1.jsonl`` (an internal regression
 smoke fixture — never primary publication benchmark proof) and writes a results

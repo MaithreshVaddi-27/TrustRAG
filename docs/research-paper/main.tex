@@ -18,7 +18,7 @@
 \usepackage{caption}
 \usepackage{fancyhdr}
 \usepackage[hidelinks]{hyperref}
-\hypersetup{pdftitle={Retry budgets and abstention in local retrieval-augmented generation},pdfauthor={Vaddi Maithresh et al.}}
+\hypersetup{pdftitle={CiteLatch: Claim-Level Verification and Selective Abstention in Local Retrieval-Augmented Generation},pdfauthor={Vaddi Maithresh et al.}}
 \newtcolorbox{abstractbox}{colback=abstractbg,colframe=abstractbg,boxrule=0pt,borderline west={2.5pt}{0pt}{navy},left=9pt,right=9pt,top=6pt,bottom=6pt,breakable=true}
 \setstretch{1.13}
 \setlength{\parskip}{4pt}
@@ -42,7 +42,7 @@
 % Running header (pages 2+) and centred folio, as in the old paper.
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\small\sffamily\color{muted}Research draft}\fancyhead[R]{\small\itshape\color{muted}Retry budgets and abstention in local retrieval-augmented generation}
+\fancyhead[L]{\small\sffamily\color{muted}Research draft}\fancyhead[R]{\small\itshape\color{muted}CiteLatch}
 \fancyfoot[C]{\thepage}
 \renewcommand{\headrulewidth}{0.5pt}
 \renewcommand{\headrule}{\color{muted!55}\hrule width\headwidth height\headrulewidth}
@@ -56,7 +56,7 @@
 \begin{document}
 \thispagestyle{firstpage}
 \begin{center}
-{\color{navy}\sffamily\bfseries\fontsize{20}{24}\selectfont Retry budgets and abstention in local\\ retrieval-augmented generation\par}
+{\color{navy}\sffamily\bfseries\fontsize{20}{24}\selectfont CiteLatch: Claim-Level Verification and Selective Abstention in Local Retrieval-Augmented Generation\par}
 \vspace{10pt}
 {\large Vaddi Maithresh$^{1}$, Pandem Varun Sai$^{1}$, Sutrave Aakash$^{1}$, Sriramula Srishanth$^{1}$, and\\ Challa Sundeep Babu$^{1,*}$\par}
 \vspace{4pt}
@@ -113,7 +113,7 @@ The reason for withholding an answer also matters. Wen et al.~\cite{wen} disting
 \paragraph{Retrieval and checking.}
 FActScore~\cite{min} evaluates individual facts in longer responses. FIRE~\cite{xie} alternates evidence acquisition and verification. ALCE~\cite{gao} evaluates citation quality separately from answer correctness. These approaches motivate a distinction between retrieving a passage, using it to support a claim and deciding to show a response. We use the last of these as the observable endpoint.
 
-Ge et al.~\cite{ge} describe a system called TrustRAG that uses metadata to govern which evidence reaches generation. The software studied here shares that name. Our study concerns retry behavior and paired response coverage in a separate implementation. We use the name only to identify the software.
+Ge et al.~\cite{ge} describe a system called TrustRAG that uses metadata to govern which evidence reaches generation. CiteLatch is a separate implementation. Its archived runs use the earlier project name TrustRAG. We study how retry limits affect answer coverage when the verifier evaluates individual claims.
 
 \section{System and measurements}
 
@@ -246,7 +246,7 @@ Raising the retry cap from zero to two increased the number of drafts from 27 to
 
 \section*{Data and code availability}
 
-The \href{https://github.com/MaithreshVaddi-27/TrustRAG/tree/997d29bb3cd9299d3b6d009aba76701fbf92cf22}{TrustRAG repository snapshot} contains the fixture, recovery traces, paired summaries, archived similarity scores and source-resampling code. The snapshot gathers artifacts from multiple development revisions. Raw ASQA and paired WikiContradict response files are excluded from the repository. Readers can check the reported counts from the summaries but cannot reconstruct the full pilot responses from this snapshot. The original datasets remain subject to their respective access and reuse terms.
+The \href{https://github.com/MaithreshVaddi-27/TrustRAG/tree/997d29bb3cd9299d3b6d009aba76701fbf92cf22}{CiteLatch repository snapshot} contains the fixture, recovery traces, paired summaries, archived similarity scores and source-resampling code. The snapshot gathers artifacts from multiple development revisions. Raw ASQA and paired WikiContradict response files are excluded from the repository. Readers can check the reported counts from the summaries but cannot reconstruct the full pilot responses from this snapshot. The original datasets remain subject to their respective access and reuse terms.
 
 \begin{thebibliography}{99}
 \small

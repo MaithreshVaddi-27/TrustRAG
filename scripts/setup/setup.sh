@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TRUSTRAG — new-machine setup verifier (local-first, zero API keys required).
+# CiteLatch — new-machine setup verifier (local-first, zero API keys required).
 #
 # Checks every local prerequisite and prints copy-paste fixes for whatever is
 # missing. Idempotent and non-destructive: it never installs, overwrites, or
@@ -16,7 +16,7 @@ FAIL=0
 ok()   { PASS=$((PASS + 1)); echo "  ✓ $1"; }
 warn() { FAIL=$((FAIL + 1)); echo "  ✗ $1"; echo "    → $2"; }
 
-echo "[setup] TRUSTRAG local prerequisites — $ROOT_DIR"
+echo "[setup] CiteLatch local prerequisites — $ROOT_DIR"
 echo
 if [ "${OS:-}" = "Windows_NT" ]; then
   echo "  NOTE: native Windows shell detected — run this script under Git Bash or WSL:"

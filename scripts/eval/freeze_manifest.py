@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-TRUSTRAG Gate 6 Reproducibility Artifact Freeze.
+CiteLatch Gate 6 Reproducibility Artifact Freeze.
 
 Captures a deterministic snapshot of the repository revision, runtime config
 digests, decoding settings, and local ONNX weight hashes so benchmark outputs

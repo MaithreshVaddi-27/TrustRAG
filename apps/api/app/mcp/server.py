@@ -1,7 +1,7 @@
 """
-TRUSTRAG — Model Context Protocol (MCP) Server.
+CiteLatch — Model Context Protocol (MCP) Server.
 
-Exposes TrustRAG as standardized MCP tools:
+Exposes CiteLatch as standardized MCP tools:
   - `search_knowledge_base`: Hybrid RAG retrieval with dense/sparse RRF fusion
   - `verify_claim`: NLI assertion auditor against retrieved citations
   - `list_knowledge_bases`: List collections and point counts
@@ -66,7 +66,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "trustrag_search",
         "description": (
-            "Retrieve grounded evidence chunks from a TrustRAG Knowledge Base "
+            "Retrieve grounded evidence chunks from a CiteLatch Knowledge Base "
             "using hybrid dense+sparse search with RRF."
         ),
         "inputSchema": {
@@ -107,7 +107,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "trustrag_list_kbs",
-        "description": "List all active TrustRAG knowledge bases and their collection schemas.",
+        "description": "List all active CiteLatch knowledge bases and their collection schemas.",
         "inputSchema": {
             "type": "object",
             "properties": {},
@@ -417,7 +417,7 @@ async def handle_tool_call(
 async def run_stdio_mcp_server() -> None:
     """Standard JSON-RPC 2.0 stdio loop for Model Context Protocol."""
     await connect_db()
-    logger.info("TrustRAG MCP Server listening on stdio")
+    logger.info("CiteLatch MCP Server listening on stdio")
 
     reader = asyncio.StreamReader()
     protocol = asyncio.StreamReaderProtocol(reader)

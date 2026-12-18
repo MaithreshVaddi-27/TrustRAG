@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Conflicts API routes.
+CiteLatch — Conflicts API routes.
 """
 
 from __future__ import annotations

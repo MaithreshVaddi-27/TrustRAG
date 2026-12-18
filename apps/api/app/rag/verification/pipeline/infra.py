@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Claim verification pipeline: shared infra.
+CiteLatch — Claim verification pipeline: shared infra.
 
 Shared helpers used by every pipeline sub-module, kept here to avoid circular
 imports between decomposition, NLI, retrieval, and orchestration.

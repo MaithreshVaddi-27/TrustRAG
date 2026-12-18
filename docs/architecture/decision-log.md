@@ -1,4 +1,4 @@
-# TRUSTRAG — Architecture Decision Log
+# CiteLatch — Architecture Decision Log
 
 Records material decisions made during development.
 Any deviation from the specification must be logged here with rationale.
@@ -13,7 +13,7 @@ Any deviation from the specification must be logged here with rationale.
 
 **Decision:** All LLM and embedding interactions go through LangChain interfaces (`ChatGoogleGenerativeAI`, `HuggingFaceEmbeddings`). No direct Google GenAI SDK or `requests` calls to Gemini.
 
-**Rationale:** Spec §7 mandates `TRUSTRAG → LangChain → langchain-google-genai → Gemini API`. This enforces a clean swap boundary: changing the LLM provider requires updating `model_registry.py` only, not routes, services, or workflow nodes.
+**Rationale:** Spec §7 mandates `CiteLatch → LangChain → langchain-google-genai → Gemini API`. This enforces a clean swap boundary: changing the LLM provider requires updating `model_registry.py` only, not routes, services, or workflow nodes.
 
 **Consequences:** Adds LangChain as a mandatory dependency. Abstractions slightly increase indirection. Accepted because the spec is explicit.
 
@@ -122,7 +122,7 @@ Docker Compose connects to host MongoDB; Atlas remains supported via
 **Status:** Accepted  
 **Phase:** 0
 
-**Decision:** Frontend uses Tailwind CSS v3 as specified in the TRUSTRAG spec §3.
+**Decision:** Frontend uses Tailwind CSS v3 as specified in the CiteLatch spec §3.
 
 **Rationale:** Spec explicitly lists Tailwind CSS. This overrides the default Vanilla CSS guideline. Design tokens are centralized in `tailwind.config.js`.
 

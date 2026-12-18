@@ -1,5 +1,5 @@
 """
-TRUSTRAG — LangGraph recovery node.
+CiteLatch — LangGraph recovery node.
 
 Encapsulates all recovery-loop logic previously in graph.py's recovery_node:
 query rewrite, re-retrieve, regenerate strategies, attempt budgeting, and

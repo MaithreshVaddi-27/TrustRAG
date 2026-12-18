@@ -1,5 +1,5 @@
 """
-TRUSTRAG — character-based text chunker with word-boundary windows.
+CiteLatch — character-based text chunker with word-boundary windows.
 
 Chunks document pages using sliding windows with configured size and overlap.
 Window edges snap to whitespace so chunks never start/end mid-word (mid-word

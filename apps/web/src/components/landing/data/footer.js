@@ -1,5 +1,5 @@
 /**
- * TrustRAG — landing page content.
+ * CiteLatch — landing page content.
  *
  * Every string on the marketing page lives here so the components stay
  * presentational and the copy can be reviewed in one place.

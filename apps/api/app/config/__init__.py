@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Configuration Capability.
+CiteLatch — Configuration Capability.
 
 Centralized configuration management split from monolithic model_config.py:
 - settings: Application settings from environment (.env)

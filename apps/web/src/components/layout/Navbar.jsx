@@ -49,7 +49,7 @@ export function Navbar({ isOnline, recheck, setIsMobileOpen }) {
             supply the name keeps the link named at every width. */}
         <Link to="/dashboard" className="lx-topbar__brand">
           <TrustRagEmblem size={28} />
-          <span className="lx-topbar__wordmark">TRUSTRAG</span>
+          <span className="lx-topbar__wordmark">CiteLatch</span>
           <span className="lx-topbar__meta">Reliability workbench</span>
         </Link>
       </div>

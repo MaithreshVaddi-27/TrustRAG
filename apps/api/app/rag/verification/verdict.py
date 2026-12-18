@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Unified Trust Verdict Module.
+CiteLatch — Unified Trust Verdict Module.
 
 Single source of truth for reliability verdict computation.
 Eliminates split-brain between graph.py and analysis_service.py.

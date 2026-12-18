@@ -1,5 +1,5 @@
 """
-TRUSTRAG API — Document metadata retrieval routes.
+CiteLatch API — Document metadata retrieval routes.
 """
 
 from __future__ import annotations

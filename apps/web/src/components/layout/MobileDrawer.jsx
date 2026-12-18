@@ -99,7 +99,7 @@ export function MobileDrawer({ isMobileOpen, setIsMobileOpen, isOnline, recheck 
         )}
       >
         <div className="lx-app-drawer__head">
-          <span className="lx-topbar__wordmark">TRUSTRAG</span>
+          <span className="lx-topbar__wordmark">CiteLatch</span>
           <button
             ref={closeRef}
             type="button"

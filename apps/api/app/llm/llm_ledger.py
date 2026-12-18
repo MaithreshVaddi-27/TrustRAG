@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Per-analysis LLM call/token ledger.
+CiteLatch — Per-analysis LLM call/token ledger.
 
 The existing spend guards were both vacuous (audit B-4):
 

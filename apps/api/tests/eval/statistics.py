@@ -1,5 +1,5 @@
 """
-TRUSTRAG Gate 4/5 evaluation metrics — selective risk, IAA, and statistical tests.
+CiteLatch Gate 4/5 evaluation metrics — selective risk, IAA, and statistical tests.
 
 Dependency-free (stdlib only) so the same functions run in CI and inside
 offline evaluation scripts with deterministic outputs.

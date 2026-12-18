@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Analysis runs, claims, evidence, and execution trace service.
+CiteLatch — Analysis runs, claims, evidence, and execution trace service.
 
 This module is now a backward-compatible re-export shim. The implementation has
 been split into focused sub-modules under ``app/services/``:

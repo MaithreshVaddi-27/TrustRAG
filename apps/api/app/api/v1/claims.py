@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Claims API routes.
+CiteLatch — Claims API routes.
 """
 
 from __future__ import annotations

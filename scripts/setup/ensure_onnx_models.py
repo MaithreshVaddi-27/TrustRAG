@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-TRUSTRAG — Ensure ONNX models are present in cache.
+CiteLatch — Ensure ONNX models are present in cache.
 
 Works both inside Docker and on host. Single script for all environments.
 

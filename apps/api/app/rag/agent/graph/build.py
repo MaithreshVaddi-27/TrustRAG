@@ -1,5 +1,5 @@
 """
-TRUSTRAG — LangGraph builder.
+CiteLatch — LangGraph builder.
 
 Assembles the Agentic RAG workflow graph from its nodes and edges.
 """

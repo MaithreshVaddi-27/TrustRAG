@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-platform local stack launcher for TRUSTRAG.
+"""Cross-platform local stack launcher for CiteLatch.
 
 One entry point for macOS, Linux and Windows. Uses only the Python standard
 library, reads every port from config/ports.yaml (the repository's single
@@ -223,7 +223,7 @@ def _pid_cmdline(pid: int) -> str:
     """Best-effort command line for a PID; '' when it cannot be determined.
 
     Used as an identity check before killing: a port holder we cannot
-    attribute to TrustRAG must never be terminated (PID reuse / foreign apps).
+    attribute to CiteLatch must never be terminated (PID reuse / foreign apps).
     """
     try:
         if os.name == "nt":
@@ -262,7 +262,7 @@ def _pid_cmdline(pid: int) -> str:
 
 
 def clear_stale_listeners(service: str, ports: dict[str, int], state: dict) -> None:
-    """Terminate untracked TRUSTRAG processes holding a port before starting.
+    """Terminate untracked CiteLatch processes holding a port before starting.
 
     Only kills listeners whose command line identifies them as this stack's
     backend (uvicorn app.main) or frontend (vite). Anything else — including

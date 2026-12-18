@@ -1,5 +1,5 @@
 """
-TRUSTRAG — models.yaml loading and validation.
+CiteLatch — models.yaml loading and validation.
 
 Internal helpers for parsing models.yaml. Public API is in model_config.py.
 """

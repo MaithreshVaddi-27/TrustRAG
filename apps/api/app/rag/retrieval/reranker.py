@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Reranking engine.
+CiteLatch — Reranking engine.
 
 Uses CrossEncoder from sentence-transformers to re-evaluate the relevance
 of candidates before slicing generation context.

@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Real-time evidence integrity audits.
+CiteLatch — Real-time evidence integrity audits.
 
 Pulls chunk definitions from MongoDB 'document_chunks' collection and compares
 sha256 hashes against retrieved Qdrant text chunks to verify authenticity.

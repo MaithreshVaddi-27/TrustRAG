@@ -1,5 +1,5 @@
 """
-TRUSTRAG Phase-0 eval harness — pure metric functions.
+CiteLatch Phase-0 eval harness — pure metric functions.
 
 Dependency-free (stdlib only) so the same module is usable from pytest and
 from the live runner script. All functions are deterministic: same input →

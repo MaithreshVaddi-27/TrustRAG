@@ -1,5 +1,5 @@
 """
-TRUSTRAG API — core settings.
+CiteLatch API — core settings.
 
 Reads from environment (via .env) and from config/models.yaml.
 Business code must import from this module — never read env vars directly.
@@ -127,7 +127,7 @@ class Settings(BaseSettings):
     # ── Application ───────────────────────────────────────────────────────────
     app_env: str = "development"
     log_level: str = "INFO"
-    app_name: str = "TRUSTRAG"
+    app_name: str = "CiteLatch"
     app_version: str = "0.1.0"
 
     # ── Security ──────────────────────────────────────────────────────────────

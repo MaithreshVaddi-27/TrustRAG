@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Retrieval quality analyser over stored evidence.
+CiteLatch — Retrieval quality analyser over stored evidence.
 
 Reads completed analyses from MongoDB and scores the retrieved evidence
 against a probe set (expected substring). Reports Recall@K, Precision@K,

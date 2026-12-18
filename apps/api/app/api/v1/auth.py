@@ -1,5 +1,5 @@
 """
-TRUSTRAG API — Authentication routes.
+CiteLatch API — Authentication routes.
 """
 
 from __future__ import annotations

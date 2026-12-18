@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Configuration and settings unit tests.
+CiteLatch — Configuration and settings unit tests.
 
 Tests for:
   - models.yaml loads and validates correctly

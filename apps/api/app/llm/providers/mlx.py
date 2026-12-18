@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Local LLM provider: MLX client.
+CiteLatch — Local LLM provider: MLX client.
 
 MLX shares the ChatLlamaCppClient class (same OpenAI-compatible protocol),
 but registers separately under the "mlx" provider with the MLX base URL.

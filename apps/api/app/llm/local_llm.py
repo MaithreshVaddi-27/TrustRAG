@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Local LLM Client implementations for Ollama, llama.cpp, and MLX.
+CiteLatch — Local LLM Client implementations for Ollama, llama.cpp, and MLX.
 
 This module is a backward-compatible re-export shim. All implementation has
 been split into the ``app.llm.providers`` sub-package:

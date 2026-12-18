@@ -1,5 +1,5 @@
 """
-TRUSTRAG — security and authentication helpers.
+CiteLatch — security and authentication helpers.
 
 Handles:
   - Password hashing and verification via standard bcrypt library

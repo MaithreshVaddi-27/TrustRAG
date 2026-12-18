@@ -1,5 +1,5 @@
 """
-TRUSTRAG — MongoDB Atlas client and collection registry.
+CiteLatch — MongoDB Atlas client and collection registry.
 
 Single source of all database access. No other module should
 import pymongo or motor directly — always use this module.

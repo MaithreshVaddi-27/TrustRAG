@@ -1,5 +1,5 @@
 """
-TRUSTRAG — structured JSON logging.
+CiteLatch — structured JSON logging.
 
 Uses structlog to emit machine-parseable JSON logs.
 All application code must use get_logger(__name__) — never bare print().

@@ -1,5 +1,5 @@
 """
-TRUSTRAG — API rate limiting.
+CiteLatch — API rate limiting.
 
 The limiter was configured but **never enforced**. slowapi applies
 ``default_limits`` only through ``SlowAPIMiddleware``, and the middleware was

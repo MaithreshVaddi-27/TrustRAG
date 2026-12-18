@@ -1,5 +1,5 @@
 /**
- * TRUSTRAG — k6 API load smoke test (TEST-M2 / Phase 3 "Load testing in CI").
+ * CiteLatch — k6 API load smoke test (TEST-M2 / Phase 3 "Load testing in CI").
  *
  * Exercises the cheap, LLM-free hot paths so the gate stays deterministic in CI:
  *   - GET /api/v1/health            (public liveness: {status} only)
@@ -98,7 +98,7 @@ export default function (data) {
     'health returns 200': (r) => r.status === 200,
     'health reports healthy': (r) => {
       const body = JSON.parse(r.body || '{}')
-      return body.status === 'ok' && body.app === 'TRUSTRAG'
+      return body.status === 'ok' && body.app === 'CiteLatch'
     },
   })
 

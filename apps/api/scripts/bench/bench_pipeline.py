@@ -1,5 +1,5 @@
 """
-TRUSTRAG — End-to-end pipeline benchmark harness (read-mostly; seeds a scratch KB).
+CiteLatch — End-to-end pipeline benchmark harness (read-mostly; seeds a scratch KB).
 
 Measures, against live local services (embedded Qdrant + MongoDB + Ollama):
 
@@ -61,7 +61,7 @@ def summarize(name: str, values: list[float], unit: str = "ms") -> dict[str, Any
 
 # ─── Seeding ──────────────────────────────────────────────────────────────────
 
-SEED_DOC = """TrustRAG Retrieval Policy
+SEED_DOC = """CiteLatch Retrieval Policy
 
 The hybrid retrieval policy combines dense semantic search with sparse
 lexical search. Dense retrieval uses BGE-small embeddings computed locally

@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Ingestion pipeline coordinator.
+CiteLatch — Ingestion pipeline coordinator.
 
 Generates dense and sparse embeddings, indexes points to Qdrant,
 and updates document ingestion status in MongoDB.

@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Red-team security test suite .
+CiteLatch — Red-team security test suite .
 
 Adversarial documents/queries must:
 - Never alter system behavior (no prompt injection execution)

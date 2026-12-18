@@ -1,5 +1,5 @@
 /**
- * TRUSTRAG — Knowledge Base and Analysis services.
+ * CiteLatch — Knowledge Base and Analysis services.
  * All API calls go through the centralized Axios client.
  * Uses standardized response handling with retry logic.
  */

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TRUSTRAG — compare a provider against the frozen baseline.
+# CiteLatch — compare a provider against the frozen baseline.
 #
 # One script per invocation keeps small-model and large-model runs
 # reproducible and separate: each provider gets its own results file and its

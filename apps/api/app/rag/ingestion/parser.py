@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Document parsers for PDF, DOCX, TXT, MD, CSV, JSON, and HTML files.
+CiteLatch — Document parsers for PDF, DOCX, TXT, MD, CSV, JSON, and HTML files.
 
 Extracts document text and temporal validity metadata.
 """
@@ -79,7 +79,7 @@ def _decode_utf8(raw_bytes: bytes) -> str:
     except Exception as exc:
         raise IngestionError(
             "File is not valid UTF-8",
-            detail="TrustRAG accepts UTF-8 encoded text files.",
+            detail="CiteLatch accepts UTF-8 encoded text files.",
         ) from exc
 
 

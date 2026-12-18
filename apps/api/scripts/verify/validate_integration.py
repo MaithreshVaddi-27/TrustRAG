@@ -1,5 +1,5 @@
 """
-TRUSTRAG — frontend/backend integration contract check.
+CiteLatch — frontend/backend integration contract check.
 
 The frontend calls the API by string literal. Nothing in either codebase
 cross-checks those literals against the backend's routes, so a renamed or

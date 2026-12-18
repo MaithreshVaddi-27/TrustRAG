@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Local LLM provider: model discovery.
+CiteLatch — Local LLM provider: model discovery.
 
 Runtime discovery of locally-installed generative models via CLI tools
 (ollama list, llama-server --cache-list, MLX HF scan). Includes persistence

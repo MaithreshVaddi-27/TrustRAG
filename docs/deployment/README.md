@@ -1,4 +1,4 @@
-# Operating TrustRAG
+# Operating CiteLatch
 
 For development, use the [native setup](../../README.md#installation). For a hosted deployment, review the [release checklist](deployment-guide.md) and [rollback procedure](deployment-runbook.md) first. The checked-in Compose file starts a development web server.
 

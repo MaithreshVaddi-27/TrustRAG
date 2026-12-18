@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Claim verification pipeline: decomposition.
+CiteLatch — Claim verification pipeline: decomposition.
 
 Decomposes generated answers into atomic claims using structured outputs.
 """

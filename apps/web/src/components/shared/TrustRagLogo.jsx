@@ -2,7 +2,7 @@ import { memo } from 'react'
 import { clsx } from 'clsx'
 
 /**
- * TrustRAG — brand mark · "Overlap".
+ * CiteLatch — brand mark · "Overlap".
  *
  * The claim is a solid Chrome Silver disc; the corpus is a Chrome Silver ring.
  * Exactly half the claim is grounded inside the evidence, and the single Laser

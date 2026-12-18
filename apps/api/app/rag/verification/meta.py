@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Meta-claim filtering and degenerate claim heuristics.
+CiteLatch — Meta-claim filtering and degenerate claim heuristics.
 
 Small local models often "verify" the prompt instead of the subject matter,
 emitting claims like "The user asks for X" or "This is a single-part

@@ -1,5 +1,5 @@
 """
-TRUSTRAG API — FastAPI application factory.
+CiteLatch API — FastAPI application factory.
 
 Responsibilities:
   - Application lifecycle (startup/shutdown)
@@ -168,7 +168,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         os.environ["HF_TOKEN"] = settings.hf_token
         os.environ["HUGGING_FACE_HUB_TOKEN"] = settings.hf_token
 
-    logger.info("TRUSTRAG API starting (Local Offline Mode)", env=settings.app_env)
+    logger.info("CiteLatch API starting (Local Offline Mode)", env=settings.app_env)
 
     # BE-H3: Log the EFFECTIVE model configuration at startup.
     # Env vars take precedence over models.yaml, so this log line removes any
@@ -271,7 +271,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         except TimeoutError:
             logger.warning("Llama model discovery timed out, continuing with cached models")
 
-    logger.info("TRUSTRAG API ready")
+    logger.info("CiteLatch API ready")
 
     # Initialize tracing (LangSmith, OpenTelemetry, etc.)
     init_tracing()
@@ -319,7 +319,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # ── Shutdown ─────────────────────────────────────────────────────────
     if not warmup_task.done():
         warmup_task.cancel()
-    logger.info("TRUSTRAG API shutting down")
+    logger.info("CiteLatch API shutting down")
     await close_local_llm_clients()
     await close_qdrant_client()
     await disconnect_db()

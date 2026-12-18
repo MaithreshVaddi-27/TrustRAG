@@ -1,4 +1,4 @@
-# TrustRAG — Re-deep UI/UX audit (25 Nov 2026)
+# CiteLatch — Re-deep UI/UX audit (25 Nov 2026)
 
 **Scope:** all routes (landing, auth, 404, and the full authenticated workbench).
 **Direction:** keep and elevate the existing **Obsidian / Chrome Silver / Laser
@@ -213,7 +213,7 @@ quiet. Same words, same numbers, same section order.
 
 ## 5. Direction (unchanged, per unslop)
 
-- **Product.** TrustRAG is a claim-level verification workbench: it splits an
+- **Product.** CiteLatch is a claim-level verification workbench: it splits an
   answer into atomic claims, checks each against cited evidence, and shows the
   audit trail — for teams who must trust a RAG answer before a reader finds the gap.
 - **Character.** exact, instrumented, quiet.

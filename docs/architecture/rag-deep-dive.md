@@ -6,7 +6,7 @@ Follow a document through ingestion, search, generation and claim verification. 
 
 RAG stands for **Retrieval-Augmented Generation**. A normal language model answers using what it learned during training and what the user puts in the prompt. A RAG system first looks up relevant passages in a chosen collection, then gives those passages to the model with the question.
 
-TRUSTRAG adds an audit stage after ordinary RAG. It does not consider a fluent answer sufficient. It tries to connect answer claims to retrieved evidence and calculate a rule-based verdict.
+CiteLatch adds an audit stage after ordinary RAG. It does not consider a fluent answer sufficient. It tries to connect answer claims to retrieved evidence and calculate a rule-based verdict.
 
 ```text
 Documents
@@ -24,7 +24,7 @@ The project’s central design goal is **inspectability**: a user can see which 
 
 ### What RAG does not guarantee
 
-RAG improves grounding but does not mathematically guarantee truth. Search can miss the right passage; a source can itself be wrong; a model can misunderstand the evidence; and a language model doing NLI can misclassify entailment. TRUSTRAG makes those steps visible and bounded, but the result remains an AI-assisted audit rather than a formal proof.
+RAG improves grounding but does not mathematically guarantee truth. Search can miss the right passage; a source can itself be wrong; a model can misunderstand the evidence; and a language model doing NLI can misclassify entailment. CiteLatch makes those steps visible and bounded, but the result remains an AI-assisted audit rather than a formal proof.
 
 ---
 
@@ -40,7 +40,7 @@ Chunks keep source metadata: document id, page, chunk index, character offset, d
 
 A **token** is a piece of text used by language models and tokenizers. It may be a whole word, part of a word, punctuation, or a special marker.
 
-An **embedding** is a list of numbers representing text. TRUSTRAG uses BGE-small to turn each passage and question into a 384-number vector. The intent is that semantically related text has vectors pointing in similar directions. For example, “How long are tokens valid?” may be close to a passage headed “Token lifetime” even when the words differ.
+An **embedding** is a list of numbers representing text. CiteLatch uses BGE-small to turn each passage and question into a 384-number vector. The intent is that semantically related text has vectors pointing in similar directions. For example, “How long are tokens valid?” may be close to a passage headed “Token lifetime” even when the words differ.
 
 ### Dense search
 
@@ -137,7 +137,7 @@ The page boundary is preserved because evidence needs a page number. The parser 
 
 ### 5.3 Native text versus OCR
 
-For a text-based PDF, PyMuPDF can extract the actual characters. A scanned PDF may instead contain page images with no usable text. TRUSTRAG checks whether a page has enough native text (configured minimum: 50 characters). If not, and OCR is enabled, it renders the page at the configured 200 DPI and runs RapidOCR using ONNX Runtime.
+For a text-based PDF, PyMuPDF can extract the actual characters. A scanned PDF may instead contain page images with no usable text. CiteLatch checks whether a page has enough native text (configured minimum: 50 characters). If not, and OCR is enabled, it renders the page at the configured 200 DPI and runs RapidOCR using ONNX Runtime.
 
 OCR returns text and a confidence estimate. Text below the configured 0.5 confidence threshold is dropped so weak recognition is not silently treated as reliable evidence. When configured, page renders are saved once per page; chunks from that page reference the saved image. This enables the chain:
 
@@ -358,7 +358,7 @@ The intention is to spend less on reranking and context when the first evidence 
 
 ### 8.1 Why there are two relevance stages
 
-Embedding search is fast because document vectors are computed in advance. But the query vector and document vector are encoded separately. A cross-encoder instead reads question and passage together, so it can inspect their interaction more closely. Running a cross-encoder on every KB chunk would be too expensive, so TRUSTRAG uses it only on a small candidate set.
+Embedding search is fast because document vectors are computed in advance. But the query vector and document vector are encoded separately. A cross-encoder instead reads question and passage together, so it can inspect their interaction more closely. Running a cross-encoder on every KB chunk would be too expensive, so CiteLatch uses it only on a small candidate set.
 
 ```text
 All indexed chunks --cheap vector/lexical search--> top candidates
@@ -545,7 +545,7 @@ It reaches the default coverage threshold and has no contradictions, so it passe
 
 ### 13.1 What LangGraph contributes
 
-LangGraph models a workflow as a graph of named nodes that read/update shared state and follow edges. Here it gives TRUSTRAG an explicit execution sequence and a controlled loop for recovery. It does not itself retrieve documents or generate answers; those are functions called by graph nodes.
+LangGraph models a workflow as a graph of named nodes that read/update shared state and follow edges. Here it gives CiteLatch an explicit execution sequence and a controlled loop for recovery. It does not itself retrieve documents or generate answers; those are functions called by graph nodes.
 
 ### 13.2 Shared state
 
@@ -648,7 +648,7 @@ The RAG defaults include dense top-k 20, fusion top-k 20, max evidence context 8
 
 ### 16.1 MCP in plain language
 
-MCP is the Model Context Protocol, a standard way for an AI application to expose callable tools to compatible clients. TRUSTRAG includes a stdio MCP server, so an MCP-compatible desktop client or IDE can request search, claim verification, KB listing, local model status, or web search.
+MCP is the Model Context Protocol, a standard way for an AI application to expose callable tools to compatible clients. CiteLatch includes a stdio MCP server, so an MCP-compatible desktop client or IDE can request search, claim verification, KB listing, local model status, or web search.
 
 ### 16.2 Tools exposed
 
@@ -782,7 +782,7 @@ MongoDB stores canonical application and audit records; Qdrant is built for vect
 
 A clear two-minute explanation:
 
-> “When a user uploads a document, TRUSTRAG extracts page text, OCRs scans when needed, normalizes the content, splits it into overlapping chunks, and stores canonical chunks in MongoDB. It computes local BGE embeddings through ONNX Runtime and indexes them in Qdrant. At question time, the backend searches the selected KB, optionally combines dense and sparse results with Reciprocal Rank Fusion, then uses an ONNX cross-encoder to improve the order of the best passages. The LLM answers using numbered evidence segments. A separate verification stage decomposes that answer into claims and classifies each claim as supported, contradicted, or neutral. The application calculates an engineering reliability score, stores the evidence and claim links, and streams the execution trace to the UI. LangGraph controls the retrieval-generation-verification loop and bounded recovery. MCP makes search and verification tools available to compatible AI clients and also provides the optional web-search integration.”
+> “When a user uploads a document, CiteLatch extracts page text, OCRs scans when needed, normalizes the content, splits it into overlapping chunks, and stores canonical chunks in MongoDB. It computes local BGE embeddings through ONNX Runtime and indexes them in Qdrant. At question time, the backend searches the selected KB, optionally combines dense and sparse results with Reciprocal Rank Fusion, then uses an ONNX cross-encoder to improve the order of the best passages. The LLM answers using numbered evidence segments. A separate verification stage decomposes that answer into claims and classifies each claim as supported, contradicted, or neutral. The application calculates an engineering reliability score, stores the evidence and claim links, and streams the execution trace to the UI. LangGraph controls the retrieval-generation-verification loop and bounded recovery. MCP makes search and verification tools available to compatible AI clients and also provides the optional web-search integration.”
 
 Then demonstrate:
 

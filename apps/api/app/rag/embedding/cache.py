@@ -1,5 +1,5 @@
 """
-TRUSTRAG — ONNX BGE embedding cache wrapper.
+CiteLatch — ONNX BGE embedding cache wrapper.
 
 An in-memory LRU cache around the ONNX BGE embedding engine. A cached
 embedding is returned without touching ONNX Runtime, which turns a ~4.6 ms

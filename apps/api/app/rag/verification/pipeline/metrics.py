@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Claim verification pipeline: metrics.
+CiteLatch — Claim verification pipeline: metrics.
 
 NLI batch-failure counters. Extracted from the flat ``verifier.py`` module
 into its own focused file.

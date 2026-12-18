@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Claim verification pipeline package.
+CiteLatch — Claim verification pipeline package.
 
 Sub-modules (each a single responsibility):
 

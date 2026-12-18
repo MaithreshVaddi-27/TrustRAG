@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Local LLM provider: Ollama client.
+CiteLatch — Local LLM provider: Ollama client.
 
 LangChain BaseChatModel interface for local Ollama instances.
 Calls POST {base_url}/api/chat via async httpx with connection pooling.

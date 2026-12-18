@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Analysis service: analytics & dossier export.
+CiteLatch — Analysis service: analytics & dossier export.
 
 Aggregated analytics dashboard data and full compliance/audit dossier export.
 """
@@ -56,7 +56,7 @@ async def export_analysis_dossier(
             },
             "@type": "Report",
             "@id": f"urn:trustrag:analysis:{analysis.id}",
-            "name": f"TRUSTRAG Verification Audit — {analysis.id}",
+            "name": f"CiteLatch Verification Audit — {analysis.id}",
             "dateCreated": created_at_str,
             "about": {"@type": "Question", "text": analysis.query},
             "text": analysis.answer,

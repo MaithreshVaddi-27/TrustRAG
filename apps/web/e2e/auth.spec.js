@@ -1,5 +1,5 @@
 /**
- * TRUSTRAG — E2E smoke tests.
+ * CiteLatch — E2E smoke tests.
  *
  * Verifies the critical user path against a live backend:
  *   1. Unauthenticated users are bounced to /login (route guard).

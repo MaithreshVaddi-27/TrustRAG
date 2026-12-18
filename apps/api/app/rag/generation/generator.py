@@ -1,5 +1,5 @@
 """
-TRUSTRAG — grounded answer generation using local LLMs and Gemini.
+CiteLatch — grounded answer generation using local LLMs and Gemini.
 
 This module is a backward-compatible re-export shim. All implementation has
 been split into focused sub-modules:

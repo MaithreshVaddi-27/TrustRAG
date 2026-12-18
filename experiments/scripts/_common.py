@@ -1,7 +1,7 @@
 """Shared helpers for per-dataset experiment scripts (offline proxies, no generation).
 
 LEX = TF-IDF cosine · EMB = bge-small ONNX · EMB+RERANK = EMB top-k -> MiniLM cross-encoder.
-These are relevance/detector proxies, NOT entailment verifiers or TrustRAG pipeline results.
+These are relevance/detector proxies, NOT entailment verifiers or CiteLatch pipeline results.
 """
 
 import hashlib

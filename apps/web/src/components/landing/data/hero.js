@@ -1,5 +1,5 @@
 /**
- * TrustRAG — landing page content.
+ * CiteLatch — landing page content.
  *
  * Every string on the marketing page lives here so the components stay
  * presentational and the copy can be reviewed in one place.
@@ -7,7 +7,7 @@
  * Split by section. Each module owns one export; `data/index.js` re-exports
  * them for the components that want a single import.
  *
- * Benchmark figures carry their provenance in the `note` field. TrustRAG's
+ * Benchmark figures carry their provenance in the `note` field. CiteLatch's
  * own numbers are measured on the internal reliability fixture documented in
  * `docs/evaluation/`; competitor figures are published literature values.
  * Do not add a number without a source.
@@ -19,7 +19,7 @@
 export const HERO = {
   headline: ['Every claim,', 'checked against', 'its evidence.'],
   lede:
-    'TrustRAG splits a draft answer into claims and checks them against retrieved evidence. It can search again or withhold the answer when support falls short.',
+    'CiteLatch splits a draft answer into claims and checks them against retrieved evidence. It can search again or withhold the answer when support falls short.',
   note: {
     text: 'Served evidence contained the expected text for 26 of 27 answerable questions in a historical 33-question evaluation.',
     href: 'https://github.com/MaithreshVaddi-27/TrustRAG/blob/main/docs/engineering/benchmark-results/eval_accuracy_gemma3_1b.json',

@@ -1,5 +1,5 @@
 """
-TRUSTRAG — the benchmark package.
+CiteLatch — the benchmark package.
 
 Harnesses that measure *how the system behaves*, not whether its answers are
 right:

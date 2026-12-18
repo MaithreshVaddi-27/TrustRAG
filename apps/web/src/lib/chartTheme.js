@@ -1,5 +1,5 @@
 /**
- * TrustRAG — chart theme.
+ * CiteLatch — chart theme.
  *
  * The SVG charts need concrete colour strings, so they cannot read CSS
  * custom properties directly. These values mirror

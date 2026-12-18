@@ -1,10 +1,10 @@
-# A walkthrough of TrustRAG
+# A walkthrough of CiteLatch
 
 Follow a document from upload to a verified claim. For installation, use the [platform guide](../../README.md#installation). For a short tour, try the [example questions](../../README.md#via-the-playground-ui).
 
 ## 1. What the workbench shows
 
-TrustRAG lets you ask a question about your documents, inspect the passages behind the response and see which claims the verifier accepted or questioned.
+CiteLatch lets you ask a question about your documents, inspect the passages behind the response and see which claims the verifier accepted or questioned.
 
 ## 2. The problem it is trying to solve
 
@@ -16,13 +16,13 @@ Large language models are fluent but can state plausible false information. This
 - users often see only the answer, not the reason it should be trusted;
 - if a source changes, previous answers and old vectors can become misleading.
 
-TRUSTRAG addresses these gaps with a pipeline of **ingestion → retrieval → grounded generation → claim verification → reliability decision → traceable UI**. It is domain-agnostic: the same pipeline serves source-code and API documentation, internal policies and manuals, scientific literature, and prose — any document collection where an answer must be explainable and traceable to evidence.
+CiteLatch addresses these gaps with a pipeline of **ingestion → retrieval → grounded generation → claim verification → reliability decision → traceable UI**. It is domain-agnostic: the same pipeline serves source-code and API documentation, internal policies and manuals, scientific literature, and prose — any document collection where an answer must be explainable and traceable to evidence.
 
 ## 3. Terms to know before explaining the project
 
 | Term | Meaning in this project |
 |---|---|
-| LLM | A generative language model. TRUSTRAG can call local Ollama, llama.cpp, or MLX servers, and can optionally use Gemini (requires the `cloud` extra). |
+| LLM | A generative language model. CiteLatch can call local Ollama, llama.cpp, or MLX servers, and can optionally use Gemini (requires the `cloud` extra). |
 | RAG | Retrieval-Augmented Generation: retrieve relevant document chunks first, then give them to the LLM as context. |
 | Embedding | A fixed-length numeric vector representing the meaning of text. Semantically similar text should have nearby vectors. |
 | Dense retrieval | Search by embedding similarity. It is useful when wording differs but meaning is similar. |
@@ -39,7 +39,7 @@ TRUSTRAG addresses these gaps with a pipeline of **ingestion → retrieval → g
 ## 4. What is in the repository
 
 ```text
-TrustRAG/
+CiteLatch/
 ├── apps/
 │   ├── api/                 Python FastAPI backend
 │   │   ├── app/             production application code
@@ -263,7 +263,7 @@ Supported LLM providers are Ollama, llama.cpp, MLX, and Gemini (the `cloud` extr
 
 ### 11.1 Why verification happens after generation
 
-Retrieval says “these passages look relevant”; it does not prove every sentence in the answer. TRUSTRAG therefore takes the generated answer and performs a separate claim audit.
+Retrieval says “these passages look relevant”; it does not prove every sentence in the answer. CiteLatch therefore takes the generated answer and performs a separate claim audit.
 
 ### 11.2 The verification procedure
 
@@ -405,9 +405,9 @@ The workbench result panel intentionally presents four views—Answer, Evidence,
 
 ## 17. MCP and web search
 
-The repository contains an MCP stdio server (`app/mcp/server.py`). MCP is a standard tool interface that lets compatible clients use TrustRAG capabilities. It exposes tools for:
+The repository contains an MCP stdio server (`app/mcp/server.py`). MCP is a standard tool interface that lets compatible clients use CiteLatch capabilities. It exposes tools for:
 
-- searching a TrustRAG KB;
+- searching a CiteLatch KB;
 - verifying claims against supplied evidence;
 - listing KBs;
 - optional Tavily web search;
@@ -481,7 +481,7 @@ This map lets a presenter answer “where is that implemented?” without relyin
 
 ## 22. Final project summary
 
-TRUSTRAG is best presented as an **auditable, local-first RAG reliability system**. Its differentiators are not only “it uses a vector database” or “it calls an LLM.” Its practical contribution is the chain:
+CiteLatch is best presented as an **auditable, local-first RAG reliability system**. Its differentiators are not only “it uses a vector database” or “it calls an LLM.” Its practical contribution is the chain:
 
 ```text
 source document → page/chunk/version → retrieval + reranking → grounded answer

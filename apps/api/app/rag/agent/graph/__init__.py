@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Agentic RAG agent package.
+CiteLatch — Agentic RAG agent package.
 
 This package replaces the flat ``graph.py`` module. It re-exports the public
 surface so existing imports keep working:

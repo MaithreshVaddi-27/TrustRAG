@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Analysis service: SSE pub/sub.
+CiteLatch — Analysis service: SSE pub/sub.
 
 In-process Server-Sent Events publisher/subscriber for real-time analysis
 progress updates.

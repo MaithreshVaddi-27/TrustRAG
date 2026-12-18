@@ -1,5 +1,5 @@
 /**
- * TRUSTRAG — Backend health-check hook.
+ * CiteLatch — Backend health-check hook.
  *
  * Polls GET /api/v1/health at a configurable interval (default 20 s).
  * Returns { isOnline, isChecking, lastChecked } plus a manual

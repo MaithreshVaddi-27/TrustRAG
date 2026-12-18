@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Analysis service: claims and evidence CRUD.
+CiteLatch — Analysis service: claims and evidence CRUD.
 
 Read operations for claims, evidence, and conflicts across analyses.
 """

@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Production Modes & Configuration Hardening Tests.
+CiteLatch — Production Modes & Configuration Hardening Tests.
 
 Validates the two serving profiles and operational guardrails:
 1. Default Production Mode:

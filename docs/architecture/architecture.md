@@ -1,4 +1,4 @@
-# How TrustRAG handles a question
+# How CiteLatch handles a question
 
 A question starts in the [Playground](../../apps/web/src/pages/PlaygroundPage.jsx). The [HTTP client](../../apps/web/src/lib/httpClient.js) sends the selected knowledge base, question and provider settings to the [analyses API](../../apps/api/app/api/v1/analyses.py). The backend stores the run and records events as the analysis progresses.
 

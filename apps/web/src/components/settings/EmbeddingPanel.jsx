@@ -4,7 +4,7 @@ import { Layers, Sparkles } from 'lucide-react'
  * EmbeddingPanel — the vector engine and the MCP surface.
  *
  * Two things that belong on one screen because they are the two ways
- * TrustRAG is reached from outside the browser: embedded vectors, and
+ * CiteLatch is reached from outside the browser: embedded vectors, and
  * the tool protocol.
  *
  * The vector engine's readings come from the registry. It used to print
@@ -84,7 +84,7 @@ export default function EmbeddingPanel({ activeModel, embedding }) {
         </div>
 
         <p className="lx-body-sm mt-2 max-w-[72ch]">
-          A standardized MCP server exposes TrustRAG and the local LLM tools to
+          A standardized MCP server exposes CiteLatch and the local LLM tools to
           Cursor, Claude Desktop, Antigravity IDE and external agents.
         </p>
 

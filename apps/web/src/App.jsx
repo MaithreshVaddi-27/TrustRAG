@@ -86,16 +86,16 @@ function guarded(element) {
 }
 
 const PATH_TITLES = {
-  '/': 'TrustRAG — Claim-level verification for retrieval-augmented generation',
-  '/login': 'Sign In — TRUSTRAG',
-  '/register': 'Create Account — TRUSTRAG',
-  '/dashboard': 'Dashboard — TRUSTRAG',
-  '/playground': 'Playground — TRUSTRAG',
-  '/knowledge-bases': 'Knowledge Bases — TRUSTRAG',
-  '/evidence': 'Evidence Vault — TRUSTRAG',
-  '/claims': 'Claim Inspector — TRUSTRAG',
-  '/conflicts': 'Source & Claim Conflicts — TRUSTRAG',
-  '/settings': 'Settings — TRUSTRAG',
+  '/': 'CiteLatch: Claim-Level Verification and Selective Abstention in Local Retrieval-Augmented Generation',
+  '/login': 'Sign In — CiteLatch',
+  '/register': 'Create Account — CiteLatch',
+  '/dashboard': 'Dashboard — CiteLatch',
+  '/playground': 'Playground — CiteLatch',
+  '/knowledge-bases': 'Knowledge Bases — CiteLatch',
+  '/evidence': 'Evidence Vault — CiteLatch',
+  '/claims': 'Claim Inspector — CiteLatch',
+  '/conflicts': 'Source & Claim Conflicts — CiteLatch',
+  '/settings': 'Settings — CiteLatch',
 }
 
 function TitleSync() {
@@ -103,8 +103,8 @@ function TitleSync() {
   useEffect(() => {
     const title = PATH_TITLES[pathname]
     if (title) document.title = title
-    else if (pathname.startsWith('/traces/')) document.title = 'Execution Trace — TRUSTRAG'
-    else if (pathname.startsWith('/documents/')) document.title = 'Document — TRUSTRAG'
+    else if (pathname.startsWith('/traces/')) document.title = 'Execution Trace — CiteLatch'
+    else if (pathname.startsWith('/documents/')) document.title = 'Document — CiteLatch'
   }, [pathname])
   return null
 }

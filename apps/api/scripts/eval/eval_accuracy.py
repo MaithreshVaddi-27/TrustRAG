@@ -1,5 +1,5 @@
 """
-TRUSTRAG — End-to-end accuracy evaluation.
+CiteLatch — End-to-end accuracy evaluation.
 
 Runs the ground-truth probe set in `eval/eval_set.py` against a live API and scores
 the two halves of the product's promise:

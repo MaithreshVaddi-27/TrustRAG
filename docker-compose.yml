@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# TRUSTRAG — Lean Application Stack docker-compose
+# CiteLatch — Lean Application Stack docker-compose
 # ─────────────────────────────────────────────────────────────────────────────
 # Provides:
 #   - FastAPI backend (Port 8000, low-load runtime container)

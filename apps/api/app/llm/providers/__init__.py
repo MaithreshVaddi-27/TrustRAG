@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Local LLM providers sub-package.
+CiteLatch — Local LLM providers sub-package.
 
 Public API re-exported from focused modules:
 

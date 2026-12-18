@@ -1,5 +1,5 @@
 """
-TRUSTRAG API — health endpoints.
+CiteLatch API — health endpoints.
 
 GET /api/v1/health
   Public health check: minimal status for load balancers, Docker healthchecks.

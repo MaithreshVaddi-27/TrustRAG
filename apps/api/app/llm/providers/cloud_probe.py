@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Cloud LLM provider probes.
+CiteLatch — Cloud LLM provider probes.
 
 A cloud probe answers one question: "can this provider actually serve the
 requested model right now?". Every cloud provider has its own request

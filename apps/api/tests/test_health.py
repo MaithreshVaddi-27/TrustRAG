@@ -26,7 +26,7 @@ def test_health_endpoint_public_success():
         data = response.json()
 
         assert data["status"] == "ok"
-        assert data["app"] == "TRUSTRAG"
+        assert data["app"] == "CiteLatch"
         assert data["version"] == "0.1.0"
         # Public endpoint does NOT include environment, models, hardware, formats
         assert "environment" not in data

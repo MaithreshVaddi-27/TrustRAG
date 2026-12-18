@@ -42,7 +42,7 @@ def test_chunking_strategy():
 
 def test_date_extraction():
     text_with_dates = """
-    TRUSTRAG Policy Document
+    CiteLatch Policy Document
     Effective from: 2026-08-01
     Effective until: 2027-08-01
 
@@ -158,12 +158,12 @@ def test_parse_csv():
 
 
 def test_parse_json():
-    json_data = b'{"platform": "TRUSTRAG", "specs": {"max_size": 20}}'
+    json_data = b'{"platform": "CiteLatch", "specs": {"max_size": 20}}'
     stream = io.BytesIO(json_data)
     pages = parse_json(stream)
 
     assert len(pages) == 1
-    assert '"platform": "TRUSTRAG"' in pages[0]["text"]
+    assert '"platform": "CiteLatch"' in pages[0]["text"]
 
 
 def test_parse_html():

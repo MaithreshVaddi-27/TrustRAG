@@ -1,5 +1,5 @@
 """
-TRUSTRAG — ONNX Runtime BGE embedding wrapper (backward-compatible shim).
+CiteLatch — ONNX Runtime BGE embedding wrapper (backward-compatible shim).
 
 This is the single stable import path for the embedding engine and its cache
 wrapper. The implementation lives in ``app.rag.embedding``:

@@ -1,5 +1,5 @@
 /**
- * TRUSTRAG — Playwright E2E configuration.
+ * CiteLatch — Playwright E2E configuration.
  *
  * The E2E suite is a smoke test covering the critical user path:
  *   landing → auth (redirect guard) → register/login → dashboard.

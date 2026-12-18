@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Claim decomposition and Natural Language Inference (NLI) verification.
+CiteLatch — Claim decomposition and Natural Language Inference (NLI) verification.
 
 Decomposes generated answers into atomic claims and verifies each claim
 against candidate evidence chunks using structured output mappings.

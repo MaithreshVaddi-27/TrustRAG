@@ -1,5 +1,5 @@
 """
-TRUSTRAG — LangGraph verification node.
+CiteLatch — LangGraph verification node.
 
 Encapsulates all claim decomposition + NLI verification logic previously in
 graph.py's verification_node: claim extraction, batched NLI calls, verdict

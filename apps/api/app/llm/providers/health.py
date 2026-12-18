@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Local LLM provider: health & status checks.
+CiteLatch — Local LLM provider: health & status checks.
 
 Probe functions for Ollama, llama.cpp, and MLX servers. Each returns a
 dict with connection status, discovered models, and a default model id.

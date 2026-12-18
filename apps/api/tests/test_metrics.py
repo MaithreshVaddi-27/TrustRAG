@@ -226,7 +226,7 @@ def test_production_gates_docs_openapi_and_anonymous_metrics(monkeypatch):
     from app.main import create_app
 
     prod_settings = SimpleNamespace(
-        app_name="TRUSTRAG",
+        app_name="CiteLatch",
         app_version="0.1.0",
         cors_origins_list=["http://localhost:5173"],
         rate_limit_per_minute=240,

@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Embedding engine and cache wrapper (canonical).
+CiteLatch — Embedding engine and cache wrapper (canonical).
 
 This package owns the embedding implementation. The engine (``ONNXBGEEmbeddings``)
 and the cache wrapper (``ONNXBGEEmbeddingsWrapper``) are defined here and

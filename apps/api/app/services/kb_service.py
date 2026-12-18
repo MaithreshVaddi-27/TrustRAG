@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Knowledge Base and Document management business logic.
+CiteLatch — Knowledge Base and Document management business logic.
 """
 
 from __future__ import annotations

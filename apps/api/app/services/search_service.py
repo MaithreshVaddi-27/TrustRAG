@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Web Search Grounding Service.
+CiteLatch — Web Search Grounding Service.
 
 Provides web search grounding using Tavily AI Search.
 

@@ -1,5 +1,5 @@
 """
-TRUSTRAG — LangGraph agent state definition.
+CiteLatch — LangGraph agent state definition.
 
 Centralizes the AgentState TypedDict and all graph-level constants so the
 workflow nodes remain thin and focused on their single responsibility.

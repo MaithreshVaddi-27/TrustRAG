@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Lightweight Prometheus-style metrics (no new dependencies).
+CiteLatch — Lightweight Prometheus-style metrics (no new dependencies).
 
 In-memory counters + latency accumulators, rendered in Prometheus text
 exposition format at GET /metrics. Thread-safe via a single lock.

@@ -1,5 +1,5 @@
 """
-TRUSTRAG — observability capability package.
+CiteLatch — observability capability package.
 
 Re-exports from the canonical submodules so ``app.observability`` behaves as a
 single package:

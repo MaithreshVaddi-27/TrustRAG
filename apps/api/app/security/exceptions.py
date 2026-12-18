@@ -1,5 +1,5 @@
 """
-TRUSTRAG — domain exceptions.
+CiteLatch — domain exceptions.
 
 All application-level errors should raise one of these typed exceptions.
 FastAPI exception handlers in main.py translate these to HTTP responses.
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 
 class TrustRAGError(Exception):
-    """Base exception for all TRUSTRAG domain errors."""
+    """Base exception for all CiteLatch domain errors."""
 
     def __init__(self, message: str, *, detail: str | None = None) -> None:
         super().__init__(message)

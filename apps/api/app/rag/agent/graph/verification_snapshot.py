@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Verification snapshot across recovery rounds.
+CiteLatch — Verification snapshot across recovery rounds.
 
 The recovery node clears ``answer`` and ``claims`` so the next round starts
 from a clean slate. That is right *while another round follows*, but the graph

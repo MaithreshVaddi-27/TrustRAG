@@ -1,4 +1,4 @@
-# TrustRAG threat model
+# CiteLatch threat model
 
 These scenarios describe potential failures and the controls intended to reduce their impact. Review [implementation and tests](security-controls.md) when a boundary changes. Ratings are qualitative.
 

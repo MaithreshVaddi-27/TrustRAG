@@ -1,6 +1,6 @@
-# TrustRAG
+# CiteLatch: Claim-Level Verification and Selective Abstention in Local Retrieval-Augmented Generation
 
-Ask a question about your documents, then see which passages support each claim. TrustRAG retrieves evidence, checks the answer against it, and can retry or abstain when support is weak. The workbench shows the passages a model used, any citations it returned and the checks behind the verdict.
+Ask a question about your documents, then see which passages support each claim. CiteLatch retrieves evidence, checks the answer against it, and can retry or abstain when support is weak. The workbench shows the passages a model used, any citations it returned and the checks behind the verdict.
 
 [Install locally](#installation) · [Choose a model](#supported-llm-providers) · [Try your first question](#usage) · [Review model checks](docs/engineering/backend-model-readiness-2026-12-18.md)
 
@@ -30,7 +30,7 @@ Ask a question about your documents, then see which passages support each claim.
 
 ## Overview
 
-A fluent answer can still misrepresent its sources. TrustRAG makes the evidence and the checks visible at each step.
+A fluent answer can still misrepresent its sources. CiteLatch makes the evidence and the checks visible at each step.
 
 ```text
 Query → Route → Retrieve (hybrid) → Generate (grounded) → Decompose
@@ -90,7 +90,7 @@ ONNX exports live in `apps/api/.model_cache/`. Your inference server manages its
 | Linux | Bash | Follow the [Llama command-line installation](https://llama.app/) or use Ollama. |
 | WSL2 | Bash | Run the Linux setup inside WSL. Use an endpoint reachable from that environment. |
 
-The [official Llama site](https://llama.app/) lists the desktop app for Mac and Windows 11. On Windows 10 use a compatible provider such as Ollama. TrustRAG’s PowerShell setup works without virtual environment activation.
+The [official Llama site](https://llama.app/) lists the desktop app for Mac and Windows 11. On Windows 10 use a compatible provider such as Ollama. CiteLatch’s PowerShell setup works without virtual environment activation.
 
 The local setup was checked on Apple Silicon. The [CI workflow](.github/workflows/ci.yml) covers Linux tests and macOS and Windows smoke checks. Live inference and acceleration depend on your hardware. The [locked PyTorch build](apps/api/uv.lock) has no Intel Mac wheel. Use a compatible Linux environment for export on Intel Macs.
 
@@ -103,8 +103,8 @@ Install Git, [uv](https://docs.astral.sh/uv/), [Node.js 22+](https://nodejs.org/
 For a new checkout, use the refined branch. If you already have the repository, skip the clone. Run all remaining commands from the repository root.
 
 ```console
-git clone --branch feature/trustrag-refined https://github.com/MaithreshVaddi-27/TrustRAG.git
-cd TrustRAG
+git clone --branch feature/citelatch-rebrand https://github.com/MaithreshVaddi-27/TrustRAG.git CiteLatch
+cd CiteLatch
 ```
 
 Install the locked API dependencies, test tools and model export packages. This command works in Bash, zsh and PowerShell.
@@ -135,7 +135,7 @@ For a new installation, paste the generated value into `JWT_SECRET` in the **roo
 
 ### 2. Configure local inference
 
-Choose [Llama App](#open-llama-app) for a desktop model manager or [standalone llama.cpp](#run-standalone-llamacpp) for a GGUF file you manage yourself. Both use the same TrustRAG provider. Run only one on port 9931.
+Choose [Llama App](#open-llama-app) for a desktop model manager or [standalone llama.cpp](#run-standalone-llamacpp) for a GGUF file you manage yourself. Both use the same CiteLatch provider. Run only one on port 9931.
 
 #### Open Llama App
 
@@ -145,9 +145,9 @@ Choose [Llama App](#open-llama-app) for a desktop model manager or [standalone l
    open -a "Llama"
    ```
 
-2. Use the menu bar or system tray to choose an installed chat model. If the list is empty, install one that fits your machine. For a 3B model, try SmolLM3 3B in Q4_K_M. Keep Llama open while you use TrustRAG.
+2. Use the menu bar or system tray to choose an installed chat model. If the list is empty, install one that fits your machine. For a 3B model, try SmolLM3 3B in Q4_K_M. Keep Llama open while you use CiteLatch.
 
-On Linux, follow the [Llama CLI instructions](https://llama.app/). Once Llama is running, skip to [Connect TrustRAG](#connect-trustrag).
+On Linux, follow the [Llama CLI instructions](https://llama.app/). Once Llama is running, skip to [Connect CiteLatch](#connect-citelatch).
 
 #### Run standalone llama.cpp
 
@@ -159,7 +159,7 @@ llama-server --model "path/to/model.gguf" --alias local-model --host 127.0.0.1 -
 
 In Windows PowerShell, use `llama-server.exe` and a Windows file path. The [server options](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) above serve one request at a time under the model ID `local-model`.
 
-#### Connect TrustRAG
+#### Connect CiteLatch
 
 1. Check the [local model list](http://127.0.0.1:9931/v1/models) for a model ID. If you chose another port, change it in the link and the setting below. For Docker or WSL, check that the API can reach the server from its own environment.
 2. Set these entries once in the private root `.env`. This selects the same provider on every platform, including Apple Silicon.
@@ -170,7 +170,7 @@ In Windows PowerShell, use `llama-server.exe` and a Windows file path. The [serv
    ```
 
 3. Leave `LLAMACPP_MODEL` unset for discovery or pin an exact ID from the list. For the standalone command above, use `LLAMACPP_MODEL=local-model`. Clear or update that override when switching servers.
-4. [Start TrustRAG](#3-verify-and-launch) or restart the API. In **Playground**, select **llama.cpp** for either setup and choose the model. The first request may take longer while the model loads.
+4. [Start CiteLatch](#3-verify-and-launch) or restart the API. In **Playground**, select **llama.cpp** for either setup and choose the model. The first request may take longer while the model loads.
 
 #### Other providers
 
@@ -370,4 +370,4 @@ See [private reporting](SECURITY.md), [security controls](docs/security/security
 
 Start with the [documentation index](docs/README.md) or [contributor guide](CONTRIBUTING.md). For release planning, read the [roadmap](docs/roadmap.md) and [research decisions](docs/agent-handoff/decision-log.md).
 
-The [research draft](docs/research-paper/TrustRAG_Research_Paper.pdf) examines when retries change the decision to answer. The [evidence checklist](docs/research-paper/REMAINING_WORK.md) describes the limits of the pilots and the work needed before submission.
+The [research draft](docs/research-paper/CiteLatch_Research_Paper.pdf) examines when retries change the decision to answer. The [evidence checklist](docs/research-paper/REMAINING_WORK.md) describes the limits of the pilots and the work needed before submission.

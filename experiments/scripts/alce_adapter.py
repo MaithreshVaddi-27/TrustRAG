@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TrustRAG runner results -> ALCE eval.py input format (E2 scoped/official).
+"""CiteLatch runner results -> ALCE eval.py input format (E2 scoped/official).
 
 Input: a run_baseline_eval result JSON (queries[] with answer/claims/
 segment_provenance, persisted since bbfa31a) plus the official ALCE dataset

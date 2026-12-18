@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TRUSTRAG — hardware-aware local LLM launcher (router server mode).
+# CiteLatch — hardware-aware local LLM launcher (router server mode).
 #
 # Starts llama-server in router mode to serve multiple models from cache.
 # Models are loaded on-demand when selected from UI.

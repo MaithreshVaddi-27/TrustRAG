@@ -1,5 +1,5 @@
 """
-TRUSTRAG — deterministic query router + fan-out merge.
+CiteLatch — deterministic query router + fan-out merge.
 
 Routes every analysis query BEFORE retrieval (no LLM anywhere on this path):
 

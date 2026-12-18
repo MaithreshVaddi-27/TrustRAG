@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Evidence API routes.
+CiteLatch — Evidence API routes.
 """
 
 from __future__ import annotations

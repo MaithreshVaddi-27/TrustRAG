@@ -1,5 +1,5 @@
 """
-TRUSTRAG — grounded answer generation: context formatting & pruning.
+CiteLatch — grounded answer generation: context formatting & pruning.
 
 Context formatting (indexed segments for citation mapping), token pruning,
 and citation extraction/stripping utilities.

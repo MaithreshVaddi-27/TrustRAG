@@ -1,5 +1,5 @@
 """
-TRUSTRAG — grounded answer generation: dynamic context sizing.
+CiteLatch — grounded answer generation: dynamic context sizing.
 
 Calculates optimal num_ctx based on token counts for context, system prompt,
 query, and max output tokens, clamped to provider-specific limits.

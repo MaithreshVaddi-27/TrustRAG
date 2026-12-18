@@ -57,7 +57,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <AuthLayout title="Create account" subtitle="Get started with TrustRAG">
+    <AuthLayout title="Create account" subtitle="Get started with CiteLatch">
       <form onSubmit={handleSubmit} className="space-y-4" id="register-form">
         {error && (
           <div className="lx-alert lx-alert--error" role="alert" id="register-error">

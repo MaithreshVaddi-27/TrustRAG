@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Persistence Capability.
+CiteLatch — Persistence Capability.
 
 Repository pattern for data access:
 - mongodb: MongoDB Atlas client, collections, indexes

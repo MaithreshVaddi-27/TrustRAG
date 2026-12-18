@@ -1,5 +1,5 @@
 """
-TRUSTRAG — OCR page-image persistence (Answer → chunk → page → image chain).
+CiteLatch — OCR page-image persistence (Answer → chunk → page → image chain).
 
 Stores the exact page renders the OCR engine read so evidence stays
 visually auditable. Layout on disk::

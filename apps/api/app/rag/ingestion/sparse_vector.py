@@ -1,5 +1,5 @@
 """
-TRUSTRAG — client-side BM25-style sparse vectorizer.
+CiteLatch — client-side BM25-style sparse vectorizer.
 
 Generates consistent integer indices and weight values for text chunks.
 Qdrant applies IDF server-side (sparse-text uses Modifier.IDF — see

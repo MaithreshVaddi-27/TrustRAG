@@ -1,5 +1,5 @@
 """
-TRUSTRAG — LangGraph generation node.
+CiteLatch — LangGraph generation node.
 
 Encapsulates all answer-generation logic previously in graph.py's generation_node:
 prompt rendering, LLM invocation, format handling, and answer assembly.

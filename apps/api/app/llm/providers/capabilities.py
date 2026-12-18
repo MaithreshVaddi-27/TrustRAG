@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Local LLM providers: capability helpers.
+CiteLatch — Local LLM providers: capability helpers.
 
 Task-sized output caps, small-model / reasoning-model detection, and the
 `verification_cap_kwargs` / `local_cap_kwargs` functions shared across

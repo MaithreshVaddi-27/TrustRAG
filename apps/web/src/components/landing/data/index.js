@@ -1,5 +1,5 @@
 /**
- * TrustRAG — landing content barrel.
+ * CiteLatch — landing content barrel.
  *
  * One import for the whole marketing copy. Each module is also importable
  * directly when a component only needs one section.

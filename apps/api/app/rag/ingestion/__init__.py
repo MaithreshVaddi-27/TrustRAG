@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Ingestion Capability.
+CiteLatch — Ingestion Capability.
 
 Document parsing, chunking, OCR, sparse vectors, and indexing pipeline.
 """

@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Claim verification prompts.
+CiteLatch — Claim verification prompts.
 
 All CRAFT-format prompt templates used by the decompose → verify pipeline:
 decomposition, NLI (single + batch, small + large), and fused decompose+verify.

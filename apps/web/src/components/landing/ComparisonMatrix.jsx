@@ -37,7 +37,7 @@ export default function ComparisonMatrix() {
         <div className="lx-matrix__head" aria-hidden="true">
           <span className="lx-micro">Capability</span>
           <span className="lx-micro">Standard single-pass RAG</span>
-          <span className="lx-micro">TrustRAG</span>
+          <span className="lx-micro">CiteLatch</span>
         </div>
 
         {rows.map((row) => (
@@ -53,7 +53,7 @@ export default function ComparisonMatrix() {
             </div>
 
             <div className="lx-matrix__ours">
-              <span className="lx-matrix__col-label">TrustRAG</span>
+              <span className="lx-matrix__col-label">CiteLatch</span>
               <p className="lx-matrix__cell lx-matrix__cell--ours">{row.ours}</p>
               <p className="lx-matrix__impact">
                 <ArrowRight size={12} strokeWidth={1.5} aria-hidden="true" />

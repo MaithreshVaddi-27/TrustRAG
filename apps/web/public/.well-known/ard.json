@@ -1,8 +1,8 @@
 {
   "$schema": "https://agenticresourcediscovery.org/schema/v1/ard.json",
   "identifier": "urn:air:trustrag.local:workbench:trustrag",
-  "name": "TrustRAG",
-  "displayName": "TrustRAG",
+  "name": "CiteLatch",
+  "displayName": "CiteLatch",
   "description": "Ask questions about indexed documents and review the evidence and claim checks behind each answer.",
   "version": "0.1.0",
   "canonicalUrl": "https://github.com/MaithreshVaddi-27/TrustRAG",
@@ -10,7 +10,7 @@
   "entries": [
     {
       "identifier": "urn:air:trustrag.local:workbench:api",
-      "displayName": "TrustRAG API readiness",
+      "displayName": "CiteLatch API readiness",
       "description": "Public storage readiness check for same-origin deployments. Returns HTTP 503 when MongoDB or Qdrant is unavailable.",
       "type": "application/json",
       "url": "/api/v1/health/ready",
@@ -18,7 +18,7 @@
         "GET"
       ],
       "representativeQueries": [
-        "TrustRAG storage readiness"
+        "CiteLatch storage readiness"
       ]
     }
   ]

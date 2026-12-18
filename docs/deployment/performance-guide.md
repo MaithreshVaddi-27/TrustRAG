@@ -1,4 +1,4 @@
-# Measure and tune TrustRAG
+# Measure and tune CiteLatch
 
 Start with a supported question and a question the document cannot answer. Run both with web search off. Keep the same corpus, provider, model ID and settings while changing one thing at a time. Check evidence quality after each change.
 

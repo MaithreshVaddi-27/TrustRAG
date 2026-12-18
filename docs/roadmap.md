@@ -1,4 +1,4 @@
-# TrustRAG roadmap
+# CiteLatch roadmap
 
 The workbench can index documents, answer questions, show claim checks and abstain. The next release should make it easier to tell why a useful passage did or did not lead to an answer.
 

@@ -509,7 +509,7 @@ def test_export_analysis_endpoint_jsonld(mock_create_indexes, mock_connect, mock
         data = response.json()
         assert data["@type"] == "Report"
         assert "@context" in data
-        assert data["name"] == "TRUSTRAG Verification Audit — 64ee39d09c6292376e191983"
+        assert data["name"] == "CiteLatch Verification Audit — 64ee39d09c6292376e191983"
 
 
 @patch("app.persistence.mongodb.connect_db")

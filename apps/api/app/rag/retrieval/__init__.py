@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Retrieval Capability.
+CiteLatch — Retrieval Capability.
 
 Hybrid dense + sparse retrieval with RRF fusion, reranking, and temporal filtering.
 """

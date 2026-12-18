@@ -1,5 +1,5 @@
 """
-TRUSTRAG API — Knowledge Base routes.
+CiteLatch API — Knowledge Base routes.
 """
 
 from __future__ import annotations

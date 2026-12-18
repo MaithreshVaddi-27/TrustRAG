@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Claim decomposition and Natural Language Inference (NLI) verification.
+CiteLatch — Claim decomposition and Natural Language Inference (NLI) verification.
 
 This module is now a backward-compatible re-export shim. The implementation has
 been split into focused sub-modules under ``app/rag/verification/pipeline/``:

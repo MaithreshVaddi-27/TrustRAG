@@ -1,4 +1,4 @@
-/* ── TrustRAG · Tokens ───────────────────────────────────────────────────────
+/* ── CiteLatch · Tokens ───────────────────────────────────────────────────────
  * The complete token layer. `src/styles/index.css` imports this FIRST, before
  * any component stylesheet, so every `var(--…)` reference in the codebase
  * resolves.

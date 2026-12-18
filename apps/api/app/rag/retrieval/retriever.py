@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Hybrid dense + sparse search retriever with RRF and temporal filtering.
+CiteLatch — Hybrid dense + sparse search retriever with RRF and temporal filtering.
 """
 
 from __future__ import annotations

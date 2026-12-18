@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Shared benchmark authentication.
+CiteLatch — Shared benchmark authentication.
 
 The register endpoint is limited to **3 registrations per hour per client**,
 and every benchmark run needs an account. Both the API benchmark and the

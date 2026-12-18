@@ -1,4 +1,4 @@
-# TrustRAG web design
+# CiteLatch web design
 
 Use the [design system](../../docs/design/dark-luxury/README.md) for component patterns, accessibility and voice. The workbench uses a dark palette with silver text and crimson accents.
 
@@ -31,7 +31,7 @@ Crimson marks four things. Used anywhere else it stops meaning anything.
 
 1. A caught contradiction — the verdict, its record edge, its seal.
 2. The active selection — the sidebar's left rule, the active tab, the
-   active scenario, the TrustRAG column in the comparison matrix.
+   active scenario, the CiteLatch column in the comparison matrix.
 3. A live status — the engine dot, the "unrecoverable" outcome.
 4. Keyboard focus.
 

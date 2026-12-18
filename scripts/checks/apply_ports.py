@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Port propagator (single source of truth: config/ports.yaml).
+CiteLatch — Port propagator (single source of truth: config/ports.yaml).
 
 Usage:
   python3 scripts/checks/apply_ports.py          # rewrite all consumers in place

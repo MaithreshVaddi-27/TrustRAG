@@ -1,4 +1,4 @@
-# TrustRAG — Re-deep implementation plan (25 Nov 2026)
+# CiteLatch — Re-deep implementation plan (25 Nov 2026)
 
 Companion to `UI_RE_DEEP_AUDIT_2026-11-25.md`. It keeps the direction of the
 earlier revised plan, which was removed in the documentation cleanup (its

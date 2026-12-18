@@ -1,5 +1,5 @@
 """
-TRUSTRAG — ONNX Runtime CrossEncoder for fast CPU inference.
+CiteLatch — ONNX Runtime CrossEncoder for fast CPU inference.
 
 Provides ONNX-accelerated cross-encoder reranking with int8 quantization
 for 3-4x speedup over PyTorch on CPU, fully torch-free.

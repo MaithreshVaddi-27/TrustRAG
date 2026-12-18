@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Generation Capability.
+CiteLatch — Generation Capability.
 
 Grounded answer generation using local LLMs and Gemini.
 """

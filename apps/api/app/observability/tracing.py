@@ -1,5 +1,5 @@
 """
-TRUSTRAG — Distributed Tracing and Request Telemetry.
+CiteLatch — Distributed Tracing and Request Telemetry.
 
 Provides OpenTelemetry / LangSmith instrumentation setup and request lifecycle
 tracing middleware for observability across all API and agent workloads.

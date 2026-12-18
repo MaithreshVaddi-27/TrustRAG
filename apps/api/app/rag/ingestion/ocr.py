@@ -1,5 +1,5 @@
 """
-TRUSTRAG — per-page OCR fallback (RapidOCR-ONNX).
+CiteLatch — per-page OCR fallback (RapidOCR-ONNX).
 
 Native text extraction stays the default. OCR runs ONLY for pages whose
 native text is below a density threshold (scanned/image pages, mixed PDFs).

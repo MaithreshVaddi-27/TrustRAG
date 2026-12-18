@@ -1,5 +1,5 @@
 """
-TRUSTRAG — RAG Pipeline Capability.
+CiteLatch — RAG Pipeline Capability.
 
 Main entry point for RAG functionality organized into sub-capabilities:
 - embedding: ONNX BGE embeddings with caching

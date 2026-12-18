@@ -1,5 +1,5 @@
 """
-TRUSTRAG — the verification package.
+CiteLatch — the verification package.
 
 Harnesses that check the *contract* between the parts of the system:
 

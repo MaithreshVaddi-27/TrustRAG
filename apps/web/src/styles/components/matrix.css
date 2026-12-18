@@ -1,4 +1,4 @@
-/* ── TrustRAG · Comparison matrix ───────────────────────────────────────────
+/* ── CiteLatch · Comparison matrix ───────────────────────────────────────────
  * A specification table. Three columns, hairline separators, no cards. On
  * narrow screens each row stacks and each column gets a label, so the
  * comparison survives 320px without becoming a different design.
@@ -79,7 +79,7 @@
   color: var(--color-silver-200);
 }
 
-/* The TrustRAG column is marked by a hairline, not a colour wash. */
+/* The CiteLatch column is marked by a hairline, not a colour wash. */
 .lx-matrix__ours {
   position: relative;
 }

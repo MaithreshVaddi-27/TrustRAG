@@ -9,7 +9,7 @@ Design (identical budgets for every item):
 - External scoring (never the pipeline's own verdict as ground truth): EMB
   max-cosine unsupported detector, score = -maxcos(sentence, source sentences),
   threshold tuned on 300 train-QA responses (labels = gold span overlap) and
-  frozen. The same detector scores TrustRAG's answer AND the original RAGTruth
+  frozen. The same detector scores CiteLatch's answer AND the original RAGTruth
   model response for the item (paired comparison).
 - Internal signals (verdict_status, abstention, claim support) recorded but
   labelled system-internal, not ground truth.

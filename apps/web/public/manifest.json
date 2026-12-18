@@ -1,7 +1,7 @@
 {
-  "name": "TRUSTRAG — AI Reliability Workbench",
-  "short_name": "TrustRAG",
-  "description": "Autonomous Hallucination Detection & Closed-Loop Recovery Platform",
+  "name": "CiteLatch — AI Reliability Workbench",
+  "short_name": "CiteLatch",
+  "description": "Ask questions about your documents, review evidence for individual claims and see why CiteLatch answered or abstained.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#080808",

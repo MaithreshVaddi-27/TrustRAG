@@ -1,1 +1,1 @@
-"""TRUSTRAG Phase-0 eval harness (metrics, datasets, fixtures)."""
+"""CiteLatch Phase-0 eval harness (metrics, datasets, fixtures)."""

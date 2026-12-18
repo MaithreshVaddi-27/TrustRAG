@@ -1,7 +1,7 @@
 """
 Domain-agnosticism regressions (audit G-4).
 
-TrustRAG must answer from ANY knowledge base. Several subsystems previously
+CiteLatch must answer from ANY knowledge base. Several subsystems previously
 encoded one subject matter and silently degraded for everything else:
 
 - `detect_chunk_zone` matched literal textbook/policy keywords, so a code,

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TRUSTRAG — the full accuracy evaluation matrix.
+# CiteLatch — the full accuracy evaluation matrix.
 #
 # Runs the 33-probe ground truth (27 answerable + 6 unanswerable) against
 # every model configuration the project has measured, with the same corpus,

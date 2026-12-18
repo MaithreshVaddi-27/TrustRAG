@@ -1,5 +1,5 @@
 """
-TRUSTRAG — models.yaml registry (single source of truth for IDs/params).
+CiteLatch — models.yaml registry (single source of truth for IDs/params).
 
 Secrets stay in .env; this module reads model IDs, thresholds, and tuning
 parameters. See app.config.settings for env-sourced Settings.

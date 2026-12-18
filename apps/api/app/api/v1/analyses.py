@@ -1,5 +1,5 @@
 """
-TRUSTRAG API — Analysis routes.
+CiteLatch API — Analysis routes.
 """
 
 from __future__ import annotations
