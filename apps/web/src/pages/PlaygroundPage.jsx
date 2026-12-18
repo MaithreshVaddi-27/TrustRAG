@@ -53,7 +53,8 @@ export default function PlaygroundPage() {
   } = useModelSelection(providersData)
 
   const engineReady = Boolean(
-    selectedModel && !providersFailed && (selectedProvider === 'gemini'
+    selectedModel && availableModels.includes(selectedModel) &&
+    providersData?.embedding?.weights_present !== false && !providersFailed && (selectedProvider === 'gemini'
       ? activeProviderInfo?.configured && activeProviderInfo?.adapter_installed
       : activeProviderInfo?.connected),
   )
@@ -77,10 +78,10 @@ export default function PlaygroundPage() {
   // Timer for elapsed seconds display
   useEffect(() => {
     if (!loading) return
-    setElapsedSec(0)
+    const started = performance.now()
     const timer = setInterval(() => {
-      setElapsedSec(prev => +(prev + 0.1).toFixed(1))
-    }, 100)
+      setElapsedSec(Math.floor((performance.now() - started) / 1000))
+    }, 1000)
     return () => clearInterval(timer)
   }, [loading])
 
@@ -111,6 +112,7 @@ export default function PlaygroundPage() {
     if (e && e.preventDefault) e.preventDefault()
     if (!query.trim() || !kbId || loading || !engineReady) return
 
+    setElapsedSec(0)
     setLoading(true)
     setAnalysis(null)
     setTraceEvents([])
@@ -164,7 +166,7 @@ export default function PlaygroundPage() {
 
   // KB embedding-space pin check
   const kbEmbeddingPin = selectedKb?.embedding_model || null
-  const embeddingMismatch = !!kbEmbeddingPin && selectedEmbeddingModel !== kbEmbeddingPin
+  const embeddingMismatch = Boolean(kbEmbeddingPin && selectedEmbeddingModel && selectedEmbeddingModel !== kbEmbeddingPin)
 
   const currentTraceEvents = loading ? traceEvents : (analysis?.trace || traceEvents)
 

@@ -15,7 +15,7 @@ import { usePlaygroundEngine } from '@/hooks/usePlaygroundEngine'
  */
 export function EngineTelemetry({ isOnline, recheck }) {
   const {
-    providersData,
+    hardwareTitle,
     effProvider,
     effModel,
     isEngineOverride,
@@ -93,9 +93,7 @@ export function EngineTelemetry({ isOnline, recheck }) {
 
       <span
         className="lx-telemetry__item"
-        title={`${providersData?.hardware?.accelerator_name || 'Hardware'} · Memory: ${
-          providersData?.hardware?.memory?.total_gb || 8
-        }GB`}
+        title={hardwareTitle}
       >
         <Zap size={12} strokeWidth={1.5} aria-hidden="true" />
         <span>{acceleratorLabel}</span>

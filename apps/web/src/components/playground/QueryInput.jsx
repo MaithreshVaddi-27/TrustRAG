@@ -76,8 +76,8 @@ export function QueryInput({ query, setQuery, loading, handleSubmit, handlePrese
         disabled={loading}
       />
 
-      <div className="space-y-1.5">
-        <span className="lx-workbench__label">Quick prompts</span>
+      <details className="space-y-1.5">
+        <summary className="cursor-pointer py-2 text-sm text-silver-300">Quick prompts</summary>
         <div className="grid grid-cols-2 gap-1.5">
           {SAMPLE_PRESETS.map((preset) => {
             const Icon = preset.icon
@@ -85,7 +85,11 @@ export function QueryInput({ query, setQuery, loading, handleSubmit, handlePrese
               <button
                 key={preset.text}
                 type="button"
-                onClick={() => handlePresetSelect(preset.full)}
+                onClick={(event) => {
+                  handlePresetSelect(preset.full)
+                  event.currentTarget.closest('details').open = false
+                  document.getElementById('query-input')?.focus()
+                }}
                 disabled={loading}
                 title={preset.full}
                 aria-label={preset.full}
@@ -97,7 +101,7 @@ export function QueryInput({ query, setQuery, loading, handleSubmit, handlePrese
             )
           })}
         </div>
-      </div>
+      </details>
     </div>
   )
 }

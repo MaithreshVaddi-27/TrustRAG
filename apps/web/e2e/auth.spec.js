@@ -81,6 +81,11 @@ test.describe('auth smoke', () => {
       page.getByRole('heading', { name: /^Overview$/ }),
     ).toBeVisible()
 
+    // A full navigation must restore the cookie before deciding which route to show.
+    await page.goto('/playground')
+    await expect(page.locator('#run-analysis')).toBeVisible()
+    await expect(page).toHaveURL(/\/playground$/)
+
     // 5. Prove server-side revocation (SEC-H1). The JWT is no longer in
     // localStorage (httpOnly cookie session + in-memory token, see
     // src/store/authStore.js), so mint a Bearer token via the login API —

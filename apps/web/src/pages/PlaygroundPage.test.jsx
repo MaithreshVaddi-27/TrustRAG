@@ -153,6 +153,20 @@ describe('PlaygroundPage engine selection', () => {
     })
   })
 
+  it('prevents submission when the API reports missing ONNX weights', async () => {
+    const { modelService } = await import('@/services/api')
+    modelService.getProviders.mockResolvedValueOnce({
+      active_provider: 'ollama',
+      providers: { ollama: { connected: true, models: ['model'] } },
+      embedding: { provider: 'onnx', weights_present: false },
+    })
+    kbService.list.mockResolvedValueOnce([{ id: 'kb', name: 'Policies', document_count: 1 }])
+    renderPage()
+    expect(await screen.findByText(/ONNX embedding weights are missing/)).toBeVisible()
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'What is covered?' } })
+    expect(document.getElementById('run-analysis')).toBeDisabled()
+  })
+
   it('prefers the server active model when the provider offers it', async () => {
     const { modelService } = await import('@/services/api')
     vi.mocked(modelService.getProviders).mockResolvedValueOnce({

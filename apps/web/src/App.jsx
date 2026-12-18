@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
-import { authService } from '@/services/auth'
 import ErrorBoundary from '@/components/shared/ErrorBoundary'
 import { ThinkingOrbs } from '@/components/workbench/ThinkingOrbs'
 
@@ -110,12 +109,6 @@ function TitleSync() {
 }
 
 export default function App() {
-  // Restore the httpOnly cookie session once on load (memory token is gone
-  // after reload; the cookie is the durable credential).
-  useEffect(() => {
-    void authService.restoreSession()
-  }, [])
-
   return (
     <>
       <TitleSync />

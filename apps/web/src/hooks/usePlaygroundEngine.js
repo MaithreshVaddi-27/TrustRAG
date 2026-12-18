@@ -48,13 +48,13 @@ export function usePlaygroundEngine() {
     playgroundEngine?.model && playgroundEngine.model !== serverModel,
   )
   const effEmbeddingModel = providersData?.active_embedding_model || null
-  const accelerator = providersData?.hardware?.accelerator
-  const acceleratorLabel =
-    accelerator === 'mps'
-      ? 'Metal (MPS)'
-      : accelerator === 'cuda'
-        ? 'CUDA GPU'
-        : 'Multi-thread CPU'
+  const hardware = providersData?.hardware
+  const acceleratorLabel = { mps: 'Metal (MPS)', cuda: 'CUDA GPU', cpu: 'CPU' }[hardware?.accelerator] || 'Hardware unknown'
+  const memory = hardware?.memory?.total_gb
+  const hardwareTitle = [
+    hardware?.accelerator_name || acceleratorLabel,
+    Number.isFinite(memory) && memory > 0 ? 'Memory ' + memory + ' GB' : null,
+  ].filter(Boolean).join(' · ')
 
   return {
     providersData,
@@ -63,5 +63,6 @@ export function usePlaygroundEngine() {
     isEngineOverride,
     effEmbeddingModel,
     acceleratorLabel,
+    hardwareTitle,
   }
 }

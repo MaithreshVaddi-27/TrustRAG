@@ -35,6 +35,12 @@ export function EmbeddingModelDisplay({
         </span>
       </div>
 
+      {embedding?.weights_present === false && (
+        <p className="lx-message lx-message--alarm" role="alert">
+          ONNX embedding weights are missing. Run the model setup on the API host, then refresh the model list.
+        </p>
+      )}
+
       <dl className="lx-deflist">
         <div className="lx-deflist__row">
           <dt className="lx-deflist__key flex items-center gap-2">

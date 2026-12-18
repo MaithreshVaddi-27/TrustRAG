@@ -23,6 +23,7 @@ describe('QueryInput quick prompts', () => {
 
   it('gives every chip an accessible name that contains its visible label', () => {
     renderInput()
+    screen.getByText('Quick prompts').click()
 
     const chips = screen.getAllByRole('button')
     expect(chips.length).toBeGreaterThan(0)
@@ -49,8 +50,11 @@ describe('QueryInput quick prompts', () => {
       />,
     )
 
+    screen.getByText('Quick prompts').click()
     const chip = screen.getByRole('button', { name: 'Explain the key concepts in this document' })
     chip.click()
+    expect(screen.getByRole('textbox')).toHaveFocus()
+    expect(chip.closest('details').open).toBe(false)
 
     expect(handlePresetSelect).toHaveBeenCalledWith(
       'Explain the key concepts in this document',
@@ -59,6 +63,7 @@ describe('QueryInput quick prompts', () => {
 
   it('keeps the tooltip and the accessible name in step', () => {
     renderInput()
+    screen.getByText('Quick prompts').click()
 
     for (const chip of screen.getAllByRole('button')) {
       expect(chip.getAttribute('title')).toBe(chip.getAttribute('aria-label'))

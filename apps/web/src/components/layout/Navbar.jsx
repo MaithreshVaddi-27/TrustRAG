@@ -21,7 +21,7 @@ export function Navbar({ isOnline, recheck, setIsMobileOpen }) {
   const isDashboard = location.pathname === '/dashboard'
 
   const {
-    providersData,
+    hardwareTitle,
     effProvider,
     effModel,
     isEngineOverride,
@@ -133,9 +133,7 @@ export function Navbar({ isOnline, recheck, setIsMobileOpen }) {
 
         <span
           className="lx-telemetry__item lx-telemetry__item--accel"
-          title={`${providersData?.hardware?.accelerator_name || 'Hardware'} · Memory: ${
-            providersData?.hardware?.memory?.total_gb || 8
-          }GB`}
+          title={hardwareTitle}
         >
           <Zap size={12} strokeWidth={1.5} aria-hidden="true" />
           <span>{acceleratorLabel}</span>

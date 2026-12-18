@@ -1,4 +1,4 @@
-import { Zap, CornerDownLeft } from 'lucide-react'
+import { Zap } from 'lucide-react'
 import { ThinkingOrbs } from '@/components/workbench/ThinkingOrbs'
 
 /**
@@ -17,14 +17,13 @@ export function RunButton({ loading, elapsedSec, disabled, onClick }) {
       id="run-analysis"
       className="lx-btn lx-btn--primary w-full justify-center"
       aria-busy={loading}
-      aria-label={
-        loading ? `Executing the pipeline, ${elapsedSec} seconds elapsed` : 'Run analysis'
-      }
+      aria-keyshortcuts="Control+Enter Meta+Enter"
+      title={loading ? undefined : 'Run analysis (Ctrl + Enter or ⌘ + Enter)'}
     >
       {loading ? (
         <>
-          <ThinkingOrbs size="sm" elapsedSec={elapsedSec} />
-          <span>Executing pipeline</span>
+          <ThinkingOrbs size="sm" />
+          <span>Running analysis</span>
           <span className="font-mono text-[var(--size-micro)] tabular-nums opacity-80">
             {elapsedSec}s
           </span>
@@ -33,10 +32,6 @@ export function RunButton({ loading, elapsedSec, disabled, onClick }) {
         <>
           <Zap size={14} strokeWidth={1.75} aria-hidden="true" />
           <span>Run analysis</span>
-          <span className="ml-1 inline-flex items-center gap-0.5 font-mono text-[var(--size-micro)] opacity-70">
-            <CornerDownLeft size={10} aria-hidden="true" />
-            ⌘↵
-          </span>
         </>
       )}
     </button>

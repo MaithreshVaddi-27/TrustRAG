@@ -136,13 +136,19 @@ export function AIEngineSelector({
         </button>
       </div>
 
+      {!cloud && !providersPending && !providersFailed && activeProviderInfo?.connected && !availableModels.length && (
+        <p role="status" className="lx-body-sm">
+          The server is connected but has no models available. Add a chat model and refresh the list.
+        </p>
+      )}
+
       <select
         id="ai-engine-model-select"
         name="selectedModel"
         aria-label="Select the AI engine model"
         value={selectedModel}
         onChange={(event) => setSelectedModel(event.target.value)}
-        disabled={loading || !selectedProvider}
+        disabled={loading || !selectedProvider || providersFailed || !availableModels.length}
         className="lx-control font-mono text-[0.8125rem]"
       >
         {availableModels.length === 0 ? (
