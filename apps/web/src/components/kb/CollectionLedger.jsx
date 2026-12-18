@@ -18,9 +18,8 @@ import { kbService } from '@/services/api'
  * One collection opens at a time. Opening it reveals its documents and the
  * upload control, which keeps exactly one primary action on screen.
  */
-export default function CollectionLedger({ collections }) {
+export default function CollectionLedger({ collections, expandedId, setExpandedId }) {
   const queryClient = useQueryClient()
-  const [expandedId, setExpandedId] = useState(null)
   const [pendingDelete, setPendingDelete] = useState(null)
   const [deleteError, setDeleteError] = useState(null)
 
@@ -49,7 +48,7 @@ export default function CollectionLedger({ collections }) {
       )}
 
       <div className="lx-panel-block">
-        <div className="overflow-x-auto">
+        <div className="lx-collection-table overflow-x-auto">
           <table className="lx-table lx-table--stack">
             <thead>
               <tr>
@@ -158,7 +157,7 @@ function CollectionRows({ kb, isOpen, onToggle, onDelete }) {
           {kb.embedding_model ? shortModelId(kb.embedding_model) : 'Not pinned'}
         </td>
         <td className="lx-table__id" data-label="Created">
-          {kb.created_at
+          {Number.isFinite(Date.parse(kb.created_at))
             ? `${formatDistanceToNow(new Date(kb.created_at))} ago`
             : '—'}
         </td>

@@ -16,6 +16,7 @@ const SORTS = [
 
 export default function KnowledgeBasesPage() {
   const queryClient = useQueryClient()
+  const [expandedId, setExpandedId] = useState(null)
   const [isCreating, setIsCreating] = useState(false)
   const [newKbName, setNewKbName] = useState('')
   const [newKbDesc, setNewKbDesc] = useState('')
@@ -30,7 +31,9 @@ export default function KnowledgeBasesPage() {
 
   const createKbMutation = useMutation({
     mutationFn: kbService.create,
-    onSuccess: () => {
+    onSuccess: (created) => {
+      setSearchTerm('')
+      setExpandedId(created.id)
       queryClient.invalidateQueries({ queryKey: ['knowledgeBases'] })
       setIsCreating(false)
       setNewKbName('')
@@ -84,8 +87,8 @@ export default function KnowledgeBasesPage() {
         <PageHeader
           title="Knowledge"
           accent="bases"
-          countLabel={`${knowledgeBases.length} ${knowledgeBases.length === 1 ? 'collection' : 'collections'}`}
-          description="Document repositories partitioned with multi-dimensional dense and sparse BM25 indexing."
+          countLabel={isLoading ? null : isError ? 'Unavailable' : `${knowledgeBases.length} ${knowledgeBases.length === 1 ? 'collection' : 'collections'}`}
+          description="Open a collection to upload files, check indexing and review the passages available for questions."
           actions={
             <button
               type="button"
@@ -176,13 +179,13 @@ export default function KnowledgeBasesPage() {
 
         <AsyncState
           status={status}
-          loadingLabel="Querying the cluster collections…"
+          loadingLabel="Loading collections…"
           errorTitle="Failed to load knowledge bases"
           errorMessage={error?.message}
           onRetry={refetch}
           emptyIcon={Database}
           emptyTitle="No collections yet"
-          emptyBody="Create a collection to upload documents, generate dense embeddings and run grounded queries."
+          emptyBody="Group related documents in a collection so you can ask questions about them together."
           emptyAction={
             <button
               type="button"
@@ -215,7 +218,11 @@ export default function KnowledgeBasesPage() {
         )}
 
         {status === 'ready' && visibleCollections.length > 0 && (
-          <CollectionLedger collections={visibleCollections} />
+          <CollectionLedger
+            collections={visibleCollections}
+            expandedId={expandedId}
+            setExpandedId={setExpandedId}
+          />
         )}
       </div>
     </AppLayout>

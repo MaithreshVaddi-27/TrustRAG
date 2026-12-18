@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Upload, Check, AlertTriangle, FileText } from 'lucide-react'
+import { Upload, AlertTriangle, FileText } from 'lucide-react'
 import AsyncState from '@/components/shared/AsyncState'
 import ConfirmDialog from '@/components/kb/ConfirmDialog'
+import { isIndexing } from '@/lib/ingestion'
 import DocumentRow from './DocumentRow'
 import { kbService } from '@/services/api'
 import { ThinkingOrbs } from '@/components/workbench/ThinkingOrbs'
@@ -23,27 +24,21 @@ import { ThinkingOrbs } from '@/components/workbench/ThinkingOrbs'
 const ACCEPT = '.pdf,.txt,.md,.docx,.csv,.json,.html,.htm'
 const FORMATS = ['PDF', 'DOCX', 'MD', 'TXT', 'CSV', 'JSON', 'HTML']
 
-const TERMINAL_STATES = new Set(['completed', 'degraded', 'failed'])
-
-function isIngestionSettled(doc) {
-  return TERMINAL_STATES.has(doc.ingestion_status || doc.status || 'completed')
-}
-
 export default function DocumentTable({ kb, pollIntervalMs = 2000 }) {
   const queryClient = useQueryClient()
   const fileInputRef = useRef(null)
-  const [uploadStatus, setUploadStatus] = useState(null)
+  const [progress, setProgress] = useState(null)
   const [uploadError, setUploadError] = useState(null)
   const [deleteError, setDeleteError] = useState(null)
   const [pendingDelete, setPendingDelete] = useState(null)
 
-  const { data: documents, isPending: docsPending, isLoadingError, refetch } = useQuery({
+  const { data: documents, isPending: docsPending, isLoadingError, isRefetchError, isFetching, refetch } = useQuery({
     queryKey: ['documents', kb.id],
     queryFn: () => kbService.listDocuments(kb.id),
     // Only the open collection is polled, and only while something is still
     // indexing. Once all rows are settled the interval turns itself off.
     refetchInterval: (query) =>
-      (query.state.data ?? []).some((doc) => !isIngestionSettled(doc)) ? pollIntervalMs : false,
+      (query.state.data ?? []).some(isIndexing) ? pollIntervalMs : false,
   })
 
   const deleteDocMutation = useMutation({
@@ -59,24 +54,36 @@ export default function DocumentTable({ kb, pollIntervalMs = 2000 }) {
   })
 
   const uploadDocMutation = useMutation({
-    mutationFn: (file) => kbService.uploadDocument(kb.id, file),
+    mutationFn: (file) => kbService.uploadDocument(kb.id, file, ({ loaded, total }) => {
+      if (total > 0) setProgress(Math.min(100, Math.floor(100 * loaded / total)))
+    }),
     onMutate: () => {
-      setUploadStatus('uploading')
+      setProgress(null)
       setUploadError(null)
     },
-    onSuccess: () => {
+    onSuccess: (doc) => {
+      // Re-uploading a failed file can reuse its ID. Drop the old failure immediately.
+      if (doc?.id) {
+        queryClient.setQueryData(['documents', kb.id], rows =>
+          rows && [doc, ...rows.filter(row => row.id !== doc.id)],
+        )
+        queryClient.invalidateQueries({ queryKey: ['document', doc.id] })
+        queryClient.invalidateQueries({ queryKey: ['document-chunks', doc.id] })
+      }
       queryClient.invalidateQueries({ queryKey: ['documents', kb.id] })
       queryClient.invalidateQueries({ queryKey: ['knowledgeBases'] })
-      setUploadStatus('success')
     },
     onError: (err) => {
-      setUploadStatus('error')
       const status = err?.response?.status ?? err?.status
       const raw = err?.message || 'Upload failed'
       if (status === 409 || /already exists|duplicate/i.test(raw)) {
         setUploadError(
-          'A document with identical content is already indexed in this collection. Remove the existing revision below or upload a newer file.',
+          'A document with identical content already exists in this collection. Check its indexing status below.',
         )
+      } else if (status === 408 || status === 0) {
+        setUploadError('Upload could not be confirmed. Refresh the list before uploading the file again.')
+        queryClient.invalidateQueries({ queryKey: ['documents', kb.id] })
+        queryClient.invalidateQueries({ queryKey: ['knowledgeBases'] })
       } else {
         setUploadError(raw)
       }
@@ -103,7 +110,7 @@ export default function DocumentTable({ kb, pollIntervalMs = 2000 }) {
             {uploadDocMutation.isPending ? (
               <>
                 <ThinkingOrbs size="sm" />
-                <span>Indexing</span>
+                <span>Uploading</span>
               </>
             ) : (
               <>
@@ -119,6 +126,7 @@ export default function DocumentTable({ kb, pollIntervalMs = 2000 }) {
             type="file"
             ref={fileInputRef}
             className="hidden"
+            disabled={uploadDocMutation.isPending}
             accept={ACCEPT}
             onChange={handleFileChange}
             aria-label={`Upload a document to ${kb.name}`}
@@ -128,28 +136,37 @@ export default function DocumentTable({ kb, pollIntervalMs = 2000 }) {
         </div>
 
         {documents && (
+          <button type="button" className="lx-btn lx-btn--quiet" disabled={isFetching}
+            onClick={() => refetch()} aria-label="Refresh document status">
+            Refresh
+          </button>
+        )}
+
+        {documents && (
           <span className="lx-micro">
-            {documents.length} {documents.length === 1 ? 'document' : 'documents'}
+            {documents.length} {documents.length === 1 ? 'document' : 'documents'}{kb.document_count > documents.length ? ` shown of ${kb.document_count}` : ''}
           </span>
         )}
       </div>
 
       <div aria-live="polite">
-        {uploadStatus === 'uploading' && (
-          <p className="lx-micro mb-3 flex items-center gap-2">
-            <ThinkingOrbs size="sm" />
-            Uploading and queuing the document for indexing…
-          </p>
+        {uploadDocMutation.isPending && (
+          <div className="lx-micro mb-3 space-y-2">
+            <p className="break-all">
+              {progress === 100 ? 'Waiting for the server to accept' : 'Uploading'} {uploadDocMutation.variables.name}
+              {progress != null && progress < 100 && ` · ${progress}%`}
+            </p>
+            <progress className="block w-full" aria-label="File transfer" max={100} value={progress ?? undefined} />
+          </div>
         )}
 
-        {uploadStatus === 'success' && (
-          <p className="lx-micro mb-3 flex items-center gap-2">
-            <Check size={12} strokeWidth={2} className="text-silver-300" aria-hidden="true" />
-            Document uploaded — chunking and embedding it now
-          </p>
+        {isRefetchError && (
+          <div role="alert" className="lx-message lx-message--alarm mb-3 flex-wrap">
+            <span>Document status could not be refreshed. Showing the last update.</span>
+          </div>
         )}
 
-        {uploadStatus === 'error' && (
+        {uploadError && (
           <p className="lx-micro mb-3 flex items-center gap-2" role="alert">
             <AlertTriangle size={12} strokeWidth={2} className="text-crimson-400" aria-hidden="true" />
             <span style={{ color: 'var(--color-crimson-300)' }}>{uploadError}</span>
@@ -167,7 +184,7 @@ export default function DocumentTable({ kb, pollIntervalMs = 2000 }) {
       {docsPending ? (
         <div className="flex items-center justify-center gap-2 px-4 py-8">
           <ThinkingOrbs size="sm" />
-          <span className="lx-micro">Querying the document registry…</span>
+          <span className="lx-micro">Loading documents…</span>
         </div>
       ) : isLoadingError ? (
         <AsyncState
@@ -181,12 +198,11 @@ export default function DocumentTable({ kb, pollIntervalMs = 2000 }) {
           <FileText size={20} strokeWidth={1.5} className="lx-empty__icon" aria-hidden="true" />
           <p className="lx-empty__title">No documents indexed yet</p>
           <p className="lx-empty__body">
-            Upload a file and the pipeline will chunk it, embed it, and make it
-            queryable.
+            Upload a file to this collection. You can ask questions once its status changes to Indexed.
           </p>
         </div>
       ) : (
-        <ul className="lx-list">
+        <ul className="lx-list" aria-live="polite" aria-label="Document indexing status">
           {documents.map((doc) => (
             <DocumentRow key={doc.id} doc={doc} onDelete={setPendingDelete} />
           ))}

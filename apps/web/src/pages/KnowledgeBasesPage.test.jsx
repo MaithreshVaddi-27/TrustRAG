@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import KnowledgeBasesPage from './KnowledgeBasesPage'
 
 const { kbService, modelService } = vi.hoisted(() => ({
-  kbService: { list: vi.fn(), create: vi.fn(), delete: vi.fn() },
+  kbService: { listDocuments: vi.fn().mockResolvedValue([]), list: vi.fn(), create: vi.fn(), delete: vi.fn() },
   modelService: { getProviders: vi.fn() },
 }))
 
@@ -114,7 +114,9 @@ describe('KnowledgeBasesPage', () => {
   })
 
   it('creates a collection from the inline form', async () => {
-    kbService.create.mockResolvedValue({ id: 'kb3' })
+    const created = { id: 'kb3', name: 'New Corpus', document_count: 0 }
+    kbService.create.mockResolvedValue(created)
+    kbService.list.mockResolvedValueOnce(COLLECTIONS).mockResolvedValue([created, ...COLLECTIONS])
     renderPage()
 
     await waitFor(() => {
@@ -140,6 +142,8 @@ describe('KnowledgeBasesPage', () => {
     await waitFor(() => {
       expect(kbService.create).toHaveBeenCalled()
     })
+    expect(await screen.findByLabelText('Upload a document to New Corpus')).toBeInTheDocument()
+    expect(kbService.listDocuments).toHaveBeenCalledWith('kb3')
     // React Query passes the mutation context as a second argument, so the
     // payload is the first one.
     expect(kbService.create.mock.calls[0][0]).toEqual({

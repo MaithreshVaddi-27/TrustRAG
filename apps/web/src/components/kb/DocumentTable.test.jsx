@@ -79,6 +79,50 @@ describe('DocumentTable', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('shows measured transfer progress, then the result for a retried file without duplicating it', async () => {
+    const failed = { ...documentWith('failed'), error_message: 'OCR failed.' }
+    kbService.listDocuments.mockResolvedValueOnce([failed]).mockResolvedValue([documentWith('completed')])
+    let accept
+    kbService.uploadDocument.mockImplementation((_id, _file, report) => {
+      report({ loaded: 25, total: 100 })
+      return new Promise(resolve => { accept = resolve })
+    })
+    renderTable()
+    expect(await screen.findByText(/OCR failed/)).toHaveTextContent('upload the same file again')
+    fireEvent.change(screen.getByLabelText('Upload a document to Service API v3'), {
+      target: { files: [new File(['hello'], 'notes.txt')] },
+    })
+    expect(await screen.findByRole('progressbar')).toHaveAttribute('value', '25')
+    expect(screen.queryByText('Indexed')).toBeNull()
+    accept(documentWith('pending'))
+    expect(await screen.findByText('Indexed')).toBeVisible()
+    expect(screen.getAllByText('notes.txt')).toHaveLength(1)
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(kbService.uploadDocument).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not label an unknown status or an empty index as ready', async () => {
+    kbService.listDocuments.mockResolvedValue([documentWith(null),
+      { ...documentWith('completed'), id: 'empty', chunk_count: 0 }])
+    renderTable()
+    expect(await screen.findByText('Status unknown')).toBeVisible()
+    expect(screen.getByText('No segments')).toBeVisible()
+    expect(screen.queryByText('Indexed')).toBeNull()
+  })
+
+  it('keeps the last status visible and allows refresh after a failed read', async () => {
+    kbService.listDocuments.mockResolvedValueOnce([documentWith('completed')])
+      .mockRejectedValueOnce(new Error('Offline')).mockResolvedValue([documentWith('degraded')])
+    renderTable()
+    const refresh = await screen.findByRole('button', { name: 'Refresh document status' })
+    fireEvent.click(refresh)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Showing the last update')
+    expect(screen.getByText('Indexed')).toBeVisible()
+    fireEvent.click(refresh)
+    expect(await screen.findByText('Partially indexed')).toBeVisible()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('refreshes a pending document until ingestion completes', async () => {
     kbService.listDocuments
       .mockResolvedValueOnce([documentWith('pending')])
@@ -86,7 +130,7 @@ describe('DocumentTable', () => {
 
     renderTable()
 
-    expect(await screen.findByText('Indexing')).toBeInTheDocument()
+    expect(await screen.findByText('Queued')).toBeInTheDocument()
 
     await waitFor(() => {
       expect(screen.getByText('Indexed')).toBeInTheDocument()
@@ -101,7 +145,7 @@ describe('DocumentTable', () => {
 
     renderTable()
 
-    expect(await screen.findByText('Indexing')).toBeInTheDocument()
+    expect(await screen.findByText('Queued')).toBeInTheDocument()
     expect(await screen.findByText('Partially indexed')).toBeInTheDocument()
     expect(screen.queryByText('Indexing')).not.toBeInTheDocument()
   })
@@ -141,6 +185,6 @@ describe('DocumentTable', () => {
     fireEvent.change(input, { target: { files: [file] } })
 
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent(/identical content is already indexed/i)
+    expect(alert).toHaveTextContent(/identical content already exists/i)
   })
 })

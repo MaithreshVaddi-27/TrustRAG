@@ -742,60 +742,24 @@ select.lx-control {
   white-space: nowrap;
 }
 
-/* A definition list of measurements. Every value in it is a single
- * measured line — a size, a date, an identifier — so the rows never
- * change height as their values arrive. The rows align at the top
- * rather than on a baseline: a value that scrolls has no baseline of its
- * own, and a baseline-aligned row would grow when it arrived. */
+/* Long hashes and model IDs must remain readable without horizontal scrolling. */
 .lx-deflist--measured .lx-deflist__row {
-  flex-wrap: nowrap;
   align-items: flex-start;
-}
-
-/* The key is a fixed label. It must never shrink into a second line: the
- * row would then change height when the value beside it arrived. */
-.lx-deflist--measured .lx-deflist__key {
-  flex: 0 0 auto;
-  white-space: nowrap;
 }
 
 .lx-deflist--measured .lx-deflist__value {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-/* ── Single-line measured value ───────────────────────────────────────────
- * A long identifier — a hash, an id, a model path — is not prose. It does
- * not wrap; it scrolls sideways inside its own box, so the row it sits in
- * is always one line tall and the panels below it never move.
- * ─────────────────────────────────────────────────────────────────────────── */
+.lx-deflist__value--grow {
+  flex: 1 1 14rem;
+}
 
 .lx-value-line {
   display: block;
   min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
-  white-space: nowrap;
-  /* The scrollbar is hidden on purpose. A visible one takes height from
-   * the box, and the box has to be the same height whether the value has
-   * arrived or not — otherwise the row grows and the page shifts. The
-   * value is still fully selectable, and the copy button is the
-   * affordance that matters. */
-  scrollbar-width: none;
-}
-
-.lx-value-line::-webkit-scrollbar {
-  display: none;
-}
-
-/* A value that may be wider than the row must be allowed to shrink. Its
- * default minimum width is its content's, so a long hash would push the
- * row into a second line — and the row would change height when the value
- * arrived. Clipping the box is what makes it shrinkable: a box that can
- * scroll has no minimum content width of its own. */
-.lx-deflist__value--grow {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 /* ── Document record header ───────────────────────────────────────────────
@@ -1019,7 +983,11 @@ select.lx-control {
  * the measurements rather than beside them. One DOM, two arrangements.
  * ─────────────────────────────────────────────────────────────────────────── */
 
-@media (max-width: 767px) {
+.lx-collection-table {
+  container: collections / inline-size;
+}
+
+@container collections (width < 54rem) {
   .lx-table--stack thead {
     position: absolute;
     width: 1px;
@@ -1103,15 +1071,25 @@ select.lx-control {
 
 .lx-docrow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--step-1) var(--step-4);
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--step-1) var(--step-3);
   align-items: center;
 }
 
-@media (min-width: 768px) {
+@container collections (width < 54rem) {
+  .lx-docrow__name,
+  .lx-docrow__value:not(.lx-docrow__value--end) {
+    grid-column: 1 / -1;
+  }
+
+  .lx-docrow .lx-docrow__value--end:not(:last-child) {
+    justify-content: flex-start;
+  }
+}
+
+@container collections (width >= 54rem) {
   .lx-docrow {
-    grid-template-columns:
-      minmax(0, 2fr) 5rem 8rem 8rem 7rem 3rem;
+    grid-template-columns: minmax(0, 1fr) 5rem 7rem 8rem 10rem 3rem;
   }
 }
 

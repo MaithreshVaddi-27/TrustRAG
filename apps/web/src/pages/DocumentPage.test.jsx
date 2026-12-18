@@ -151,6 +151,15 @@ describe('DocumentPage', () => {
     expect(untilRow.querySelector('dd').textContent).not.toBe('—')
   })
 
+  it('follows an active upload to completion before loading its segments', async () => {
+    kbService.getDocument.mockResolvedValueOnce({ ...DOC, ingestion_status: 'processing' })
+    renderPage()
+    expect(await screen.findByText('Indexing')).toBeVisible()
+    expect(kbService.getDocumentChunks).not.toHaveBeenCalled()
+    expect(await screen.findByText('Indexed', {}, { timeout: 3500 })).toBeVisible()
+    await waitFor(() => expect(kbService.getDocumentChunks).toHaveBeenCalledTimes(1))
+  })
+
   it('shows the backend error message when an ingestion failed', async () => {
     kbService.getDocument.mockResolvedValue({
       ...DOC,

@@ -1,8 +1,8 @@
 import { memo } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, AlertTriangle, Trash2, FileText } from 'lucide-react'
+import { Trash2, FileText } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
-import { ThinkingOrbs } from '@/components/workbench/ThinkingOrbs'
+import IngestionStatus from './IngestionStatus'
 
 /**
  * DocumentRow — one document inside a collection.
@@ -13,13 +13,14 @@ import { ThinkingOrbs } from '@/components/workbench/ThinkingOrbs'
  * is an alarm.
  */
 const DocumentRow = memo(function DocumentRow({ doc, onDelete }) {
-  const status = doc.ingestion_status || doc.status || 'completed'
-  const isCompleted = status === 'completed'
+  const status = doc.ingestion_status || doc.status
   const isDegraded = status === 'degraded'
   const isFailed = status === 'failed'
 
   const extension = (doc.filename || '').split('.').pop()?.toUpperCase() || 'FILE'
   const hash = doc.content_hash || ''
+  const size = doc.file_size == null ? '—' : doc.file_size < 1024
+    ? `${doc.file_size} B` : `${(doc.file_size / 1024).toFixed(1)} KB`
 
   return (
     <li className="lx-list__item">
@@ -36,43 +37,20 @@ const DocumentRow = memo(function DocumentRow({ doc, onDelete }) {
           <span className="lx-chip shrink-0">{extension}</span>
         </div>
 
-        <span className="lx-docrow__value">{doc.file_size ? `${(doc.file_size / 1024).toFixed(1)} KB` : '—'}</span>
+        <span className="lx-docrow__value">{size}</span>
 
         <span className="lx-docrow__value" title={hash || undefined}>
-          {hash ? hash.slice(0, 12) : '—'}
+          {hash ? `#${hash.slice(0, 12)}` : '—'}
         </span>
 
         <span className="lx-docrow__value">
-          {Number.isNaN(new Date(doc.created_at).getTime())
+          {!Number.isFinite(Date.parse(doc.created_at))
             ? '—'
             : `${formatDistanceToNow(new Date(doc.created_at))} ago`}
         </span>
 
         <span className="lx-docrow__value lx-docrow__value--end">
-          {isCompleted ? (
-            <span className="lx-chip">
-              <Check size={11} strokeWidth={2} aria-hidden="true" />
-              Indexed
-            </span>
-          ) : isDegraded ? (
-            <span className="lx-chip" title={doc.error_message || undefined}>
-              <AlertTriangle size={11} strokeWidth={2} aria-hidden="true" />
-              Partially indexed
-            </span>
-          ) : isFailed ? (
-            <span
-              className="lx-chip lx-chip--alarm"
-              title={doc.error_message || 'Ingestion failed'}
-            >
-              <AlertTriangle size={11} strokeWidth={2} aria-hidden="true" />
-              Failed
-            </span>
-          ) : (
-            <span className="lx-chip">
-              <ThinkingOrbs size="sm" />
-              Indexing
-            </span>
-          )}
+          <IngestionStatus doc={doc} />
         </span>
 
         <span className="lx-docrow__value lx-docrow__value--end">
@@ -87,6 +65,12 @@ const DocumentRow = memo(function DocumentRow({ doc, onDelete }) {
           </button>
         </span>
       </div>
+      {(isFailed || isDegraded) && (
+        <p className="lx-body-sm mt-2 break-words">
+          {doc.error_message || (isFailed ? 'Indexing failed.' : 'Some content could not be indexed.')}
+          {isFailed && ' To retry, upload the same file again. You can keep this record.'}
+        </p>
+      )}
     </li>
   )
 })

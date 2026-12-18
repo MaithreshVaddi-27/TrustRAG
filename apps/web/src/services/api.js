@@ -31,10 +31,14 @@ const kbServiceBase = {
   getDocumentChunks: (docId, params) =>
     api.get(`/api/v1/documents/${encodeURIComponent(docId)}/chunks`, { params }),
 
-  uploadDocument: (kbId, file) => {
+  uploadDocument: (kbId, file, onUploadProgress) => {
     const form = new FormData()
     form.append('file', file)
-    return api.post(`/api/v1/knowledge-bases/${encodeURIComponent(kbId)}/documents`, form)
+    // The API parses the file (including OCR) before acknowledging the upload.
+    return api.post(`/api/v1/knowledge-bases/${encodeURIComponent(kbId)}/documents`, form, {
+      onUploadProgress,
+      timeout: 120_000,
+    })
   },
 
   listDocuments: (kbId) =>
@@ -63,7 +67,8 @@ export const kbService = {
   getDocumentChunks: (docId, params) =>
     withRetryAndResponse(() => kbServiceBase.getDocumentChunks(docId, params)).then(unwrap),
 
-  uploadDocument: (kbId, file) => withRetryAndResponse(() => kbServiceBase.uploadDocument(kbId, file), NO_RETRY).then(unwrap),
+  uploadDocument: (kbId, file, onUploadProgress) =>
+    withRetryAndResponse(() => kbServiceBase.uploadDocument(kbId, file, onUploadProgress), NO_RETRY).then(unwrap),
 
   listDocuments: (kbId) => withRetryAndResponse(() => kbServiceBase.listDocuments(kbId)).then(unwrap),
   deleteDocument: (docId) => withRetryAndResponse(() => kbServiceBase.deleteDocument(docId), NO_RETRY).then(unwrap),

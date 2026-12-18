@@ -1,3 +1,5 @@
+import { isIndexing } from '@/lib/ingestion'
+import IngestionStatus from '@/components/kb/IngestionStatus'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Check, AlertTriangle, Copy } from 'lucide-react'
@@ -25,15 +27,9 @@ import { ThinkingOrbs } from '@/components/workbench/ThinkingOrbs'
  * The third question is the reason this page exists. Every other surface
  * in the product can show a document or a chunk; none of them can show the
  * validity window of a document, because none of them asks.
- *
- * The frame is rendered before the record arrives and the values fill in.
- * Every value in it is exactly one line tall whether it is loaded or not,
- * so the panels below never move when the record lands. A skeleton that
- * is a different shape from the content it stands in for is a layout
- * shift waiting to happen; a frame with holes in it is not.
  */
 const DESCRIPTION =
-  'One indexed document in the corpus — what it contains, how it ingested, and the window in which retrieval may treat it as authoritative.'
+  'Check indexing progress, review the saved passages and see when this document applies.'
 
 export default function DocumentPage() {
   const { id } = useParams()
@@ -50,6 +46,7 @@ export default function DocumentPage() {
     queryKey: ['document', id],
     queryFn: () => kbService.getDocument(id),
     enabled: !!id,
+    refetchInterval: query => isIndexing(query.state.data) ? 2000 : false,
   })
 
   const {
@@ -190,7 +187,7 @@ export default function DocumentPage() {
               </div>
               <div className="lx-panel-block__body space-y-4">
                 {doc ? (
-                  <StateChip status={doc.ingestion_status} />
+                  <IngestionStatus doc={doc} />
                 ) : (
                   <span className="lx-chip" aria-hidden="true">
                     <span className="lx-skeleton block h-5 w-12" />
@@ -248,7 +245,7 @@ export default function DocumentPage() {
                   <div className="lx-deflist__row">
                     <dt className="lx-deflist__key">Indexed chunks</dt>
                     <dd className="lx-deflist__value">
-                      {doc?.chunk_count ?? (chunks.length > 0 ? chunks.length : '—')}
+                      {doc?.chunk_count ?? (chunks.length === 50 ? '50+' : chunks.length || '—')}
                     </dd>
                   </div>
                 </dl>
@@ -288,8 +285,13 @@ export default function DocumentPage() {
             <section className="lx-panel-block">
               <div className="lx-panel-block__head">
                 <h2 className="lx-panel-block__title">Indexed segments</h2>
+                {chunks.length === 50 && <span className="lx-micro">Showing the first 50</span>}
               </div>
-              {isLoadingChunks ? (
+              {isIndexing(doc) ? (
+                <p className="lx-panel-block__body lx-body-sm" role="status">
+                  Segments will appear here when indexing finishes.
+                </p>
+              ) : isLoadingChunks ? (
                 <div className="lx-panel-block__body flex items-center gap-2 text-[var(--size-body-sm)] text-slate-400">
                   <ThinkingOrbs size="sm" />
                   <span>Loading indexed segments…</span>
@@ -346,46 +348,6 @@ export default function DocumentPage() {
         )}
       </div>
     </AppLayout>
-  )
-}
-
-/**
- * The ingestion state, as a quiet chip. A failed ingestion is the only
- * alarm — it is the one state that means the document is not retrievable.
- */
-function StateChip({ status }) {
-  if (status === 'completed') {
-    return (
-      <span className="lx-chip">
-        <Check size={11} strokeWidth={2} aria-hidden="true" />
-        Indexed
-      </span>
-    )
-  }
-
-  if (status === 'degraded') {
-    return (
-      <span className="lx-chip">
-        <AlertTriangle size={11} strokeWidth={2} aria-hidden="true" />
-        Partially indexed
-      </span>
-    )
-  }
-
-  if (status === 'failed') {
-    return (
-      <span className="lx-chip lx-chip--alarm">
-        <AlertTriangle size={11} strokeWidth={2} aria-hidden="true" />
-        Failed
-      </span>
-    )
-  }
-
-  return (
-    <span className="lx-chip">
-      <ThinkingOrbs size="sm" />
-      {status === 'pending' ? 'Queued' : 'Processing'}
-    </span>
   )
 }
 
