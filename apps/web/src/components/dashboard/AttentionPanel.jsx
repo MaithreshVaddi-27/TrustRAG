@@ -51,7 +51,7 @@ export function AttentionPanel({ conflicts = [], contradictedClaims = 0, failedR
       </div>
 
       <div className="lx-list">
-        {conflicts.map((conflict) => (
+        {conflicts.slice(0, 3).map((conflict) => (
           <article key={conflict.id} className="lx-list__item">
             <div className="lx-list__head">
               <h3 className="lx-list__title flex items-center gap-2">
@@ -85,6 +85,13 @@ export function AttentionPanel({ conflicts = [], contradictedClaims = 0, failedR
           </article>
         ))}
 
+        {conflicts.length > 3 && (
+          <Link className="lx-list__item lx-inline-action" to="/conflicts">
+            View all {conflicts.length} recent conflicts
+            <ArrowRight size={11} aria-hidden="true" />
+          </Link>
+        )}
+
         {contradictedClaims > 0 && (
           <article className="lx-list__item">
             <div className="lx-list__head">
@@ -101,8 +108,7 @@ export function AttentionPanel({ conflicts = [], contradictedClaims = 0, failedR
             </div>
 
             <p className="lx-body-sm mt-2 max-w-[70ch]">
-              The entailment model found assertions that conflict with the
-              evidence they cite. Each one triggered a recovery attempt.
+              Review the flagged claims alongside their source passages.
             </p>
 
             <div className="lx-list__meta">
@@ -124,13 +130,12 @@ export function AttentionPanel({ conflicts = [], contradictedClaims = 0, failedR
                   className="shrink-0 text-crimson-400"
                   aria-hidden="true"
                 />
-                {failedRuns} {failedRuns === 1 ? 'run' : 'runs'} produced no verified answer
+                {failedRuns} {failedRuns === 1 ? 'run' : 'runs'} failed or encountered an outage
               </h3>
             </div>
 
             <p className="lx-body-sm mt-2 max-w-[70ch]">
-              The pipeline abstained or failed. No ungrounded text was emitted,
-              but no verified answer was returned either.
+              Check the run trace for the cause before trying again.
             </p>
 
             <div className="lx-list__meta">

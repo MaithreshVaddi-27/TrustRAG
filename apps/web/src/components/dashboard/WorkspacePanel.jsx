@@ -25,10 +25,9 @@ export function WorkspacePanel({ kbs = [], lastRunByKb = {} }) {
             <Database size={22} strokeWidth={1.5} className="lx-empty__icon" aria-hidden="true" />
             <p className="lx-empty__title">No collections yet</p>
             <p className="lx-empty__body">
-              Create a collection, upload documents, and the corpus becomes
-              queryable.
+              Create a collection and upload a document. Once indexing finishes, ask a question in Playground.
             </p>
-            <Link to="/knowledge-bases" className="lx-btn lx-btn--secondary">
+            <Link to="/knowledge-bases" className="lx-btn lx-btn--primary">
               Create a collection
               <ArrowRight size={13} strokeWidth={1.75} aria-hidden="true" />
             </Link>
@@ -83,7 +82,7 @@ export function WorkspacePanel({ kbs = [], lastRunByKb = {} }) {
                     {kb.embedding_model ? shortModelId(kb.embedding_model) : 'Not pinned'}
                   </td>
                   <td className="lx-table__id">
-                    {lastRun ? lastRun.label : 'Never queried'}
+                    {lastRun ? lastRun.label : 'No recent run'}
                   </td>
                   <td className="lx-table__num">
                     <Link

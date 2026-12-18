@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, Pause, Play, RefreshCw } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
@@ -94,10 +95,14 @@ export default function DashboardPage() {
   const isInitialLoad = isLoadingAnalyses || isLoadingClaims || isLoadingKbs || isLoadingConflicts
   const syncing = isFetchingAnalyses || isFetchingClaims || isFetchingKbs || isFetchingConflicts
 
-  // Surface the first failing feed — silent zeros previously hid outages.
+  const failedFeeds = [
+    isErrorAnalyses && 'runs',
+    isErrorKbs && 'collections',
+    isErrorClaims && 'claims',
+    isErrorConflicts && 'conflicts',
+  ].filter(Boolean)
   const loadError = analysesError || kbsError || claimsError || conflictsError
-  const hasLoadError =
-    isErrorAnalyses || isErrorKbs || isErrorClaims || isErrorConflicts
+  const hasLoadError = failedFeeds.length > 0
 
   // The least fresh feed decides when the workspace is genuinely current.
   // A timestamp that ticks on a timer measures the clock, not the data.
@@ -220,11 +225,12 @@ export default function DashboardPage() {
       attention: {
         conflicts,
         contradictedClaims: contradicted,
-        failedRuns: abstained + failed,
+        failedRuns: failed,
       },
       lastRunByKb,
       kbNames,
       hasActivity: analyses.length > 0,
+      hasDocuments: totalDocs > 0,
     }
   }, [kbs, analyses, claims, conflicts])
 
@@ -237,7 +243,11 @@ export default function DashboardPage() {
       <div className="lx-page lx-stack">
         <PageHeader
           title="Overview"
-          description="Recent activity across your collections. Metrics use the latest page of each feed."
+          description={
+            !isInitialLoad && !hasLoadError && !stats.hasActivity && !claims.length && !conflicts.length
+              ? 'Your recent questions and verification results will appear here.'
+              : 'Showing up to 50 recent runs, 50 claims, 50 conflicts and 200 collections.'
+          }
           countLabel={
             <span className="inline-flex items-center gap-1.5">
               <span
@@ -249,7 +259,7 @@ export default function DashboardPage() {
           }
           actions={
             <>
-              <span className="lx-micro tabular-nums">{syncLabel}</span>
+              <span className="lx-micro basis-full tabular-nums sm:basis-auto">{syncLabel}</span>
               <button
                 type="button"
                 onClick={handleManualSync}
@@ -282,11 +292,12 @@ export default function DashboardPage() {
           <div className="lx-message lx-message--alarm" role="alert">
             <AlertTriangle size={15} strokeWidth={1.75} className="lx-message__icon" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <span className="lx-message__title">Some dashboard feeds failed to load</span>
+              <span className="lx-message__title">Could not update {failedFeeds.join(', ')}</span>
               <span className="lx-message__body">
                 {loadError?.message ||
                   'An unexpected error occurred. Metrics below may be incomplete.'}
               </span>
+              {lastSync && <span className="lx-message__body">Showing previously loaded data for affected feeds.</span>}
             </div>
             <button
               type="button"
@@ -302,23 +313,45 @@ export default function DashboardPage() {
           <DashboardSkeleton />
         ) : hasLoadError && !lastSync ? null : (
           <>
+            {!hasLoadError && !stats.hasActivity && kbs.length > 0 && (
+              <section className="lx-panel-block">
+                <div className="lx-panel-block__body flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="lx-panel-block__title">
+                      {stats.hasDocuments ? 'Ask your first question' : 'Add your first document'}
+                    </h2>
+                    <p className="lx-body-sm mt-2">
+                      {stats.hasDocuments
+                        ? 'Choose a collection with an indexed document in Playground.'
+                        : 'Open a collection and upload a document to use as evidence.'}
+                    </p>
+                  </div>
+                  <Link className="lx-btn lx-btn--primary" to={stats.hasDocuments ? '/playground' : '/knowledge-bases'}>
+                    {stats.hasDocuments ? 'Open Playground' : 'Open collections'}
+                  </Link>
+                </div>
+              </section>
+            )}
+            {!stats.hasActivity && <WorkspacePanel kbs={kbs} lastRunByKb={stats.lastRunByKb} />}
             <StatStrip stats={stats} />
-            {!hasLoadError && <AttentionPanel {...stats.attention} />}
+            {!hasLoadError && (stats.hasActivity || conflicts.length > 0 || stats.attention.contradictedClaims > 0) && (
+              <AttentionPanel {...stats.attention} />
+            )}
 
-            {/* One wide chart beside a narrower one — a rhythm, not two
-                equal boxes. */}
-            <div className="lx-grid-wide-narrow">
-              <ReliabilityChart
-                analyses={analyses}
-                historyWindow={historyWindow}
-                setHistoryWindow={setHistoryWindow}
-              />
-              <ClaimDistributionChart stats={stats.chart} />
-            </div>
-
-            <WorkspacePanel kbs={kbs} lastRunByKb={stats.lastRunByKb} />
-
-            <ActivityFeed analyses={analyses} kbNames={stats.kbNames} />
+            {stats.hasActivity && (
+              <>
+                <div className="lx-grid-wide-narrow">
+                  <ReliabilityChart
+                    analyses={analyses}
+                    historyWindow={historyWindow}
+                    setHistoryWindow={setHistoryWindow}
+                  />
+                  <ClaimDistributionChart stats={stats.chart} />
+                </div>
+                <ActivityFeed analyses={analyses} kbNames={stats.kbNames} />
+                <WorkspacePanel kbs={kbs} lastRunByKb={stats.lastRunByKb} />
+              </>
+            )}
 
             {/* The primer is for a workspace that has not run anything yet. */}
             {!hasLoadError && !stats.hasActivity && <PipelineArchitecture />}

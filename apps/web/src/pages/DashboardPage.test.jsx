@@ -154,30 +154,43 @@ describe('DashboardPage metrics', () => {
     expect(screen.queryByText('No runs yet')).not.toBeInTheDocument()
   })
 
-  it('reports a run that produced no verified answer under needs attention', async () => {
+  it('separates abstentions from outages and hides undelivered drafts', async () => {
     analysisService.list.mockResolvedValue([
-      analysis({ id: 'a1', status: 'abstained', reliability: { score: 0, status: 'FAILED' } }),
+      analysis({ status: 'abstained', answer: 'Undelivered draft' }),
+      analysis({ id: 'a2', status: 'outage', created_at: null }),
     ])
-
     renderPage()
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { name: /1 run produced no verified answer/ }),
-      ).toBeInTheDocument()
-    })
+    expect(await screen.findByText('1 run failed or encountered an outage')).toBeVisible()
+    expect(screen.getByText(/CiteLatch withheld/)).toBeVisible()
+    expect(screen.queryByText('Undelivered draft')).toBeNull()
+    expect(screen.getByText('Time unavailable')).toBeVisible()
   })
 
-  it('does not imply that an empty workspace has verified answers', async () => {
+  it('preserves technical identifiers and negative values in answer previews', async () => {
+    analysisService.list.mockResolvedValue([analysis({ answer: 'min_temp = - 5' })])
+    renderPage()
+    expect(await screen.findByText('min_temp = - 5')).toBeVisible()
+  })
+
+  it('summarizes large conflict lists and links to the full feed', async () => {
     analysisService.list.mockResolvedValue([])
-
+    conflictService.list.mockResolvedValue(Array.from({ length: 5 }, (_, id) => ({ id, title: 'Issue ' + id })))
     renderPage()
-
-    expect(
-      await screen.findByText('No contradicted claims, source conflicts, or failed runs to review.'),
-    ).toBeInTheDocument()
-    expect(screen.getByText('No verified answers yet')).toBeInTheDocument()
+    expect(await screen.findByText('View all 5 recent conflicts')).toHaveAttribute('href', '/conflicts')
+    expect(screen.getAllByText('Inspect conflict')).toHaveLength(3)
   })
+
+  it.each([[0, 'Open collections', '/knowledge-bases'], [3, 'Open Playground', '/playground']])(
+    'guides a workspace with %i documents to its next step', async (count, label, target) => {
+      analysisService.list.mockResolvedValue([])
+      kbService.list.mockResolvedValue([{ ...KB, document_count: count }])
+      renderPage()
+      expect(await screen.findByRole('link', { name: label })).toHaveAttribute('href', target)
+      expect(screen.getByText('No recent run')).toBeVisible()
+      expect(screen.queryByText('Needs attention')).toBeNull()
+      expect(screen.getByText('No verified answers yet')).toBeVisible()
+    },
+  )
 
   it('lists contradicted claims and conflicts under needs attention', async () => {
     claimService.list.mockResolvedValue([
