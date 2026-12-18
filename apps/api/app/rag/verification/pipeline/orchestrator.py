@@ -28,8 +28,8 @@ from app.llm.local_llm import is_reasoning_model, is_small_model
 from app.observability.logging import get_logger
 from app.persistence.mongodb import Collections
 from app.persistence.mongodb import get_collection as _mongodb_get_collection
-from app.rag.generation.context import extract_citations
-from app.rag.generation.generator import format_context_with_chunk_indices
+from app.rag.generation.context import extract_citations, format_evidence
+from app.rag.generation.prompt import neutralize_prompt_fences
 from app.rag.ingestion.text.stemming import stem_word
 from app.rag.verification.coercion import reconcile_verdict_with_explanation
 from app.rag.verification.meta import (
@@ -272,9 +272,7 @@ async def execute_claim_verification(
     cfg = get_model_config()
     caps = cfg.tier_caps(provider)
     max_claims = caps["max_verification_claims"]
-    context_str, context_chunk_indices = format_context_with_chunk_indices(
-        chunks, provider=provider
-    )
+    context_str, context_chunk_indices, bodies = format_evidence(chunks, provider=provider)
 
     claims_texts: list[str] = []
     results_map: dict[int, dict[str, Any]] = {}
@@ -425,9 +423,9 @@ async def execute_claim_verification(
     # 2b. Targeted retrieval for NEUTRAL claims
     claim_evidence_ids: dict[int, list[ObjectId]] = {}
     evidence_text = {
-        eid: chunk["text"]
-        for eid, chunk in zip(evidence_ids, chunks, strict=False)
-        if chunk.get("text")
+        evidence_ids[idx]: neutralize_prompt_fences(body)
+        for idx, body in zip(context_chunk_indices, bodies, strict=True)
+        if idx < len(evidence_ids)
     }
     if kb_id_str:
         neutral_positions = [
@@ -487,7 +485,7 @@ async def execute_claim_verification(
                 if not pairs:
                     continue
                 mini_chunks = [chunk for chunk, _ in pairs]
-                mini_str, mini_indices = format_context_with_chunk_indices(
+                mini_str, mini_indices, mini_bodies = format_evidence(
                     mini_chunks, provider=provider
                 )
                 re_nli_started = time.monotonic()
@@ -513,9 +511,9 @@ async def execute_claim_verification(
                         if isinstance(idx, int) and 0 < idx <= len(mini_indices):
                             mini_pos = mini_indices[idx - 1]
                             if 0 <= mini_pos < len(pairs):
-                                chunk, eid = pairs[mini_pos]
+                                _, eid = pairs[mini_pos]
                                 mapped.append(eid)
-                                evidence_text[eid] = chunk["text"]
+                                evidence_text[eid] = neutralize_prompt_fences(mini_bodies[idx - 1])
                     if not mapped:
                         continue
                     results_map[position] = {

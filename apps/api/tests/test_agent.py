@@ -1453,3 +1453,28 @@ async def test_verification_node_empty_claims_with_chunks_distinguishes_message(
     assert res["verdict_status"] == "FAIL"
     assert res["diagnosis_type"] == "VERIFICATION_FAILURE"
     assert "retrieved evidence was non-empty" in res["diagnosis_failures"][0]
+
+
+@pytest.mark.asyncio
+async def test_abstention_traces_selected_segment_ids_without_passage_text():
+    state = {
+        "analysis_id": "64ee39d09c6292376e191983",
+        "current_query": "Where is the museum?",
+        "attempts": 1,
+        "chunks": [{"text": "Private museum notes", "chunk_id": "abc", "version_id": "v2"}],
+        "evidence_ids": ["ev1"],
+    }
+    with (
+        patch("app.rag.agent.graph.add_trace_event", new_callable=AsyncMock) as trace,
+        patch("app.rag.agent.graph.generate_grounded_answer", return_value="ABSTAIN"),
+    ):
+        result = await generation_node(state)
+    event = next(
+        call.args[2] for call in trace.await_args_list if call.args[1] == "generation.reasoning"
+    )
+    assert event["attempt"] == 1
+    assert event["selected_segments"] == [
+        {"segment": 1, "chunk_id": "abc", "version_id": "v2", "evidence_id": "ev1"}
+    ]
+    assert "Private museum notes" not in str(event)
+    assert result["segment_provenance"] == []

@@ -1702,3 +1702,33 @@ async def test_verification_node_emits_substage_timings_in_claims_verified():
     assert verified["decomposition_ms"] == 42
     assert verified["claim_retrieval_ms"] == 7
     assert verified["nli_ms"] == 111
+
+
+@pytest.mark.parametrize("budget, expected", [(120, "UNCHECKED"), (600, "SUPPORTED")])
+async def test_duration_must_be_visible_in_verifier_segment(budget, expected):
+    from app.rag.verification.pipeline import orchestrator
+
+    claim = "Backups expire after 7 days."
+    chunks = [{"text": "Storage policy " * 20 + claim}]
+    collection = MagicMock()
+    collection.insert_many = AsyncMock(return_value=MagicMock(inserted_ids=[ObjectId()]))
+    verdict = {"verdict": "SUPPORTED", "supporting_segments": [1], "explanation": "ok"}
+    with (
+        patch.object(orchestrator, "get_collection", return_value=collection),
+        patch.object(orchestrator.get_model_config(), "evidence_budget_chars", return_value=budget),
+        patch.object(orchestrator, "decompose_answer_to_claims", AsyncMock(return_value=[claim])),
+        patch.object(
+            orchestrator, "batch_verify_claims_nli", AsyncMock(return_value={1: verdict})
+        ) as verify,
+    ):
+        docs = await execute_claim_verification(
+            analysis_id_str=str(ObjectId()),
+            answer=claim,
+            chunks=chunks,
+            evidence_ids=[ObjectId()],
+            provider="ollama",
+            model="gemma3:1b",
+        )
+    assert (claim in verify.await_args.kwargs["context_str"]) == (expected == "SUPPORTED")
+    assert docs[0]["state"] == expected
+    assert bool(docs[0]["evidence_ids"]) == (expected == "SUPPORTED")

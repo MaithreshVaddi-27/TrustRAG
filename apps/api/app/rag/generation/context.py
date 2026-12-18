@@ -15,6 +15,7 @@ __all__ = [
     "extract_final_answer",
     "format_context",
     "format_context_with_chunk_indices",
+    "format_evidence",
     "prune_context_tokens",
     "resolve_chunk_id",
     "strip_citation_markers",
@@ -37,7 +38,7 @@ def resolve_chunk_id(chunk: dict[str, Any]) -> str:
 
 def prune_context_tokens(context: str, max_chars: int = 6000) -> str:
     """Lightweight, deterministic context pruning & token compaction."""
-    if not context or len(context) <= 40:
+    if not context or len(context) <= min(40, max_chars):
         return context
 
     text = re.sub(r"[-=_*]{3,}", "", context)
@@ -64,7 +65,7 @@ def prune_context_tokens(context: str, max_chars: int = 6000) -> str:
         if last_period > int(max_chars * 0.75):
             pruned = truncated[: last_period + 1]
         else:
-            pruned = truncated + "..."
+            pruned = truncated[: max_chars - 3] + "..." if max_chars > 3 else ""
 
     return pruned
 
@@ -380,12 +381,12 @@ def _sanitize_label(value: str, max_len: int = 80) -> str:
     return sanitized[:max_len]
 
 
-def format_context_with_chunk_indices(
+def format_evidence(
     chunks: list[dict[str, Any]],
     max_chars: int | None = None,
     provider: str | None = None,
-) -> tuple[str, list[int]]:
-    """Format chunks and return the original index represented by each segment.
+) -> tuple[str, list[int], list[str]]:
+    """Return the prompt, source indices and displayed bodies in segment order.
 
     Segments are sorted by score (descending) then text, deduped by punctuation-
     insensitive prefix, and numbered sequentially starting at Segment 1. Segment
@@ -399,8 +400,9 @@ def format_context_with_chunk_indices(
         except Exception:
             max_chars = 3000
     if not chunks:
-        return "", []
+        return "", [], []
 
+    bodies: list[str] = []
     formatted: list[str] = []
     chunk_indices: list[int] = []
     seen_prefixes: set[str] = set()
@@ -429,6 +431,9 @@ def format_context_with_chunk_indices(
         # Prune to the REMAINING budget (incl. first segment): appending an
         # oversized first segment whole would blow 2x the tier budget.
         body = prune_context_tokens(text, max_chars=available)
+        if not body:
+            break
+        bodies.append(body)
         segment = header + body
         segment_len = len(segment) + separator_len
 
@@ -436,7 +441,16 @@ def format_context_with_chunk_indices(
         chunk_indices.append(chunk_idx)
         total_chars += segment_len
 
-    return "\n\n".join(formatted), chunk_indices
+    return "\n\n".join(formatted), chunk_indices, bodies
+
+
+def format_context_with_chunk_indices(
+    chunks: list[dict[str, Any]],
+    max_chars: int | None = None,
+    provider: str | None = None,
+) -> tuple[str, list[int]]:
+    context, indices, _ = format_evidence(chunks, max_chars=max_chars, provider=provider)
+    return context, indices
 
 
 def format_context(chunks: list[dict[str, Any]], provider: str | None = None) -> str:

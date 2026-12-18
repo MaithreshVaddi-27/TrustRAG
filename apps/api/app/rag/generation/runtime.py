@@ -22,7 +22,7 @@ from app.llm.model_registry import get_llm
 from app.observability.logging import get_logger
 from app.rag.generation.context import (
     extract_final_answer,
-    format_context_with_chunk_indices,
+    format_evidence,
     resolve_chunk_id,
     strip_invalid_citations,
     strip_stray_abstain,
@@ -51,9 +51,7 @@ def build_segment_provenance(
     """Resolve exact 1-based ``[Segment N]`` -> chunk identity mapping used by generation."""
     if not chunks:
         return []
-    _, chunk_indices = format_context_with_chunk_indices(
-        chunks, max_chars=max_chars, provider=provider
-    )
+    _, chunk_indices, bodies = format_evidence(chunks, max_chars=max_chars, provider=provider)
     provenance: list[dict[str, Any]] = []
     for seg_num, chunk_idx in enumerate(chunk_indices, start=1):
         c = chunks[chunk_idx]
@@ -81,7 +79,7 @@ def build_segment_provenance(
                 "filename": c.get("filename"),
                 "version_id": str(version_id) if version_id else None,
                 "evidence_id": ev_id,
-                "text": c.get("text") or "",
+                "text": sanitize_untrusted_context(bodies[seg_num - 1]),
             }
         )
     return provenance
@@ -134,9 +132,10 @@ async def generate_grounded_answer(
 
         # Prepare context text (indexed form: the segment count below is the
         # citation validity range for the post-check after generation)
-        context_str, chunk_indices = format_context_with_chunk_indices(
-            chunks, provider=resolved_provider
-        )
+        context_str, chunk_indices, bodies = format_evidence(chunks, provider=resolved_provider)
+
+        if not bodies:
+            return "ABSTAIN"
 
         sanitized_context = sanitize_untrusted_context(context_str)
 
@@ -244,7 +243,7 @@ async def generate_grounded_answer(
         cited_answer, dropped_citations = strip_invalid_citations(
             answer,
             len(chunk_indices),
-            context_chunks=[str(chunks[i].get("text") or "") for i in chunk_indices],
+            context_chunks=[sanitize_untrusted_context(body) for body in bodies],
         )
         if dropped_citations:
             logger.info(

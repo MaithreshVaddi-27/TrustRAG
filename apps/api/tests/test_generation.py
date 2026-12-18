@@ -365,3 +365,27 @@ async def test_gemini_override_uses_cloud_evidence_budget_without_local_tokeniza
         assert context in llm.ainvoke.await_args.args[0][1].content
         assert len(runtime.build_segment_provenance(chunks, provider="gemini")) == 2
     size.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_hidden_chunk_tail_cannot_supply_a_citation():
+    from app.rag.generation import runtime
+
+    chunks = [{"text": "Storage policy " * 20 + "Backups expire after 7 days."}]
+    llm = MagicMock()
+    llm.ainvoke = AsyncMock(
+        return_value=MagicMock(content="Backups expire after 7 days [Segment 1].")
+    )
+    with (
+        patch.object(runtime, "get_llm", return_value=llm),
+        patch.object(runtime.get_model_config(), "evidence_budget_chars", return_value=120),
+    ):
+        answer = await generate_grounded_answer(
+            "When do backups expire?", chunks, provider="gemini"
+        )
+        context = format_context(chunks, provider="gemini")
+        segment = runtime.build_segment_provenance(chunks, provider="gemini")[0]
+    assert "7 days" not in context
+    assert "[Segment 1]" not in answer
+    assert len(context) <= 120
+    assert segment["text"] == context.split("\n", 1)[1]

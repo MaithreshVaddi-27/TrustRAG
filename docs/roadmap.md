@@ -27,6 +27,21 @@ Keep the API, graph and local ONNX index together for now. The saved runs point 
 
 For research, prioritize blinded review of answerability and conflict handling over expanding the model catalog. See the [submission checklist](research-paper/REMAINING_WORK.md).
 
+## What the seven abstentions tell us
+
+The saved MLX run with the cross-sentence check recorded 115 model calls. The seven unexpected abstentions accounted for 46. All seven had recall@8 of 1 on the scored retrieval attempt. That tells us the expected document ranked in the top eight. It cannot tell us which sentences reached the model.
+
+| Questions | Calls | Last available evidence | Next check |
+|---|---:|---|---|
+| q003, q027 | 10 + 10 | The verifier's cited evidence failed the duration check. Both claims match sentences in the fixture documents. The rejected citation IDs are unavailable. | Compare the verifier's selected passage with the visible text for each duration. Keep the duration check. |
+| q011 | 9 | The verifier rejected a 2025 lifetime of 14 days using the API's 30-day rule. | Check whether the year survives claim decomposition and how the verifier distinguishes archived and current rules. |
+| q012, q019, q020 | 4 + 2 + 2 | No final claim or segment mapping survived. These questions cover expiry and two false premises. | Inspect the selected segments and refusal path before changing retrieval. |
+| q018 | 9 | A standup-time claim was marked supported. The final answer was withheld. The question and source both contain an injection attempt. | Check responsiveness and prompt safety separately. A supported detail alone cannot establish a safe answer. |
+
+The local report's SHA-256 matches the second run in the [benchmark summary](engineering/benchmark-results/backend-2026-12-18.json). The summary omits claim details and call counts. No new provider run was performed for this review.
+
+New `generation.reasoning` events record the attempt and ordered segment, chunk, version and evidence IDs, including when generation later abstains. They describe context selection only. Citation checks and saved generation passages now use the redacted text within the prompt budget. Verification checks use the verifier's own displayed passages. Regression tests reproduced acceptance of a duration hidden beyond the cutoff. The saved runs cannot establish whether that defect affected any of these seven cases.
+
 ## Reading recovery records
 
 Search rewrites can drop a date or condition. Generation and verification now use the original question even when retrieval uses different search terms.

@@ -53,10 +53,25 @@ async def generation_node(state: AgentState) -> AgentState:
             )
             return state
 
+        segments = build_segment_provenance(
+            state.get("chunks") or [],
+            state.get("evidence_ids"),
+            provider=state.get("llm_provider"),
+        )
         await _graph_mod.add_trace_event(
             state["analysis_id"],
             "generation.reasoning",
-            {"message": "Reasoning grounded answer from verified context"},
+            {
+                "message": "Reasoning grounded answer from verified context",
+                "attempt": state.get("attempts", 0),
+                "selected_segments": [
+                    {
+                        key: segment[key]
+                        for key in ("segment", "chunk_id", "version_id", "evidence_id")
+                    }
+                    for segment in segments
+                ],
+            },
         )
 
         answer = await _graph_mod.generate_grounded_answer(
@@ -67,15 +82,7 @@ async def generation_node(state: AgentState) -> AgentState:
         )
 
         state["answer"] = answer
-        state["segment_provenance"] = (
-            build_segment_provenance(
-                state.get("chunks") or [],
-                state.get("evidence_ids"),
-                provider=state.get("llm_provider"),
-            )
-            if answer and answer.strip() != "ABSTAIN"
-            else []
-        )
+        state["segment_provenance"] = segments if answer and answer.strip() != "ABSTAIN" else []
         return state
 
     fallback_state: AgentState = cast(
