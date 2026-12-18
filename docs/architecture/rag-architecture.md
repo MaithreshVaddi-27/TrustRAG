@@ -27,11 +27,15 @@ Router (`app/rag/agent/router.py`) applies deterministic regex rules before any 
 | Route | Trigger | Behavior |
 |---|---|---|
 | SIMPLE | Default; unsplittable input falls back here | Single-pass hybrid retrieval |
-| TEMPORAL | Query names an explicit year (e.g. "in 2025") | Single call + `reference_time` (mid-year) for range filtering |
+| TEMPORAL | Date, year or time expression | One search using midnight UTC for `YYYY-MM-DD`, July 1 for a year alone, or the current time without a usable date |
 | COMPARISON | Markers (`vs`, `versus`, `compare`, "differences between") | Fan-out to sub-queries (≤2× base), merged via RRF |
 | COMPLEX | Multi-`?` input | Deterministic per-question split, capped at `max_sub_queries: 3` |
 
 The [router](../../apps/api/app/rag/agent/router.py) keeps successful subqueries when others fail. If every subquery fails, it raises an outage. Within a single [hybrid search](../../apps/api/app/rag/retrieval/retriever.py), either retrieval branch timing out fails the search.
+
+The request’s `reference_time` takes precedence. Otherwise the temporal route uses the first year or calendar date in the original question. A search rewrite cannot change that choice. Invalid calendar dates supply no time override. For questions about a document named after a year, set `reference_time` explicitly when the intended date differs.
+
+The filter checks the document’s stored `effective_from` and `effective_until` values. Dates in the document text alone do not trigger filtering. The prompts ask the model to preserve dates and conditions, correct false premises with cited facts and abstain on unresolved conflicts.
 
 ### Retrieval
 

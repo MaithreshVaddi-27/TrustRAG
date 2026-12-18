@@ -1,10 +1,9 @@
 """
 Unit tests for the deterministic query router + fan-out merge.
 
-RED: app.rag.agent.router does not exist — every import here fails first.
 Router contract (no LLM anywhere on this path):
 - SIMPLE: today's single hybrid call, byte-identical kwargs.
-- TEMPORAL: single call + explicit reference_time when the query names a year.
+- TEMPORAL: single call + explicit reference_time for a year or calendar date.
 - COMPARISON: "A vs B" → two parallel retrievals, merged.
 - COMPLEX: multi-"?" → deterministic split, capped at max_sub_queries.
 """
@@ -192,3 +191,51 @@ async def test_retrieval_node_fans_out_comparison_query(
     assert mock_retrieve.await_count == 2
     assert len(res["chunks"]) == 2
     assert len(res["evidence_ids"]) == 2
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Which rule applied on 2024-02-29?", datetime(2024, 2, 29, tzinfo=UTC)),
+        ("What changed as of 2025-01-15?", datetime(2025, 1, 15, tzinfo=UTC)),
+        ("What was valid on 2025-02-29?", None),
+        ("Is the maximum payload size 5 megabytes?", None),
+        ("Confirm that the default token lifetime is 14 days.", None),
+    ],
+)
+def test_reference_time_respects_calendar_dates(question, expected):
+    assert route_query(question).reference_time == expected
+
+
+@pytest.mark.parametrize(
+    ("question", "explicit", "expected"),
+    [
+        ("What was the default token lifetime in 2025?", None, datetime(2025, 7, 1, tzinfo=UTC)),
+        ("What is the current token lifetime?", None, None),
+        (
+            "What applied in 2025?",
+            datetime(2024, 1, 1, tzinfo=UTC),
+            datetime(2024, 1, 1, tzinfo=UTC),
+        ),
+    ],
+)
+async def test_rewrite_cannot_change_retrieval_date(question, explicit, expected):
+    from app.rag.agent.graph import retrieval_node
+
+    state = {
+        "analysis_id": str(ObjectId()),
+        "kb_id": str(ObjectId()),
+        "query": question,
+        "current_query": "token lifetime 2026",
+        "reference_time": explicit,
+        "attempts": 1,
+        "recovery_strategy": "query_rewrite",
+        "chunks": [],
+    }
+    with (
+        patch("app.rag.agent.graph.add_trace_event", AsyncMock()),
+        patch("app.rag.agent.graph.retrieve_hybrid_chunks", AsyncMock(return_value=[])) as retrieve,
+    ):
+        await retrieval_node(state)
+    assert retrieve.await_args.kwargs["query"] == state["current_query"]
+    assert retrieve.await_args.kwargs.get("reference_time") == expected

@@ -4,7 +4,7 @@ CiteLatch — deterministic query router + fan-out merge.
 Routes every analysis query BEFORE retrieval (no LLM anywhere on this path):
 
 - SIMPLE:     today's single hybrid call, byte-identical kwargs.
-- TEMPORAL:   single call + explicit reference_time when the query names a year
+- TEMPORAL:   single call + explicit reference_time for an ISO date or year
               ("in 2025" → 2025-07-01, mid-year point-in-time for effective
               range filtering); otherwise the caller's now().
 - COMPARISON: "A vs B" → two parallel retrievals, merged by RRF score.
@@ -61,7 +61,7 @@ _COMPARISON_SPLIT_RES = (
 )
 _DIFFERENCE_BETWEEN_RE = re.compile(r"differences?\s+between\s+(.+?)\s+and\s+(.+)", re.IGNORECASE)
 _COMPARE_AND_RE = re.compile(r"^\s*compare\s+(.+?)\s+and\s+(.+?)\s*$", re.IGNORECASE)
-_YEAR_RE = re.compile(r"\b((?:19|20)\d{2})\b")
+_YEAR_RE = re.compile(r"\b((?:19|20)\d{2})(-\d{2}-\d{2})?\b")
 _TEMPORAL_WORDS_RE = re.compile(
     r"\b(currently|right now|as of|still valid|effective|outdated|latest|current|now)\b",
     re.IGNORECASE,
@@ -111,10 +111,15 @@ def _split_questions(query: str, max_sub_queries: int) -> list[str] | None:
 
 
 def _reference_time_for_query(query: str) -> datetime | None:
-    """Explicit year in query → mid-year point-in-time; else None (caller now)."""
+    """Use midnight UTC for a calendar date and mid-year for a year alone."""
     match = _YEAR_RE.search(query)
     if not match:
         return None
+    if match.group(2):
+        try:
+            return datetime.fromisoformat(match.group()).replace(tzinfo=UTC)
+        except ValueError:
+            return None
     return datetime(int(match.group(1)), 7, 1, tzinfo=UTC)
 
 

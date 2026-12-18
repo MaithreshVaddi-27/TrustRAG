@@ -174,21 +174,16 @@ async def retrieval_node(state: AgentState) -> AgentState:
             if cfg.router_enabled
             else None
         )
-        explicit_ref_time = state.get("reference_time")
-        routed_ref_time = routed.reference_time if routed is not None else None
-        if (
-            explicit_ref_time is None
-            and routed_ref_time is None
-            and cfg.router_enabled
-            and state.get("query")
-            and state["query"] != state["current_query"]
-        ):
-            # Recovery rewrites may omit the original query's year anchor; fall
-            # back to the initial query's temporal hint when available.
-            routed_ref_time = _graph_mod.route_query(
-                state["query"], max_sub_queries=cfg.max_fanout_sub_queries
-            ).reference_time
-        effective_ref_time = explicit_ref_time if explicit_ref_time is not None else routed_ref_time
+        effective_ref_time = state.get("reference_time")
+        if effective_ref_time is None and routed is not None:
+            # A rewrite may add, drop or change a year. Only the user sets the time scope.
+            original = state.get("query", state["current_query"])
+            time_route = (
+                routed
+                if original == state["current_query"]
+                else _graph_mod.route_query(original, max_sub_queries=cfg.max_fanout_sub_queries)
+            )
+            effective_ref_time = time_route.reference_time
         if effective_ref_time is not None:
             retrieve_kwargs["reference_time"] = effective_ref_time
         if routed is not None and len(routed.sub_queries) > 1:
