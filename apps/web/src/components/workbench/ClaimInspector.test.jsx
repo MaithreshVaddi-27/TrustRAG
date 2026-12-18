@@ -45,6 +45,38 @@ describe('ClaimInspector', () => {
     expect(screen.getByRole('button', { name: /Contradicted\s*1/ })).toBeInTheDocument()
   })
 
+  it('keeps the original claim number after filtering and lets a row close after expand all', () => {
+    render(<ClaimInspector claims={claims} />)
+    fireEvent.click(screen.getByText('Expand all'))
+    fireEvent.click(screen.getByRole('button', { name: /Claim 1: Collapse/ }))
+    expect(screen.queryByText('Supported by citation 1')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Contradicted\s*1/ }))
+    expect(screen.getByRole('button', { name: /Claim 2: Collapse/ })).toBeVisible()
+  })
+
+  it('matches only linked evidence from the same run and preserves its position', () => {
+    const claim = { ...claims[1], analysis_id: 'run', evidence_ids: ['abc', 'def456', 'missing'] }
+    const evidence = [
+      { id: 'abc', analysis_id: 'other', text: 'Wrong run' },
+      { id: 'def456', analysis_id: 'run', text: 'Original passage', filename: 'Policy.pdf' },
+      { id: 'unlinked', analysis_id: 'run', text: 'Unlinked passage' },
+    ]
+    render(<ClaimInspector claims={[claim]} evidence={evidence} />)
+    fireEvent.click(screen.getByText('Expand all'))
+    expect(screen.getByText('Original passage')).toBeVisible()
+    expect(screen.getByText('#02')).toBeVisible()
+    expect(screen.getAllByText(/Passage unavailable/)).toHaveLength(2)
+    expect(screen.queryByText('Wrong run')).toBeNull()
+    expect(screen.queryByText('Unlinked passage')).toBeNull()
+  })
+
+  it('keeps missing verdicts visible in the unverified filter', () => {
+    render(<ClaimInspector claims={[{ text: 'No verdict' }, { text: 'Checked', state: 'VERIFIED' }]} />)
+    fireEvent.click(screen.getByRole('button', { name: /Unverified\s*1/ }))
+    expect(screen.getByText('No verdict')).toBeVisible()
+    expect(screen.queryByText('Checked')).toBeNull()
+  })
+
   it('renders the empty state when there are no claims', () => {
     render(<ClaimInspector claims={[]} />)
 
@@ -130,6 +162,6 @@ describe('ClaimInspector', () => {
     expect(chip).toHaveAttribute('title', '675f1a2b3c4d5e6f7a8b9c0d')
 
     // UNCHECKED claims surfaced transparently (I-14)
-    expect(screen.getByText('1 unchecked by NLI')).toBeInTheDocument()
+    expect(screen.getByText('1 unverified')).toBeInTheDocument()
   })
 })

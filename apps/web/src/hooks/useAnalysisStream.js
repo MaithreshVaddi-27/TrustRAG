@@ -92,7 +92,6 @@ export function useAnalysisStream() {
 
       clearTimeout(run.deadline)
       let claims, evidence, trace
-      let evidenceUnavailable = false
       try {
         ({ claims, evidence, trace } = await withDeadline(analysisService.detail(id), DETAIL_WAIT_MS))
       } catch {
@@ -105,16 +104,16 @@ export function useAnalysisStream() {
         claims = claimsRes.value
         evidence = evidenceRes.value
         trace = traceRes.value
-        evidenceUnavailable = evidenceRes.status !== 'fulfilled'
       }
       if (!isCurrent()) return
       cleanup()
       onComplete?.({
         ...snapshot,
-        claims: claims || [],
-        evidence: evidence || [],
+        claims: Array.isArray(claims) ? claims : [],
+        evidence: Array.isArray(evidence) ? evidence : [],
         trace: trace?.length ? trace : run.events,
-        evidenceUnavailable,
+        claimsUnavailable: !Array.isArray(claims),
+        evidenceUnavailable: !Array.isArray(evidence),
       })
     }
 

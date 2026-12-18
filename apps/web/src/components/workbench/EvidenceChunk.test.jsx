@@ -37,6 +37,13 @@ describe('EvidenceChunk integrity shield (fail-closed)', () => {
     expect(screen.getByText('MCP')).toBeDefined()
   })
 
+  it('does not treat a web citation as local cryptographic proof', () => {
+    renderChunk({ ...base, integrity_status: 'VERIFIED', url: 'https://example.com', retrieval_score: 0 })
+    expect(screen.getByText('UNVERIFIED')).toBeVisible()
+    expect(screen.getByText('Retrieval')).toBeVisible()
+    expect(screen.getByText('0.000')).toBeVisible()
+  })
+
   it('treats missing status as UNVERIFIED, not verified', () => {
     const { container } = renderChunk({ ...base })
     expect(container.querySelector('[title="Cryptographic provenance verified"]')).toBeNull()

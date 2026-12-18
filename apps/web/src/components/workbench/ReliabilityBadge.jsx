@@ -70,7 +70,7 @@ export function ReliabilityBadge({ score, status, size = 'md' }) {
       <Icon size={13} strokeWidth={2} className="opacity-80" aria-hidden="true" />
       <span className="tabular-nums">{pct != null ? `${pct}%` : '—'}</span>
       {status && (
-        <span className="text-xs font-sans opacity-70 ml-1 font-normal">{status}</span>
+        <span className="text-xs font-sans ml-1 font-normal">{status}</span>
       )}
     </span>
   )

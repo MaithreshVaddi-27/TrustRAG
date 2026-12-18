@@ -160,11 +160,11 @@ export function ResultsPanel({
               </span>
               <span>
                 Evidence{' '}
-                <span className="text-silver-300">{analysis.evidence?.length || 0} chunks</span>
+                <span className="text-silver-300">{analysis.evidenceUnavailable ? 'unavailable' : analysis.evidence?.length ?? 0}</span>
               </span>
               <span>
                 Claims{' '}
-                <span className="text-silver-300">{analysis.claims?.length || 0} assertions</span>
+                <span className="text-silver-300">{analysis.claimsUnavailable ? 'unavailable' : analysis.claims?.length ?? 0}</span>
               </span>
             </div>
           </div>

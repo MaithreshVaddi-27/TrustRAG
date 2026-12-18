@@ -141,9 +141,9 @@ export default function DashboardPage() {
 
     claims.forEach((claim) => {
       const state = normalizeClaimState(claim)
-      if (state === 'SUPPORTED' || state === 'VERIFIED') supported += 1
+      if (state === 'SUPPORTED') supported += 1
       else if (state === 'CONTRADICTED') contradicted += 1
-      else if (state === 'NEUTRAL' && (claim.state || claim.status || claim.verification_status)) neutral += 1
+      else if (state === 'NEUTRAL') neutral += 1
       else unchecked += 1
     })
 

@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { ChevronDown, ChevronRight, Quote, Check, Copy } from 'lucide-react'
-import { useState } from 'react'
+import { LinkedEvidence, SavedEvidence } from './LinkedEvidence'
 import { VerdictBadge } from './ReliabilityBadge'
 import { normalizeClaimState } from '@/lib/claimState'
 
@@ -12,9 +12,7 @@ import { normalizeClaimState } from '@/lib/claimState'
  * is one click away. A contradicted claim is the only row that carries
  * crimson, and it carries it on the rule, not on a badge of colour.
  */
-export default function ClaimRow({ claim, index, isForceExpanded, onCopy, isCopied }) {
-  const [open, setOpen] = useState(false)
-  const isExpanded = isForceExpanded || open
+export default function ClaimRow({ claim, index, evidence, isExpanded, onToggle, onCopy, isCopied }) {
   const claimState = normalizeClaimState(claim)
 
   const isContradicted = claimState === 'CONTRADICTED'
@@ -32,7 +30,7 @@ export default function ClaimRow({ claim, index, isForceExpanded, onCopy, isCopi
           : 'border-[color:var(--rule)]',
       )}
     >
-      <div className="flex w-full items-start gap-3 p-4">
+      <div className="flex w-full flex-wrap items-start gap-3 p-4">
         <span
           className="lx-layer__index mt-0.5 min-w-[1.75rem] shrink-0 text-right"
           aria-hidden="true"
@@ -42,11 +40,11 @@ export default function ClaimRow({ claim, index, isForceExpanded, onCopy, isCopi
 
         <button
           type="button"
-          onClick={() => setOpen((previous) => !previous)}
+          onClick={onToggle}
           aria-expanded={isExpanded}
           aria-controls={bodyId}
-          aria-label={`Claim ${index}: ${isExpanded ? 'Collapse detail' : 'Expand detail'}`}
-          className="flex min-w-0 flex-1 cursor-pointer items-start justify-between gap-3 bg-transparent p-0 text-left"
+          aria-label={`Claim ${index}: ${isExpanded ? 'Collapse detail' : 'Expand detail'} — ${claim.text}`}
+          className="flex min-w-0 flex-1 basis-44 cursor-pointer items-start justify-between gap-3 bg-transparent p-0 text-left"
         >
           <p className="min-w-0 flex-1 break-words text-[var(--size-body)] leading-relaxed text-silver-100">
             {claim.text}
@@ -60,7 +58,7 @@ export default function ClaimRow({ claim, index, isForceExpanded, onCopy, isCopi
           </span>
         </button>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           <VerdictBadge state={claimState} />
 
           <button
@@ -113,26 +111,15 @@ export default function ClaimRow({ claim, index, isForceExpanded, onCopy, isCopi
             </p>
           )}
 
-          {claim.evidence_ids?.length > 0 && (
-            <div>
+          {claim.evidence_ids?.length ? (
+            <div className="space-y-2">
               <p className="lx-section-label">Linked evidence</p>
-              <div className="flex flex-wrap gap-2">
-                {claim.evidence_ids.map((id) => {
-                  const fullId = String(id)
-                  return (
-                    <span
-                      key={fullId}
-                      className="lx-chip font-mono"
-                      title={fullId}
-                      aria-label={`Evidence ID ${fullId}`}
-                      data-evidence-id={fullId}
-                    >
-                      {fullId.length > 10 ? `#…${fullId.slice(-6)}` : `#${fullId}`}
-                    </span>
-                  )
-                })}
-              </div>
+              {evidence == null && claim.analysis_id
+                ? <SavedEvidence claim={claim} />
+                : <LinkedEvidence claim={claim} evidence={evidence} />}
             </div>
+          ) : (
+            <p className="lx-body-sm">No passage was linked to this claim.</p>
           )}
         </div>
       )}

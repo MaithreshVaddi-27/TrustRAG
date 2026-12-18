@@ -35,9 +35,9 @@ function Figure({ label, value }) {
 export default function EvidenceChunk({ chunk, rank, onCopy, isCopied }) {
   const [expanded, setExpanded] = useState(false)
 
-  const integrityOk = chunk.integrity_status === 'VERIFIED'
-  const integrityLabel = chunk.integrity_status || 'UNVERIFIED'
   const isWeb = isWebSource(chunk)
+  const integrityOk = !isWeb && chunk.integrity_status === 'VERIFIED'
+  const integrityLabel = isWeb && chunk.integrity_status === 'VERIFIED' ? 'UNVERIFIED' : chunk.integrity_status || 'UNVERIFIED'
   const chunkText = chunk.text || ''
   const isLong = chunkText.length > 260
   const displayedText =
@@ -46,7 +46,7 @@ export default function EvidenceChunk({ chunk, rank, onCopy, isCopied }) {
 
   return (
     <article className="lx-panel-block">
-      <div className="lx-panel-block__head">
+      <div className="lx-panel-block__head flex-wrap">
         <div className="flex min-w-0 items-center gap-2">
           <span className="lx-layer__index shrink-0">#{String(rank).padStart(2, '0')}</span>
           {isWeb ? (
@@ -54,7 +54,7 @@ export default function EvidenceChunk({ chunk, rank, onCopy, isCopied }) {
           ) : (
             <BookOpen size={13} strokeWidth={1.75} className="shrink-0 text-silver-500" aria-hidden="true" />
           )}
-          <h2 className="truncate text-[var(--size-body)] text-silver-100">
+          <h2 className="min-w-0 break-all text-[var(--size-body)] text-silver-100">
             {chunk.filename ?? chunk.document_id ?? (isWeb ? 'MCP web citation' : 'Unknown source')}
           </h2>
           {isWeb && <span className="lx-chip shrink-0">MCP</span>}
@@ -124,7 +124,7 @@ export default function EvidenceChunk({ chunk, rank, onCopy, isCopied }) {
             outweigh the text they describe. */}
         <dl className="lx-figures">
           {chunk.dense_score != null || chunk.retrieval_score != null ? (
-            <Figure label="Dense" value={(chunk.dense_score ?? chunk.retrieval_score).toFixed(3)} />
+            <Figure label={chunk.dense_score != null ? 'Dense' : 'Retrieval'} value={(chunk.dense_score ?? chunk.retrieval_score).toFixed(3)} />
           ) : null}
 
           {chunk.rrf_score != null || chunk.fusion_score != null ? (

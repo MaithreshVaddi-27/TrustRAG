@@ -55,7 +55,7 @@ export default function ClaimsPage() {
                 ? null
                 : `${claims.length} ${claims.length === 1 ? 'claim' : 'claims'}`
           }
-          description="Atomic assertions decomposed from model answers, each verified against its cited evidence by natural language inference."
+          description="Expand a claim to read its verdict and inspect the passages linked to that run."
           actions={
             <Link to="/playground" className="lx-btn lx-btn--primary">
               Run new query

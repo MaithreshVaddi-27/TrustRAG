@@ -141,13 +141,12 @@ export function AnswerTab({ analysis, selectedProvider, recoveryRuns, onExportDo
 
       {analysis.claims?.some((claim) => {
         const state = normalizeClaimState(claim)
-        return state === 'NEUTRAL' || state === 'CONTRADICTED'
+        return state !== 'SUPPORTED'
       }) && (
         <div className="lx-message lx-message--alarm" role="alert">
           <AlertTriangle size={15} strokeWidth={1.75} className="lx-message__icon" aria-hidden="true" />
           <span>
-            Some claims could not be verified against the citation corpus. Open
-            the claims tab for the proposition-level breakdown.
+            Some claims lack confirmed support. Open Claims to review the verdicts and linked passages.
           </span>
         </div>
       )}

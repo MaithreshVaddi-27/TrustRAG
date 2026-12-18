@@ -44,6 +44,7 @@ describe('useAnalysisStream reconciliation', () => {
     expect(analysisService.get).toHaveBeenCalledTimes(1)
     expect(callbacks.onComplete).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       id: 'a1', status: 'completed', claims: [{ id: 'c1' }],
+      claimsUnavailable: false, evidenceUnavailable: true,
     }))
     expect(stream.close).toHaveBeenCalledTimes(1)
   })

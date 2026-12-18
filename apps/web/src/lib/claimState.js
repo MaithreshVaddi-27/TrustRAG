@@ -6,7 +6,9 @@
  */
 
 export function normalizeClaimState(c) {
-  return String(c?.state ?? c?.status ?? c?.verification_status ?? 'NEUTRAL').toUpperCase()
+  const state = String(c?.state ?? c?.status ?? c?.verification_status ?? '').trim().toUpperCase()
+  if (state === 'VERIFIED') return 'SUPPORTED'
+  return ['SUPPORTED', 'CONTRADICTED', 'NEUTRAL'].includes(state) ? state : 'UNCHECKED'
 }
 
 export function isWebSource(c) {

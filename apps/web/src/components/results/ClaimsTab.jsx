@@ -15,7 +15,11 @@ export function ClaimsTab({ analysis }) {
           </span>
         </div>
       )}
-      <ClaimInspector claims={analysis.claims || []} />
+      {analysis.claimsUnavailable ? (
+        <p role="alert" className="lx-message lx-message--alarm">Claim records could not be loaded.</p>
+      ) : (
+        <ClaimInspector claims={analysis.claims || []} evidence={analysis.evidenceUnavailable ? undefined : analysis.evidence} />
+      )}
     </div>
   )
 }
