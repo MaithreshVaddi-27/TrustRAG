@@ -50,6 +50,8 @@ async def decompose_answer_to_claims(
                 ("system", decomp_prompt),
                 ("human", f"Text to decompose:\n{neutralize_prompt_fences(answer)}"),
             ],
+            usage_stage="decomposition",
+            usage_source=model_obj,
         )
 
         claims = [c.strip() for c in response.claims if c.strip()]

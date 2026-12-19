@@ -27,6 +27,16 @@ Keep [baseline_v1.jsonl](../../apps/api/tests/eval/datasets/baseline_v1.jsonl) a
 3. The [runner](../../scripts/eval/run_baseline_eval.py) checks filenames and byte hashes for the default fixture and binds judgments to uploaded document IDs and versions. Keep the knowledge base unchanged during the run.
 4. Review the JSON under `docs/evaluation/results/`. Preserve failed runs. The runner exits with code 2 for incomplete query execution or mixed configuration versions. Omit `--post-experiment` because the [current router](../../apps/api/app/api/router.py) has no experiments endpoint.
 
+## Compare model calls and latency
+
+Use `token_usage.calls` for completed application calls and `by_model` for their model IDs. A structured verifier can hide the model ID, so CiteLatch reads it from the underlying client and uses `unknown` if unavailable. Token totals are best effort. A response with missing or malformed usage data can contribute zero tokens.
+
+New runs include `token_usage.by_stage` for generation, query rewriting, decomposition and individual, batch or fused verification. Each stage reports completed `calls`, `failed_calls` (including cancellations) and cumulative `elapsed_ms` across both outcomes. Concurrent calls can overlap. Use terminal latency for the user’s wait time. An SDK may retry internally, so application counts cannot establish the number of billable requests.
+
+For a cloud analysis, each dispatched call reserves a slot before it starts. A failed or cancelled call consumes that slot because the provider may have processed it. Calls blocked before dispatch do not count. Local analyses retain their existing recovery and verification limits.
+
+Older reports lack stage timings and may have incomplete model attribution. Missing measurements are unknown. Compare retries only when the attempt history is available.
+
 ## Read the scores
 
 - **Terminal status** compares the expected answer or abstention outcome with the observed status. A completed answer can still be factually wrong.

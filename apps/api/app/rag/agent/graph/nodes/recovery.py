@@ -281,7 +281,9 @@ against the newly served segments.</loop>
             think=False,
         )
         invoker = model.bind(**cap) if cap else model
-        response = await invoke_counted(invoker, rewrite_prompt)
+        response = await invoke_counted(
+            invoker, rewrite_prompt, usage_stage="query_rewrite", usage_source=model
+        )
         new_query = normalize_llm_content(response.content)
         new_query = _sanitize_rewritten_query(str(new_query))
 

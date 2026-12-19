@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from contextvars import ContextVar, Token
 from dataclasses import dataclass, field
+from time import perf_counter_ns
 from typing import Any
 
 from app.config import get_model_config
@@ -38,7 +39,8 @@ class LLMCallLedger:
     calls: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
-    # Per-model breakdown, for diagnosing which stage is expensive.
+    in_flight: int = 0
+    by_stage: dict[str, dict[str, int]] = field(default_factory=dict)
     by_model: dict[str, int] = field(default_factory=dict)
     # Individual per-claim NLI fallback calls only. One batch call is one LLM
     # call; the fallback multiplies that by up to max_verification_claims per
@@ -55,6 +57,7 @@ class LLMCallLedger:
             "input_tokens": self.input_tokens,
             "output_tokens": self.output_tokens,
             "by_model": dict(self.by_model),
+            "by_stage": {name: dict(stats) for name, stats in self.by_stage.items()},
             "nli_fallback_calls": self.nli_fallback_calls,
         }
 
@@ -67,6 +70,7 @@ class LLMCallLedger:
             "calls": self.calls,
             "nli_fallback_calls": self.nli_fallback_calls,
             "by_model": dict(self.by_model),
+            "by_stage": {name: dict(stats) for name, stats in self.by_stage.items()},
         }
 
 
@@ -120,7 +124,8 @@ def calls_remaining() -> int | None:
     cap = max_calls_per_analysis()
     if cap is None:
         return None
-    return max(0, cap - ledger.calls)
+    failed = sum(stats["failed_calls"] for stats in ledger.by_stage.values())
+    return max(0, cap - ledger.calls - ledger.in_flight - failed)
 
 
 def max_nli_fallback_calls() -> int:
@@ -167,13 +172,7 @@ def llm_budget_exhausted() -> bool:
     tier has an uncapped budget. The guard must never fire in either case, or a
     free local model would report itself as spent.
     """
-    ledger = _LEDGER.get()
-    if ledger is None:
-        return False
-    cap = max_calls_per_analysis()
-    if cap is None:
-        return False
-    return ledger.calls >= cap
+    return calls_remaining() == 0
 
 
 def _extract_usage(response: Any) -> tuple[int, int]:
@@ -232,7 +231,9 @@ def record_call(
     return ledger
 
 
-async def invoke_counted(llm: Any, payload: Any, **kwargs: Any) -> Any:
+async def invoke_counted(
+    llm: Any, payload: Any, *, usage_stage: str = "other", usage_source: Any = None, **kwargs: Any
+) -> Any:
     """`await llm.ainvoke(payload, **kwargs)` with ledger accounting.
 
     Used at every LLM call site instead of calling `ainvoke` directly, so the
@@ -244,9 +245,33 @@ async def invoke_counted(llm: Any, payload: Any, **kwargs: Any) -> Any:
     remaining = calls_remaining()
     if remaining is not None and remaining <= 0:
         raise RuntimeError("LLM call budget exhausted for this analysis")
-    response = await llm.ainvoke(payload, **kwargs)
-    in_tok, out_tok = _extract_usage(response)
-    record_call(model=_model_name(llm), input_tokens=in_tok, output_tokens=out_tok)
+    ledger = current_ledger()
+    if ledger is None:
+        return await llm.ainvoke(payload, **kwargs)
+
+    # Reserve before yielding. A timeout may still incur provider charges.
+    stats = ledger.by_stage.setdefault(
+        usage_stage, {"calls": 0, "failed_calls": 0, "elapsed_ms": 0}
+    )
+    started = perf_counter_ns()
+    ledger.in_flight += 1
+    try:
+        response = await llm.ainvoke(payload, **kwargs)
+    except BaseException:
+        stats["failed_calls"] += 1
+        raise
+    finally:
+        ledger.in_flight -= 1
+        stats["elapsed_ms"] += (perf_counter_ns() - started) // 1_000_000
+
+    stats["calls"] += 1
+    try:
+        in_tok, out_tok = _extract_usage(response)
+    except (TypeError, ValueError, OverflowError):
+        # Unusable token metadata must not discard the response or refund the call.
+        in_tok, out_tok = 0, 0
+    model = _model_name(usage_source) or _model_name(llm) or "unknown"
+    record_call(model=model, input_tokens=in_tok, output_tokens=out_tok)
     return response
 
 

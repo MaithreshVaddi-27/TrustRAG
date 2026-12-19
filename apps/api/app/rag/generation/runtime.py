@@ -183,6 +183,7 @@ async def generate_grounded_answer(
         response = await invoke_counted(
             llm,
             messages,
+            usage_stage="generation",
             **_invoke_kwargs_for_provider(
                 resolved_provider,
                 max_output_tokens,

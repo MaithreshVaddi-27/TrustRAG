@@ -29,6 +29,22 @@ One Apple M2 host with 8 GB RAM, isolated MongoDB and embedded Qdrant, ONNX `BAA
 - SmolLM3 initially returned a refusal with an explanation marked trusted. The backend now recognizes a leading `ABSTAIN:` marker and treats token-limit truncation as a generation error. A later check found that decomposition could verify only one sentence of a longer answer. The final fallback expands an incomplete singleton into candidate sentences within the configured verification budget. Coverage can still be partial.
 - The JSON stages preserve the initial comparison, cloud run, Ollama retest, direct-answer run, cross-sentence guard and final sentence coverage check. Development continued between runs on a working tree based on `8c35930` with config 1.33. These are engineering observations across revisions. The final fallback was tested live on SmolLM3 only. The subsequent discovery preference was tested in the backend suite. Explicit model IDs were used for live checks.
 
+## Offline review of model calls · 19 December
+
+The latest saved record for each model and question gives the following application call counts. The three questions cover the return window, missing postal code and shipping payer, in that order. A status match means the app answered or abstained as expected. For example, Phi withheld the postal code but ended with a failed reliability verdict.
+
+| Provider and model | Window | Postal code | Payer | Total calls | Status matches |
+|---|---:|---:|---:|---:|---:|
+| MLX Llama 3.2 3B | 3 | 2 | 3 | 8 | 3/3 |
+| MLX Qwen3.5 2B | 3 | 2 | 4 | 9 | 2/3 |
+| Ollama Granite 4.2 3B | 4 | 2 | 3 | 9 | 3/3 |
+| Ollama Phi 3.5 | 2 | 15 | 2 | 19 | 3/3 |
+| llama.cpp SmolLM3 3B | 9 | 2 | 6 | 17 | 2/3 |
+| llama.cpp LFM2.5 2.6B | 3 | 2 | 3 | 8 | 3/3 |
+| Gemini 3.5 Flash-Lite | 2 | 5 | 2 | 9 | 3/3 |
+
+Hydrogen had no complete run. These historical totals cannot isolate avoidable retries or measure the effect of later changes. In the separate 27-question MLX run with the cross-sentence check, the local report attributed only 48 of 115 completed calls to a model. New runs [track calls by stage](../evaluation/methodology.md#compare-model-calls-and-latency). No historical values were backfilled.
+
 ## Frozen internal regression
 
 The two Llama 3.2 3B runs used [baseline_v1](../../apps/api/tests/eval/datasets/baseline_v1.jsonl) unchanged, all seven documents in fresh knowledge bases, the same model for generation and verification, no external judge, 0.5-second polling and no inter-query delay. All 28 gold snippets were present in the fixture text.

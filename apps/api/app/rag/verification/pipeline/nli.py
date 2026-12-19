@@ -75,7 +75,12 @@ async def verify_claim_nli(
         )
 
         logger.debug("Running NLI verification for claim", claim_len=len(claim))
-        response = await invoke_counted(structured_nli, [("human", prompt_str)])
+        response = await invoke_counted(
+            structured_nli,
+            [("human", prompt_str)],
+            usage_stage="verification",
+            usage_source=model_obj,
+        )
 
         return {
             "verdict": response.verdict,
@@ -136,7 +141,12 @@ async def batch_verify_claims_nli(
 
     try:
         logger.info("Executing batch NLI verification", claim_count=len(claims))
-        response = await invoke_counted(structured_batch, [("human", prompt_str)])
+        response = await invoke_counted(
+            structured_batch,
+            [("human", prompt_str)],
+            usage_stage="batch_verification",
+            usage_source=model_obj,
+        )
 
         results: dict[int, dict[str, Any]] = {}
         for item in response.verdicts:
@@ -187,7 +197,12 @@ async def fused_decompose_verify(
 
     try:
         logger.info("Executing fused decompose+verify", answer_len=len(answer))
-        response = await invoke_counted(structured_fused, [("human", prompt_str)])
+        response = await invoke_counted(
+            structured_fused,
+            [("human", prompt_str)],
+            usage_stage="fused_verification",
+            usage_source=model_obj,
+        )
         items = [
             {
                 "claim": item.claim.strip(),
