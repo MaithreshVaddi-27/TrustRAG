@@ -22,7 +22,7 @@ export const HERO = {
     'Ask a question about your documents. CiteLatch checks individual claims against the passages it finds and can retry or abstain when evidence is weak.',
   note: {
     text: 'In a 33-question test, retrieval found the expected text for 26 of 27 answerable questions.',
-    href: 'https://github.com/MaithreshVaddi-27/TrustRAG/blob/main/docs/engineering/benchmark-results/eval_accuracy_gemma3_1b.json',
+    href: 'https://github.com/MaithreshVaddi-27/Citelatch/blob/feature/citelatch-rebrand/docs/engineering/benchmark-results/eval_accuracy_gemma3_1b.json',
     linkText: 'View the evaluation results',
   },
 }

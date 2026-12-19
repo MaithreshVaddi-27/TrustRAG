@@ -17,6 +17,6 @@
 
 ## Project links
 
-- [Installation and first query](https://github.com/MaithreshVaddi-27/TrustRAG/blob/feature/citelatch-rebrand/README.md)
-- [Evaluation methodology](https://github.com/MaithreshVaddi-27/TrustRAG/blob/feature/citelatch-rebrand/docs/evaluation/methodology.md)
-- [MIT license](https://github.com/MaithreshVaddi-27/TrustRAG/blob/feature/citelatch-rebrand/LICENSE)
+- [Installation and first query](https://github.com/MaithreshVaddi-27/Citelatch/blob/feature/citelatch-rebrand/README.md)
+- [Evaluation methodology](https://github.com/MaithreshVaddi-27/Citelatch/blob/feature/citelatch-rebrand/docs/evaluation/methodology.md)
+- [MIT license](https://github.com/MaithreshVaddi-27/Citelatch/blob/feature/citelatch-rebrand/LICENSE)

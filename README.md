@@ -100,10 +100,10 @@ Install Git, [uv](https://docs.astral.sh/uv/), [Node.js 22+](https://nodejs.org/
 
 ### 1. Prepare the project
 
-For a new checkout, use the refined branch. If you already have the repository, skip the clone. Run all remaining commands from the repository root.
+For a new checkout, use the CiteLatch feature branch. If you already have the repository, skip the clone. Run all remaining commands from the repository root.
 
 ```console
-git clone --branch feature/citelatch-rebrand https://github.com/MaithreshVaddi-27/TrustRAG.git CiteLatch
+git clone --branch feature/citelatch-rebrand https://github.com/MaithreshVaddi-27/Citelatch.git CiteLatch
 cd CiteLatch
 ```
 

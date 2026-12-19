@@ -38,7 +38,7 @@ const SOURCE =
   'Frozen 27-query reliability baseline (baseline_v1.jsonl) · config 1.29 · gemma3:1b + CRAFT · top_k 8 · KB 6aedcd0c40abe8cb2801c82e.'
 
 const METHODOLOGY = {
-  href: 'https://github.com/MaithreshVaddi-27/TrustRAG/blob/main/docs/evaluation/methodology.md',
+  href: 'https://github.com/MaithreshVaddi-27/Citelatch/blob/feature/citelatch-rebrand/docs/evaluation/methodology.md',
   linkText: 'Read the methodology',
 }
 

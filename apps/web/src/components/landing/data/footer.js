@@ -50,15 +50,15 @@ export const FOOTER = {
   legal: [
     {
       label: 'Licence',
-      href: 'https://github.com/MaithreshVaddi-27/TrustRAG/blob/main/LICENSE',
+      href: 'https://github.com/MaithreshVaddi-27/Citelatch/blob/feature/citelatch-rebrand/LICENSE',
     },
     {
       label: 'Methodology',
-      href: 'https://github.com/MaithreshVaddi-27/TrustRAG/blob/main/docs/evaluation/methodology.md',
+      href: 'https://github.com/MaithreshVaddi-27/Citelatch/blob/feature/citelatch-rebrand/docs/evaluation/methodology.md',
     },
     {
       label: 'Source',
-      href: 'https://github.com/MaithreshVaddi-27/TrustRAG',
+      href: 'https://github.com/MaithreshVaddi-27/Citelatch',
     },
   ],
 }
