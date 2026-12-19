@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { smokeAccount } from './smokeAccount.js'
 
 /**
  * Design-system guard: one focal action per view.
@@ -23,22 +24,6 @@ const APP_ROUTES = [
   '/conflicts',
   '/settings',
 ]
-
-function account() {
-  // The register route is deliberately capped at 3/hour per IP. On a
-  // long-lived local API, repeated runs exhaust it; point these two env vars
-  // at an existing synthetic account to skip registration entirely. CI
-  // starts a fresh API, so the default path stays a strict 201 assertion.
-  const email = process.env.E2E_TEST_EMAIL
-  const password = process.env.E2E_TEST_PASSWORD
-  if (email && password) return { email, password, existing: true }
-  const stamp = `${Date.now()}${Math.random().toString(36).slice(2, 8)}`
-  return {
-    email: `design-${stamp}@example.com`,
-    password: 'TrustRagE2E!2026',
-    existing: false,
-  }
-}
 
 async function primaryControlsInViewport(page) {
   return page.locator('.lx-btn--primary').evaluateAll((elements) =>
@@ -88,7 +73,7 @@ test.describe('design system', () => {
   })
 
   test('authenticated surfaces have at most one focal action per view', async ({ page, request }) => {
-    const user = account()
+    const user = smokeAccount('design', test.info().retry)
     if (!user.existing) {
       const registration = await request.post(`${API}/auth/register`, {
         data: { email: user.email, password: user.password, full_name: 'Design Guard' },
@@ -105,6 +90,7 @@ test.describe('design system', () => {
     for (const route of APP_ROUTES) {
       await page.goto(route)
       await expect(page.locator('main')).toHaveCount(1)
+      if (route === '/dashboard') await expect(page.locator('#workspace-heading')).toBeVisible()
       const count = await primaryControlsInViewport(page)
       expect(count, `${route} has ${count} focal controls above the fold`).toBeLessThanOrEqual(1)
     }

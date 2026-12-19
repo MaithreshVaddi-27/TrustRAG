@@ -13,28 +13,10 @@
  */
 
 import { test, expect } from '@playwright/test'
+import { smokeAccount } from './smokeAccount.js'
 
 const API_ORIGIN = process.env.E2E_API_URL || 'http://localhost:8000'
 const API = `${API_ORIGIN}/api/v1`
-
-function testUser() {
-  // /auth/register is deliberately capped at 3/hour per IP. Re-running the
-  // suite against a long-lived local API exhausts it; set these two vars to
-  // reuse an existing synthetic account and skip only the registration step.
-  // CI starts a fresh API, so the default path keeps the strict 201 assertion.
-  const email = process.env.E2E_TEST_EMAIL
-  const password = process.env.E2E_TEST_PASSWORD
-  if (email && password) {
-    return { email, password, full_name: 'E2E Tester', existing: true }
-  }
-  const ts = `${Date.now()}${Math.random().toString(36).slice(2, 8)}`
-  return {
-    email: `e2e-${ts}@example.com`,
-    password: 'TrustRagE2E!2026',
-    full_name: 'E2E Tester',
-    existing: false,
-  }
-}
 
 test.describe('auth smoke', () => {
   test('unauthenticated /dashboard redirects to /login', async ({ page }) => {
@@ -47,20 +29,19 @@ test.describe('auth smoke', () => {
     page,
     request,
   }) => {
-    const user = testUser()
+    const user = smokeAccount('auth', test.info().retry)
 
     // 1. Health endpoint is live so failures here are E2E failures, not flakes.
     const health = await request.get(`${API}/health`)
     expect(health.ok()).toBeTruthy()
 
-    // 2. Register via the public API (returns 201, no auto-login). Skipped only
-    //    when an existing account is supplied for repeated local runs.
+    // 2. Register each new account via the public API (201, no auto-login).
     if (!user.existing) {
       const reg = await request.post(`${API}/auth/register`, {
         data: {
           email: user.email,
           password: user.password,
-          full_name: user.full_name,
+          full_name: 'E2E Tester',
         },
       })
       expect(reg.status()).toBe(201)
